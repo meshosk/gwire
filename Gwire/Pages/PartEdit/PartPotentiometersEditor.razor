@@ -1,22 +1,6 @@
 @using Gwire.Models
 @using Gwire.Models.Pairs
 
-@if (Part.ConnectionPairs.OfType<Potentiometer>().Any())
-{
-    <fieldset class="border rounded p-2 mt-2">
-        <legend class="float-none w-auto px-1 mb-0 fs-6">Potentiometers</legend>
-        <div class="d-flex flex-wrap gap-1">
-            @foreach (var potentiometer in Part.ConnectionPairs.OfType<Potentiometer>())
-            {
-                <button @key="potentiometer" type="button" disabled="@Disabled"
-                        class="btn btn-sm @(ReferenceEquals(potentiometer, SelectedPotentiometer) ? "btn-primary" : "btn-outline-secondary")"
-                        aria-pressed="@(ReferenceEquals(potentiometer, SelectedPotentiometer) ? "true" : "false")"
-                        @onclick="() => SelectedPointChanged.InvokeAsync(potentiometer.A)">@potentiometer.Name</button>
-            }
-        </div>
-    </fieldset>
-}
-
 @if (SelectedPotentiometer is { } selected)
 {
     <fieldset class="border rounded p-2 mt-2" disabled="@Disabled">
@@ -43,6 +27,5 @@
                         @onclick="() => SelectedPointChanged.InvokeAsync(point)">@point.Label</button>
             }
         </div>
-        <button type="button" class="btn btn-outline-danger btn-sm" @onclick="() => RemovePotentiometer(selected)">Delete potentiometer and all three terminals</button>
     </fieldset>
 }

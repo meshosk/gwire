@@ -201,15 +201,7 @@
 			                  </div>
 			               }
 			            </BootstrapTab>
-			            <BootstrapTab Title="Points">
-                    <PartConnectionPairsEditor Part="EditorStateService.PartEditor.EditedPart"
-                        @bind-SelectedPoint="EditorStateService.PartEditor.SelectedPointInEditor"
-                        ExecuteEdit="ExecuteEdit" Disabled="@history.IsFrozen" />
-
-                    <PartPotentiometersEditor Part="EditorStateService.PartEditor.EditedPart"
-                        @bind-SelectedPoint="EditorStateService.PartEditor.SelectedPointInEditor"
-                        ExecuteEdit="ExecuteEdit" Disabled="@history.IsFrozen" />
-
+			            <BootstrapTab Title="Points" Disabled="@(!EditorStateService.PartEditor.EditedPart.Points.Any())">
                     @if (EditorStateService.PartEditor.EditedPart.Points.Count > 0)
                     {
                         <fieldset class="border rounded p-2 mt-2">
@@ -236,7 +228,8 @@
 
                         @if (EditorStateService.PartEditor.SelectedPointInEditor is not null)
                         {
-                            <div class="mt-2">
+                            <fieldset class="border rounded p-2 mt-2">
+                                <legend class="float-none w-auto px-1 mb-0 fs-6">Point detail</legend>
                                 <label class="form-label" for="point-label">Point name</label>
                                 <input id="point-label" class="form-control mb-3" @bind:get="EditorStateService.PartEditor.SelectedPointInEditor.Label" @bind:set="value => ExecuteEdit(() => EditorStateService.PartEditor.SelectedPointInEditor.Label = value ?? string.Empty)"/>
                                 <div class="row g-2 mb-3">
@@ -249,9 +242,19 @@
                                     <input id="point-y" class="form-control" type="number" @bind:get="EditorStateService.PartEditor.SelectedPointInEditor.LocalPosition.Y" @bind:set="(float value) => ExecuteEdit(() => EditorStateService.PartEditor.SelectedPointInEditor.LocalPosition = new Point(EditorStateService.PartEditor.SelectedPointInEditor.LocalPosition.X, value))"/>
                                     </div>
                                 </div>
-                                <button type="button" class="btn btn-outline-danger btn-sm" disabled="@(history.IsFrozen || SelectedPointBelongsToPair)" @onclick="() => ExecuteEdit(RemoveSelectedPoint)">Delete selected Point</button>
+                                <div class="d-flex justify-content-end">
+                                    <button type="button" class="btn btn-outline-danger btn-sm" disabled="@history.IsFrozen" @onclick="DeleteSelectedPoint"><i class="mdi mdi-trash-can-outline me-1" aria-hidden="true"></i>Delete</button>
                                 </div>
+                                </fieldset>
                         }   
+
+                    <PartConnectionPairsEditor Part="EditorStateService.PartEditor.EditedPart"
+                        @bind-SelectedPoint="EditorStateService.PartEditor.SelectedPointInEditor"
+                        ExecuteEdit="ExecuteEdit" Disabled="@history.IsFrozen" />
+
+                    <PartPotentiometersEditor Part="EditorStateService.PartEditor.EditedPart"
+                        @bind-SelectedPoint="EditorStateService.PartEditor.SelectedPointInEditor"
+                        ExecuteEdit="ExecuteEdit" Disabled="@history.IsFrozen" />
 
                     </BootstrapTab>
                     <BootstrapTab Title="States" Disabled="@(!EditorStateService.PartEditor.EditedPart.Points.Any())">

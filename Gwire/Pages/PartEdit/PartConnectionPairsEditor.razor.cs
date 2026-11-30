@@ -35,15 +35,4 @@ public partial class PartConnectionPairsEditor
         : null;
 
     private Task Edit(Action edit) => Disabled ? Task.CompletedTask : ExecuteEdit.InvokeAsync(edit);
-
-    private async Task RemovePair(ConnectionPair pair)
-    {
-        if (Disabled || !Part.ConnectionPairs.Contains(pair))
-        {
-            return;
-        }
-
-        await ExecuteEdit.InvokeAsync(() => Part.RemovePair(pair));
-        await SelectedPointChanged.InvokeAsync(null);
-    }
 }

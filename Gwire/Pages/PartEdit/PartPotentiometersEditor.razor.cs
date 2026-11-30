@@ -26,14 +26,4 @@ public partial class PartPotentiometersEditor
         ? Part.ConnectionPairs.OfType<Potentiometer>().FirstOrDefault(potentiometer => potentiometer.Contains(point)) : null;
 
     private Task Edit(Action edit) => Disabled ? Task.CompletedTask : ExecuteEdit.InvokeAsync(edit);
-
-    private async Task RemovePotentiometer(Potentiometer potentiometer)
-    {
-        if (Disabled || !Part.ConnectionPairs.Contains(potentiometer))
-        {
-            return;
-        }
-        await ExecuteEdit.InvokeAsync(() => Part.RemovePair(potentiometer));
-        await SelectedPointChanged.InvokeAsync(null);
-    }
 }
