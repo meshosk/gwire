@@ -4,8 +4,7 @@
 
 @if (SelectedPair is { } selectedPair)
 {
-    <fieldset class="border rounded p-2 mt-2" disabled="@Disabled">
-        <legend class="float-none w-auto px-1 mb-0 fs-6">@selectedPair.TypeName pair</legend>
+    <Fieldset Title="@($"{selectedPair.TypeName} pair")" Disabled="@Disabled">
         <label class="form-label" for="pair-name">Pair name</label>
         <input id="pair-name" class="form-control mb-3" @bind:get="selectedPair.Name"
                @bind:set="value => Edit(() => selectedPair.Name = value ?? string.Empty)" />
@@ -54,5 +53,5 @@
                 break;
         }
 
-    </fieldset>
+    </Fieldset>
 }

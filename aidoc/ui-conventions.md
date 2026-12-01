@@ -14,6 +14,9 @@ are in [AGENTS.md](../AGENTS.md) and win where they overlap. Related:
 ## Styling and icons
 
 - Prefer Bootstrap classes (`btn btn-sm btn-outline-primary`, `d-flex gap-2`, `card`) over custom CSS.
+- Before writing custom markup, CSS, or JS, look for an existing solution in Blazor and the vendored
+  libraries ([vendored-libraries.md](vendored-libraries.md)): a component, plugin, or utility class.
+  Use it when it covers the need; custom code only fills the gaps, and the proposal says which gaps.
 - Icons: Font Awesome `<i class="fa-solid fa-…" aria-hidden="true"></i>`; Material Design Icons
   `<i class="mdi mdi-…">` only for electronic symbols Font Awesome lacks.
 - Icon-only buttons have `title` and `aria-label`; toggle buttons set `aria-pressed`.

@@ -21,7 +21,7 @@
 
 - Do not edit `bin/` or `obj/`. Preserve CRLF line endings. Use en-US for code, comments, and UI.
 - Prefer existing framework and project solutions over custom code; avoid redundant fields, duplicated state, and extra abstractions.
-- Class member order: fields and properties, constructors, methods.
+- Class member order: properties, fields, constructors, methods. Properties go in this order: `[Inject]`, then `[CascadingParameter]`, then `[Parameter]`, then the remaining properties.
 - Do not mark classes `sealed`; only classes the user explicitly says should be sealed get it.
 - Inline short single-use callbacks as lambdas where the consuming object is created.
 - Never use `async void`; return and await `Task`/`ValueTask`. Keep synchronous work synchronous; call `StateHasChanged` directly when already on the renderer context.
@@ -30,6 +30,8 @@
 
 - Logic goes in `.razor.cs` code-behind (tiny members may stay in `.razor`). Page styles in `.razor.css`, global styles in `wwwroot/css/app.css`.
 - Bootstrap 5.3.3 and Font Awesome Free 7.3.1.
+- Before proposing any UI component or behavior, check what Bootstrap 5.3.3 and Blazor already provide (for example Collapse, Accordion, Modal, Dropdown, Tabs, utility classes). The proposal must name what exists and what will be used; write custom markup, CSS, or JS only for what they do not cover, and say why.
+- Implementing the user's plan exactly defines *what* to build; choosing existing framework solutions for *how* is part of that, not a deviation.
 - Express availability with a boolean `Disabled` parameter (`Disabled="@History.IsFrozen"`), not predicates that ignore their argument.
 - Prefer parameters and two-way binding (`@bind-X` + `XChanged`) over `@ref`; use `@ref` only for DOM/JS interop.
 - When reacting to a changed parameter: save the old value, `await base.SetParametersAsync`, compare, and resubscribe only if it changed. Do not keep a second model reference or read `ParameterView` manually.

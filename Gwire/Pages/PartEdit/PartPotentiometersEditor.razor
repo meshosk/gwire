@@ -3,8 +3,7 @@
 
 @if (SelectedPotentiometer is { } selected)
 {
-    <fieldset class="border rounded p-2 mt-2" disabled="@Disabled">
-        <legend class="float-none w-auto px-1 mb-0 fs-6">Potentiometer</legend>
+    <Fieldset Title="Potentiometer" Disabled="@Disabled">
         <label class="form-label" for="potentiometer-name">Name</label>
         <input id="potentiometer-name" class="form-control mb-3" required @bind:get="selected.Name"
                @bind:set="value => Edit(() => selected.Name = value ?? string.Empty)" />
@@ -27,5 +26,5 @@
                         @onclick="() => SelectedPointChanged.InvokeAsync(point)">@point.Label</button>
             }
         </div>
-    </fieldset>
+    </Fieldset>
 }
