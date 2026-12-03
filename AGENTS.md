@@ -33,5 +33,5 @@
 - Before proposing any UI component or behavior, check what Bootstrap 5.3.3 and Blazor already provide (for example Collapse, Accordion, Modal, Dropdown, Tabs, utility classes). The proposal must name what exists and what will be used; write custom markup, CSS, or JS only for what they do not cover, and say why.
 - Implementing the user's plan exactly defines *what* to build; choosing existing framework solutions for *how* is part of that, not a deviation.
 - Express availability with a boolean `Disabled` parameter (`Disabled="@History.IsFrozen"`), not predicates that ignore their argument.
-- Prefer parameters and two-way binding (`@bind-X` + `XChanged`) over `@ref`; use `@ref` only for DOM/JS interop.
+- Prefer parameters, two-way binding (`@bind-X` + `XChanged`), and cascading parameters (`[CascadingParameter]`) over `@ref`; use `@ref` only for DOM/JS interop.
 - When reacting to a changed parameter: save the old value, `await base.SetParametersAsync`, compare, and resubscribe only if it changed. Do not keep a second model reference or read `ParameterView` manually.

@@ -91,6 +91,7 @@
 		<aside class="editor-sidebar">
 			<div class="editor-controls">
 	            <section class="card shadow-sm point-panel p-2">
+		            <CascadingValue Value="editorContext">
 		            <BootstrapTabs @key="partTabsKey" @bind-ActiveIndex="EditorStateService.PartEditor.ActiveTabIndex">
 			            <BootstrapTab Title="Part">
 				            <div class="mb-3">
@@ -203,28 +204,17 @@
                                 </Fieldset>
                         }   
 
-                    <PartConnectionPairsEditor Part="EditorStateService.PartEditor.EditedPart"
-                        @bind-SelectedPoint="EditorStateService.PartEditor.SelectedPointInEditor"
-                        ExecuteEdit="ExecuteEdit" Disabled="@history.IsFrozen" />
+                    <PartConnectionPairsEditor />
 
-                    <PartPotentiometersEditor Part="EditorStateService.PartEditor.EditedPart"
-                        @bind-SelectedPoint="EditorStateService.PartEditor.SelectedPointInEditor"
-                        ExecuteEdit="ExecuteEdit" Disabled="@history.IsFrozen" />
+                    <PartPotentiometersEditor />
 
                     </BootstrapTab>
                     <BootstrapTab Title="States" Disabled="@(!EditorStateService.PartEditor.EditedPart.Points.Any())">
 
-                    <CascadingValue Name="ExecutePartEdit" Value="@(EventCallback.Factory.Create<Action>(this, ExecuteEdit))" IsFixed="true">
-                        <PartStateGroupComponent
-                            @bind-StateGroups="EditorStateService.PartEditor.EditedPart.StateGroups"
-                            @bind-ActiveStateGroupIndex="EditorStateService.PartEditor.ActiveStateGroupIndex"
-                            @bind-ActiveStateInEditor="EditorStateService.PartEditor.ActiveStateInEditor"
-                            @bind-ActiveConnectionGroup="EditorStateService.PartEditor.ActiveConnectionGroup"
-                            SelectedPointInEditor="EditorStateService.PartEditor.SelectedPointInEditor"
-                            Disabled="@history.IsFrozen" />
-                    </CascadingValue>
+                    <PartStateGroupComponent />
 			            </BootstrapTab>
 		            </BootstrapTabs>
+		            </CascadingValue>
 
 
 

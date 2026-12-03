@@ -6,6 +6,7 @@ Route `/part-editor`. Files in `Gwire/Pages/PartEdit/`:
 | --- | --- |
 | `PartEditor.razor` / `.razor.cs` / `.razor.css` | Page layout, toolbar, canvas, file actions, point and value-text dragging. |
 | `PartEditor.History.cs` | Partial class with the snapshot-based undo logic (`BeginEdit`, `CompleteEdit`, `CancelEdit`, `ExecuteEdit`). |
+| `CascadingPartEditorContext` | Cascaded once from the page to the sidebar: `State` (`PartEditorState`), `ExecuteEdit`, `Select`, `Disabled`. |
 | `PartConnectionPairsEditor` | List, edit and delete coils, resistors, capacitors between two points. |
 | `PartPotentiometersEditor` | List, edit and delete potentiometers (A/W/B points, resistance). |
 | `PartStateGroupComponent`, `PartStateComponent`, `PartPointGroupComponent` | Edit state groups, their states, and the connection groups (shorted points) of a state. |
@@ -50,5 +51,6 @@ The part editor does **not** use one action class per change. Wrap every model c
 `ExecuteEdit(() => …)`, or for a drag call `BeginEdit()` on pointer down and
 `CompleteEdit()` on pointer up (`CancelEdit()` on cancel). `CompleteEdit` serializes the
 before/after clones and adds a `PartSnapshotAction` only if something really changed.
-Sub-editor components receive `ExecuteEdit` as a parameter and must route their changes
+Sub-editor components get `ExecuteEdit` from the cascading `CascadingPartEditorContext` (together
+with the editor state, `Select` for selection changes, and `Disabled`) and must route their changes
 through it. Details in [undo-redo.md](undo-redo.md#part-editor-snapshots).

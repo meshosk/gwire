@@ -6,44 +6,16 @@ namespace Gwire.Pages.PartEdit;
 
 public partial class PartStateGroupComponent
 {
-    [CascadingParameter(Name = "ExecutePartEdit")]
-    private EventCallback<Action> ExecuteEdit { get; set; }
+    [CascadingParameter]
+    private CascadingPartEditorContext Context { get; set; } = default!;
 
-    [Parameter, EditorRequired]
-    public List<PartStateGroup> StateGroups { get; set; } = default!;
+    private List<PartStateGroup> StateGroups => Context.State.EditedPart.StateGroups;
 
-    [Parameter]
-    public EventCallback<List<PartStateGroup>> StateGroupsChanged { get; set; }
-
-    [Parameter]
-    public int ActiveStateGroupIndex { get; set; }
-
-    [Parameter]
-    public EventCallback<int> ActiveStateGroupIndexChanged { get; set; }
-
-    [Parameter]
-    public PartState? ActiveStateInEditor { get; set; }
-
-    [Parameter]
-    public EventCallback<PartState?> ActiveStateInEditorChanged { get; set; }
-
-    [Parameter]
-    public ConnectionGroup? ActiveConnectionGroup { get; set; }
-
-    [Parameter]
-    public EventCallback<ConnectionGroup?> ActiveConnectionGroupChanged { get; set; }
-
-    [Parameter]
-    public ConnectionPoint? SelectedPointInEditor { get; set; }
-
-    [Parameter]
-    public bool Disabled { get; set; }
-
-    private PartStateGroup? ActiveStateGroupInEditor => StateGroups.ElementAtOrDefault(ActiveStateGroupIndex);
+    private PartStateGroup? ActiveStateGroupInEditor => StateGroups.ElementAtOrDefault(Context.State.ActiveStateGroupIndex);
 
     private async Task SelectStateGroup(int index)
     {
-        await ActiveStateGroupIndexChanged.InvokeAsync(index);
+        await Context.Select.InvokeAsync(() => Context.State.ActiveStateGroupIndex = index);
         await SelectActiveState(StateGroups[index].States.FirstOrDefault());
     }
 
@@ -56,8 +28,7 @@ public partial class PartStateGroupComponent
             group.Label = $"State {number++}";
         }
 
-        await ExecuteEdit.InvokeAsync(() => StateGroups.Add(group));
-        await StateGroupsChanged.InvokeAsync(StateGroups);
+        await Context.ExecuteEdit.InvokeAsync(() => StateGroups.Add(group));
         await SelectStateGroup(StateGroups.IndexOf(group));
     }
 
@@ -68,9 +39,8 @@ public partial class PartStateGroupComponent
             return;
         }
 
-        var index = ActiveStateGroupIndex;
-        await ExecuteEdit.InvokeAsync(() => StateGroups.RemoveAt(index));
-        await StateGroupsChanged.InvokeAsync(StateGroups);
+        var index = Context.State.ActiveStateGroupIndex;
+        await Context.ExecuteEdit.InvokeAsync(() => StateGroups.RemoveAt(index));
         await SelectStateGroup(Math.Min(index, StateGroups.Count - 1));
     }
 
@@ -81,8 +51,7 @@ public partial class PartStateGroupComponent
             return;
         }
 
-        await ExecuteEdit.InvokeAsync(() => group.Label = value ?? string.Empty);
-        await StateGroupsChanged.InvokeAsync(StateGroups);
+        await Context.ExecuteEdit.InvokeAsync(() => group.Label = value ?? string.Empty);
     }
 
     private async Task AddState()
@@ -93,8 +62,7 @@ public partial class PartStateGroupComponent
         }
 
         var state = new PartState { Label = $"State {group.States.Count + 1}" };
-        await ExecuteEdit.InvokeAsync(() => group.States.Add(state));
-        await StateGroupsChanged.InvokeAsync(StateGroups);
+        await Context.ExecuteEdit.InvokeAsync(() => group.States.Add(state));
         await SelectActiveState(state);
     }
 
@@ -113,8 +81,7 @@ public partial class PartStateGroupComponent
                 ConnectedPints = connectionGroup.ConnectedPints.ToList()
             }).ToList()
         };
-        await ExecuteEdit.InvokeAsync(() => group.States.Add(copy));
-        await StateGroupsChanged.InvokeAsync(StateGroups);
+        await Context.ExecuteEdit.InvokeAsync(() => group.States.Add(copy));
     }
 
     private async Task RemoveState(PartState state)
@@ -124,7 +91,7 @@ public partial class PartStateGroupComponent
             return;
         }
 
-        await ExecuteEdit.InvokeAsync(() =>
+        await Context.ExecuteEdit.InvokeAsync(() =>
         {
             group.States.Remove(state);
             // Keep the saved active state valid; the editor selection below does not change it.
@@ -133,8 +100,7 @@ public partial class PartStateGroupComponent
                 group.ActiveState = group.States.FirstOrDefault();
             }
         });
-        await StateGroupsChanged.InvokeAsync(StateGroups);
-        if (ReferenceEquals(ActiveStateInEditor, state))
+        if (ReferenceEquals(Context.State.ActiveStateInEditor, state))
         {
             await SelectActiveState(group.States.FirstOrDefault());
         }
@@ -145,7 +111,10 @@ public partial class PartStateGroupComponent
     /// </summary>
     private async Task SelectActiveState(PartState? state)
     {
-        await ActiveStateInEditorChanged.InvokeAsync(state);
-        await ActiveConnectionGroupChanged.InvokeAsync(state?.ConnectionGroups.FirstOrDefault());
+        await Context.Select.InvokeAsync(() =>
+        {
+            Context.State.ActiveStateInEditor = state;
+            Context.State.ActiveConnectionGroup = state?.ConnectionGroups.FirstOrDefault();
+        });
     }
 }

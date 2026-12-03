@@ -25,7 +25,9 @@ are in [AGENTS.md](../AGENTS.md) and win where they overlap. Related:
 
 - **Availability** is a boolean: `disabled="@history.IsFrozen"` / `Disabled="@History.IsFrozen"`.
 - **Two-way binding**: `[Parameter] T Value` + `EventCallback<T> ValueChanged`, used as
-  `@bind-Value` (`IsSelected` on renderers, `SelectedPoint` on part sub-editors). `@ref` only for DOM/JS.
+  `@bind-Value` (`IsSelected` on renderers). `@ref` only for DOM/JS.
+- **Cascading context**: part editor sub-components take the edited part, the selection, `ExecuteEdit`,
+  `Select`, and `Disabled` from the cascading `CascadingPartEditorContext` instead of parameters.
 - **Model events from a parameter**: in `SetParametersAsync` save the old value, await the base,
   resubscribe only if the reference changed, unsubscribe in `Dispose`
   (see `CircuitPartRenderer.SetParametersAsync`).

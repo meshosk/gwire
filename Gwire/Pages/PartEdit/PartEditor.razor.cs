@@ -39,6 +39,11 @@ public partial class PartEditor : ComponentBase, IAsyncDisposable
 
     private SearchOptions<CircuitPart> partSearchOptions = default!;
 
+    /// <summary>
+    /// Cascaded to the sidebar sub-components; its callbacks re-render this page and the canvas.
+    /// </summary>
+    private CascadingPartEditorContext editorContext = default!;
+
     private bool PartSearchIsShown;
 
     private IEnumerable<CircuitPart> AvailableParts => GwireParts.Parts;
@@ -69,6 +74,10 @@ public partial class PartEditor : ComponentBase, IAsyncDisposable
     {
         history.Changed += HandleHistoryChanged;
         GwireParts.Changed += HandleRepositoryChanged;
+        editorContext = new CascadingPartEditorContext(EditorStateService.PartEditor,
+            EventCallback.Factory.Create<Action>(this, ExecuteEdit),
+            EventCallback.Factory.Create<Action>(this, select => select()),
+            () => history.IsFrozen);
         partSearchOptions = new SearchOptions<CircuitPart>(
             (part, tags, textTerms) =>
             {

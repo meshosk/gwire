@@ -7,23 +7,11 @@ namespace Gwire.Pages.PartEdit;
 
 public partial class PartPotentiometersEditor
 {
-    [Parameter, EditorRequired]
-    public CircuitPart Part { get; set; } = default!;
+    [CascadingParameter]
+    private CascadingPartEditorContext Context { get; set; } = default!;
 
-    [Parameter]
-    public ConnectionPoint? SelectedPoint { get; set; }
+    private Potentiometer? SelectedPotentiometer => Context.State.SelectedPointInEditor is { } point
+        ? Context.State.EditedPart.ConnectionPairs.OfType<Potentiometer>().FirstOrDefault(potentiometer => potentiometer.Contains(point)) : null;
 
-    [Parameter]
-    public EventCallback<ConnectionPoint?> SelectedPointChanged { get; set; }
-
-    [Parameter, EditorRequired]
-    public EventCallback<Action> ExecuteEdit { get; set; }
-
-    [Parameter]
-    public bool Disabled { get; set; }
-
-    private Potentiometer? SelectedPotentiometer => SelectedPoint is { } point
-        ? Part.ConnectionPairs.OfType<Potentiometer>().FirstOrDefault(potentiometer => potentiometer.Contains(point)) : null;
-
-    private Task Edit(Action edit) => Disabled ? Task.CompletedTask : ExecuteEdit.InvokeAsync(edit);
+    private Task Edit(Action edit) => Context.Disabled ? Task.CompletedTask : Context.ExecuteEdit.InvokeAsync(edit);
 }

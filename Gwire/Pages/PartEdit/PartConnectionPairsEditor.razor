@@ -4,7 +4,7 @@
 
 @if (SelectedPair is { } selectedPair)
 {
-    <Fieldset Title="@($"{selectedPair.TypeName} pair")" Disabled="@Disabled">
+    <Fieldset Title="@($"{selectedPair.TypeName} pair")" Disabled="@Context.Disabled">
         <label class="form-label" for="pair-name">Pair name</label>
         <input id="pair-name" class="form-control mb-3" @bind:get="selectedPair.Name"
                @bind:set="value => Edit(() => selectedPair.Name = value ?? string.Empty)" />
@@ -12,9 +12,9 @@
         <div class="d-flex flex-wrap gap-1 mb-3" role="group" aria-label="Pair terminals">
             @foreach (var point in selectedPair.GetPoints())
             {
-                <button type="button" class="btn btn-sm @(ReferenceEquals(point, SelectedPoint) ? "btn-primary" : "btn-outline-secondary")"
-                        aria-pressed="@(ReferenceEquals(point, SelectedPoint) ? "true" : "false")"
-                        @onclick="() => SelectedPointChanged.InvokeAsync(point)">@point.Label</button>
+                <button type="button" class="btn btn-sm @(ReferenceEquals(point, Context.State.SelectedPointInEditor) ? "btn-primary" : "btn-outline-secondary")"
+                        aria-pressed="@(ReferenceEquals(point, Context.State.SelectedPointInEditor) ? "true" : "false")"
+                        @onclick="() => Context.Select.InvokeAsync(() => Context.State.SelectedPointInEditor = point)">@point.Label</button>
             }
         </div>
 
