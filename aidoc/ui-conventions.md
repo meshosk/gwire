@@ -39,3 +39,5 @@ are in [AGENTS.md](../AGENTS.md) and win where they overlap. Related:
   `<SearchDialog Options="…" @bind-Visible="…" />`, then `await options.Result` (null on cancel).
 - SVG context menu: `<SvgContextMenu Target="#selector">` with `SvgContextMenuItem` and
   `SvgContextSubmenu`, rendered through the `svg-context-menu` section in the canvas.
+- Tags: `<TagPicker @bind-TargetCollection="…" AllTagsCollection="GwireParts.Tags" />`. It reports
+  changes as a new list; the part editor binds with `:get`/`:set` and `ExecuteEdit` so they are undoable.

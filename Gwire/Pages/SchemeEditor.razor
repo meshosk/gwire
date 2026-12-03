@@ -133,52 +133,7 @@
                         <label for="circuit-description" class="form-label">Description</label>
                         <textarea id="circuit-description" class="form-control" rows="3" @bind:get="Circuit.Description" @bind:set="value => Circuit.Description = value ?? string.Empty"></textarea>
                     </div>
-                    <div class="mb-3">
-                        <label for="circuit-tag" class="form-label">Tags</label>
-                        @if (Circuit.Tags.Count > 0)
-                        {
-                            <div class="d-flex flex-wrap gap-2 mb-2">
-                                @foreach (var tag in Circuit.Tags)
-                                {
-                                    <span class="badge text-bg-secondary d-flex align-items-center gap-1">
-                                        @tag
-                                        <button type="button" class="btn-close btn-close-white" aria-label="Remove @tag tag" @onclick="() => RemoveTag(tag)"></button>
-                                    </span>
-                                }
-                            </div>
-                        }
-                        <div class="position-relative" @onkeydown="HandleTagKeyDown">
-                            <input class="form-control" id="circuit-tag" placeholder="Search existing tags" autocomplete="off"
-                                   role="combobox" aria-autocomplete="list" aria-controls="circuit-tag-options"
-                                   aria-expanded="@(showTagSuggestions && TagSuggestions.Count > 0 ? "true" : "false")"
-                                   aria-activedescendant="@(showTagSuggestions && TagSuggestions.Count > 0 ? $"circuit-tag-option-{activeTagSuggestionIndex}" : null)"
-                                   @bind="selectedTag" @bind:event="oninput" @bind:after="ResetTagSuggestions"
-                                   @onfocus="ResetTagSuggestions" @onblur="CloseTagSuggestions"
-                                   onkeydown="if (['ArrowDown', 'ArrowUp', 'Enter'].includes(event.key)) event.preventDefault();"
-                                   disabled="@(AvailableTags.Count == 0)" />
-                            @if (showTagSuggestions)
-                            {
-                                var suggestions = TagSuggestions;
-                                <div id="circuit-tag-options" class="tag-suggestions list-group shadow-sm" role="listbox" aria-label="Existing tags">
-                                    @for (var index = 0; index < suggestions.Count; index++)
-                                    {
-                                        var suggestionIndex = index;
-                                        var tag = suggestions[index];
-                                        <button type="button" id="circuit-tag-option-@index" tabindex="-1" role="option"
-                                                class="list-group-item list-group-item-action @(index == activeTagSuggestionIndex ? "active" : null)"
-                                                aria-selected="@(index == activeTagSuggestionIndex ? "true" : "false")"
-                                                @onmousedown:preventDefault="true"
-                                                @onmouseover="() => activeTagSuggestionIndex = suggestionIndex"
-                                                @onclick="() => AddTag(tag)">@tag</button>
-                                    }
-                                    @if (suggestions.Count == 0)
-                                    {
-                                        <div class="list-group-item text-body-secondary" role="status">No matching tags.</div>
-                                    }
-                                </div>
-                            }
-                        </div>
-                    </div>
+                    <TagPicker @key="Circuit" @bind-TargetCollection="Circuit.Tags" AllTagsCollection="GwireParts.Tags" />
                 </section>
             </aside>
         }

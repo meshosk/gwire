@@ -43,21 +43,6 @@ public sealed class PartEditorState
     public int ActiveTabIndex { get; set; }
 
     /// <summary>
-    /// The draft text entered in the tag input before a suggested tag is added to the part.
-    /// </summary>
-    public string SelectedTag { get; set; } = string.Empty;
-
-    /// <summary>
-    /// Whether tag suggestions are enabled for display below the tag input.
-    /// </summary>
-    public bool ShowTagSuggestions { get; set; }
-
-    /// <summary>
-    /// The zero-based index of the tag suggestion highlighted for keyboard selection.
-    /// </summary>
-    public int ActiveTagSuggestionIndex { get; set; }
-
-    /// <summary>
     /// Captures a clone of the edited part and the selection as indices into it.
     /// </summary>
     public PartSnapshot CaptureSnapshot() => new(
@@ -78,6 +63,5 @@ public sealed class PartEditorState
         ActiveStateGroupIndex = snapshot.StateGroupIndex;
         ActiveStateInEditor = ActiveStateGroupInEditor.States.ElementAtOrDefault(snapshot.StateIndex);
         ActiveConnectionGroup = ActiveStateInEditor?.ConnectionGroups.ElementAtOrDefault(snapshot.ConnectionGroupIndex);
-        SelectedTag = string.Empty;
     }
 }

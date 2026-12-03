@@ -124,52 +124,9 @@
 			                     <input id="part-height" class="form-control" type="number" @bind:get="EditorStateService.PartEditor.EditedPart.Height" @bind:set="value => ExecuteEdit(() => EditorStateService.PartEditor.EditedPart.Height = value)" />
 			                  </div>
 			               </div>
-			               <div class="mb-3">
-			                  <label for="part-tag" class="form-label">Tags</label>
-			                  @if (EditorStateService.PartEditor.EditedPart.Tags.Count > 0)
-			                  {
-			                     <div class="d-flex flex-wrap gap-2 mb-2">
-			                        @foreach (var tag in EditorStateService.PartEditor.EditedPart.Tags)
-			                        {
-			                           <span class="badge text-bg-secondary d-flex align-items-center gap-1">
-			                              @tag
-			                              <button type="button" class="btn-close btn-close-white" aria-label="Remove @tag tag" @onclick="() => ExecuteEdit(() => RemoveTag(tag))"></button>
-			                           </span>
-			                        }
-			                     </div>
-			                  }
-                          <div class="position-relative" @onkeydown="HandleTagKeyDown">
-                              <input class="form-control" id="part-tag" placeholder="Search existing tags" autocomplete="off"
-                                     role="combobox" aria-autocomplete="list" aria-controls="part-tag-options"
-                                     aria-expanded="@(EditorStateService.PartEditor.ShowTagSuggestions && TagSuggestions.Count > 0 ? "true" : "false")"
-                                     aria-activedescendant="@(EditorStateService.PartEditor.ShowTagSuggestions && TagSuggestions.Count > 0 ? $"part-tag-option-{EditorStateService.PartEditor.ActiveTagSuggestionIndex}" : null)"
-                                     @bind="EditorStateService.PartEditor.SelectedTag" @bind:event="oninput" @bind:after="ResetTagSuggestions"
-                                     @onfocus="ResetTagSuggestions" @onblur="CloseTagSuggestions"
-                                     onkeydown="if (['ArrowDown', 'ArrowUp', 'Enter'].includes(event.key)) event.preventDefault();"
-                                     disabled="@(AvailableTags.Count == 0)" />
-                              @if (EditorStateService.PartEditor.ShowTagSuggestions)
-                              {
-                                  var suggestions = TagSuggestions;
-                                  <div id="part-tag-options" class="tag-suggestions list-group shadow-sm" role="listbox" aria-label="Existing tags">
-                                      @for (var index = 0; index < suggestions.Count; index++)
-                                      {
-                                          var suggestionIndex = index;
-                                          var tag = suggestions[index];
-                                          <button type="button" id="part-tag-option-@index" tabindex="-1" role="option"
-                                                  class="list-group-item list-group-item-action @(index == EditorStateService.PartEditor.ActiveTagSuggestionIndex ? "active" : null)"
-                                                  aria-selected="@(index == EditorStateService.PartEditor.ActiveTagSuggestionIndex ? "true" : "false")"
-                                                  @onmousedown:preventDefault="true"
-                                                  @onmouseover="() => EditorStateService.PartEditor.ActiveTagSuggestionIndex = suggestionIndex"
-                                                  @onclick="() => AddTag(tag)">@tag</button>
-                                      }
-                                      @if (suggestions.Count == 0)
-                                      {
-                                          <div class="list-group-item text-body-secondary" role="status">No matching tags.</div>
-                                      }
-                                  </div>
-                              }
-                          </div>
-			               </div>
+			               <TagPicker @key="EditorStateService.PartEditor.EditedPart" @bind-TargetCollection:get="EditorStateService.PartEditor.EditedPart.Tags"
+			                          @bind-TargetCollection:set="tags => ExecuteEdit(() => EditorStateService.PartEditor.EditedPart.Tags = tags)"
+			                          AllTagsCollection="GwireParts.Tags" />
 			               <div class="mb-3">
 			                  <label class="form-label">SVG background</label>
 			                  <div class="d-flex flex-wrap gap-2">

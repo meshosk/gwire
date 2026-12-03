@@ -89,21 +89,6 @@ public sealed class SchemeEditorState
     }
 
     /// <summary>
-    /// The draft text entered in the tag input before a suggested tag is added to the scheme.
-    /// </summary>
-    public string SelectedTag { get; set; } = string.Empty;
-
-    /// <summary>
-    /// Whether tag suggestions are enabled for display below the tag input.
-    /// </summary>
-    public bool ShowTagSuggestions { get; set; }
-
-    /// <summary>
-    /// The zero-based index of the tag suggestion highlighted for keyboard selection.
-    /// </summary>
-    public int ActiveTagSuggestionIndex { get; set; }
-
-    /// <summary>
     /// The name, description, and tags recorded when the scheme was created or loaded, used to detect unsaved metadata changes.
     /// </summary>
     public (string Name, string Description, string[] Tags) UnchangedSchemeDetails { get; set; } = (string.Empty, string.Empty, []);

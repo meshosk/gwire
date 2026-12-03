@@ -43,15 +43,6 @@ public partial class PartEditor : ComponentBase, IAsyncDisposable
 
     private IEnumerable<CircuitPart> AvailableParts => GwireParts.Parts;
 
-    private IReadOnlyList<string> AvailableTags => GwireParts.Tags
-        .Where(tag => !EditorStateService.PartEditor.EditedPart.Tags.Contains(tag, StringComparer.OrdinalIgnoreCase))
-        .ToList();
-
-    private IReadOnlyList<string> TagSuggestions => AvailableTags
-        .Where(tag => tag.Contains(EditorStateService.PartEditor.SelectedTag.Trim(), StringComparison.OrdinalIgnoreCase))
-        .Take(8)
-        .ToList();
-
     private ConnectionPoint? draggedPoint;
 
     private long? valueDragPointerId;
@@ -279,72 +270,6 @@ public partial class PartEditor : ComponentBase, IAsyncDisposable
         EditorStateService.PartEditor.SelectedPointInEditor = pair.GetPoints()[0];
     }
 
-    private void ResetTagSuggestions()
-    {
-        EditorStateService.PartEditor.ActiveTagSuggestionIndex = 0;
-        EditorStateService.PartEditor.ShowTagSuggestions = true;
-    }
-
-    private void CloseTagSuggestions() => EditorStateService.PartEditor.ShowTagSuggestions = false;
-
-    private void HandleTagKeyDown(KeyboardEventArgs eventArgs)
-    {
-        if (eventArgs.Key == "Escape")
-        {
-            CloseTagSuggestions();
-            return;
-        }
-
-        if (eventArgs.Key is not ("ArrowDown" or "ArrowUp" or "Enter"))
-        {
-            return;
-        }
-
-        var suggestions = TagSuggestions;
-        if (suggestions.Count == 0)
-        {
-            return;
-        }
-
-        if (!EditorStateService.PartEditor.ShowTagSuggestions)
-        {
-            ResetTagSuggestions();
-            return;
-        }
-
-        switch (eventArgs.Key)
-        {
-            case "ArrowDown":
-                EditorStateService.PartEditor.ActiveTagSuggestionIndex = (EditorStateService.PartEditor.ActiveTagSuggestionIndex + 1) % suggestions.Count;
-                break;
-            case "ArrowUp":
-                EditorStateService.PartEditor.ActiveTagSuggestionIndex = (EditorStateService.PartEditor.ActiveTagSuggestionIndex + suggestions.Count - 1) % suggestions.Count;
-                break;
-            case "Enter":
-                AddTag(suggestions[Math.Clamp(EditorStateService.PartEditor.ActiveTagSuggestionIndex, 0, suggestions.Count - 1)]);
-                break;
-        }
-    }
-
-    private void AddTag(string selected)
-    {
-        var tag = AvailableTags.FirstOrDefault(tag =>
-            string.Equals(tag, selected, StringComparison.OrdinalIgnoreCase));
-        if (tag is null)
-        {
-            return;
-        }
-
-        ExecuteEdit(() => EditorStateService.PartEditor.EditedPart.Tags.Add(tag));
-        EditorStateService.PartEditor.SelectedTag = string.Empty;
-        ResetTagSuggestions();
-    }
-
-    private void RemoveTag(string tag)
-    {
-        EditorStateService.PartEditor.EditedPart.Tags.Remove(tag);
-    }
-
     private void RemoveSelectedPoint()
     {
         if (EditorStateService.PartEditor.SelectedPointInEditor is null || SelectedPointBelongsToPair)
@@ -433,7 +358,6 @@ public partial class PartEditor : ComponentBase, IAsyncDisposable
         SetEditedPart(new CircuitPart());
         partTabsKey = new();
         EditorStateService.PartEditor.ActiveTabIndex = 0;
-        EditorStateService.PartEditor.SelectedTag = string.Empty;
     }
 
     private async Task LoadSelectedPart()
@@ -460,9 +384,6 @@ public partial class PartEditor : ComponentBase, IAsyncDisposable
         pendingEdit = null;
         history.Clear();
         EditorStateService.PartEditor.EditedPart = part;
-        EditorStateService.PartEditor.SelectedTag = string.Empty;
-        EditorStateService.PartEditor.ActiveTagSuggestionIndex = 0;
-        CloseTagSuggestions();
 
         if (EditorStateService.PartEditor.EditedPart.Width <= 0)
         {

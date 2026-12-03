@@ -8,7 +8,6 @@ using Gwire.UndoRedo.Actions;
 using Gwire.Models.Pairs;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Forms;
-using Microsoft.AspNetCore.Components.Web;
 using Microsoft.JSInterop;
 using System.Text.Json;
 
@@ -61,21 +60,6 @@ public partial class SchemeEditor : ComponentBase, IAsyncDisposable
 
     private bool showSignalMode { get => State.ShowSignalMode; set => State.ShowSignalMode = value; }
 
-    private string selectedTag { get => State.SelectedTag; set => State.SelectedTag = value; }
-
-    private bool showTagSuggestions { get => State.ShowTagSuggestions; set => State.ShowTagSuggestions = value; }
-
-    private int activeTagSuggestionIndex { get => State.ActiveTagSuggestionIndex; set => State.ActiveTagSuggestionIndex = value; }
-
-    private IReadOnlyList<string> AvailableTags => GwireParts.Tags
-        .Where(tag => !Circuit.Tags.Contains(tag, StringComparer.OrdinalIgnoreCase))
-        .ToList();
-
-    private IReadOnlyList<string> TagSuggestions => AvailableTags
-        .Where(tag => tag.Contains(selectedTag.Trim(), StringComparison.OrdinalIgnoreCase))
-        .Take(8)
-        .ToList();
-
     private int ZoomPercentage => (int)MathF.Round(zoom * 100);
 
     private SearchOptions<CircuitPart> partSearchOptions = default!;
@@ -117,69 +101,6 @@ public partial class SchemeEditor : ComponentBase, IAsyncDisposable
     private SchemePdfExporter PdfExporter { get; set; } = default!;
 
     private void ToggleDetails() => showDetails = !showDetails;
-
-    private void ResetTagSuggestions()
-    {
-        activeTagSuggestionIndex = 0;
-        showTagSuggestions = true;
-    }
-
-    private void CloseTagSuggestions() => showTagSuggestions = false;
-
-    private void HandleTagKeyDown(KeyboardEventArgs eventArgs)
-    {
-        if (eventArgs.Key == "Escape")
-        {
-            CloseTagSuggestions();
-            return;
-        }
-
-        if (eventArgs.Key is not ("ArrowDown" or "ArrowUp" or "Enter"))
-        {
-            return;
-        }
-
-        var suggestions = TagSuggestions;
-        if (suggestions.Count == 0)
-        {
-            return;
-        }
-
-        if (!showTagSuggestions)
-        {
-            ResetTagSuggestions();
-            return;
-        }
-
-        switch (eventArgs.Key)
-        {
-            case "ArrowDown":
-                activeTagSuggestionIndex = (activeTagSuggestionIndex + 1) % suggestions.Count;
-                break;
-            case "ArrowUp":
-                activeTagSuggestionIndex = (activeTagSuggestionIndex + suggestions.Count - 1) % suggestions.Count;
-                break;
-            case "Enter":
-                AddTag(suggestions[Math.Clamp(activeTagSuggestionIndex, 0, suggestions.Count - 1)]);
-                break;
-        }
-    }
-
-    private void AddTag(string selected)
-    {
-        var tag = AvailableTags.FirstOrDefault(tag =>
-            string.Equals(tag, selected, StringComparison.OrdinalIgnoreCase));
-        if (tag is null)
-        {
-            return;
-        }
-
-        Circuit.Tags.Add(tag);
-        selectedTag = string.Empty;
-        ResetTagSuggestions();
-    }
-
-    private void RemoveTag(string tag) => Circuit.Tags.Remove(tag);
 
     private async Task<bool> ConfirmDiscardChangesAsync() => !HasUnsavedChanges ||
         await ConfirmationService.ShowAsync("Unsaved changes",
@@ -334,9 +255,6 @@ public partial class SchemeEditor : ComponentBase, IAsyncDisposable
         showSourceGroundPair = false;
         showSignalMode = false;
         SelectedPart = null;
-        selectedTag = string.Empty;
-        activeTagSuggestionIndex = 0;
-        CloseTagSuggestions();
     }
 
     private Task ImportSchemeAsync(InputFileChangeEventArgs eventArgs) =>
