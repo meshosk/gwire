@@ -5,6 +5,8 @@ window.gwire = window.gwire || {};
     class SchemePan {
         static minZoom = 0.2;
         static maxZoom = 2;
+        /** Wheel zoom is reported to .NET only after the wheel has been still this long (ms). */
+        static wheelReportDelay = 150;
 
         zoom = 1;
         panEnabled = false;
@@ -15,6 +17,10 @@ window.gwire = window.gwire || {};
         x = 0;
         y = 0;
         suppressClick = false;
+        /** Timer of a wheel zoom not yet reported to .NET. */
+        wheelReportTimer = null;
+        /** The viewport before the current wheel gesture; restored if .NET rejects its zoom. */
+        viewBeforeWheel = null;
 
         constructor(editor, receiver, state) {
             this.zoom = state.zoom;
@@ -125,19 +131,64 @@ window.gwire = window.gwire || {};
             this.grid.setAttribute("y", this.y);
         }
 
-        /** Zoom around the cursor, keeping its scheme position fixed on screen. */
+        /**
+         * Zoom around the cursor, keeping its scheme position fixed on screen. Only the viewBox changes while
+         * the wheel turns; .NET gets the final zoom once the wheel is still (see reportWheelZoom), so the
+         * scheme is not re-rendered on every wheel step.
+         */
         handleWheel = (event) => {
             event.preventDefault();
+            // A pressed button means a pan or a part/cable drag; .NET converts that drag with the current zoom.
+            if (this.pointerId !== null || event.buttons !== 0) {
+                return;
+            }
             // Wheel deltas can be expressed in pixels, lines, or pages.
             const deltaUnit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? this.svg.clientHeight : 1;
-            const zoom = this.zoom * Math.exp(-event.deltaY * deltaUnit * 0.001);
+            const zoom = this.clampZoom(this.zoom * Math.exp(-event.deltaY * deltaUnit * 0.001));
+            if (zoom === this.zoom) {
+                return;
+            }
+            if (this.wheelReportTimer === null) {
+                this.viewBeforeWheel = { x: this.x, y: this.y, zoom: this.zoom };
+            }
             const bounds = this.svg.getBoundingClientRect();
-            this.setZoom(zoom, event.clientX - bounds.left, event.clientY - bounds.top);
+            this.applyZoom(zoom, event.clientX - bounds.left, event.clientY - bounds.top);
+            clearTimeout(this.wheelReportTimer);
+            this.wheelReportTimer = setTimeout(this.reportWheelZoom, SchemePan.wheelReportDelay);
         };
 
-        /** Toolbar changes zoom around the viewport center; the wheel supplies the cursor position. */
-        setZoom(zoom, cursorX = this.svg.clientWidth / 2, cursorY = this.svg.clientHeight / 2) {
-            zoom = Math.min(SchemePan.maxZoom, Math.max(SchemePan.minZoom, zoom));
+        /**
+         * Sends a pending wheel zoom to .NET. Also called on pointerdown, before the renderers start a drag,
+         * so .NET never converts a drag with an old zoom. If .NET rejects it (history frozen), the viewport goes back.
+         */
+        reportWheelZoom = () => {
+            if (this.wheelReportTimer === null) {
+                return;
+            }
+            clearTimeout(this.wheelReportTimer);
+            this.wheelReportTimer = null;
+            if (!this.receiver.invokeMethod("HandleZoomChanged", this.zoom)) {
+                ({ x: this.x, y: this.y, zoom: this.zoom } = this.viewBeforeWheel);
+                this.updateView();
+            }
+            this.saveViewport();
+        };
+
+        clampZoom(zoom) {
+            return Math.min(SchemePan.maxZoom, Math.max(SchemePan.minZoom, zoom));
+        }
+
+        applyZoom(zoom, cursorX, cursorY) {
+            this.x += cursorX / this.zoom - cursorX / zoom;
+            this.y += cursorY / this.zoom - cursorY / zoom;
+            this.zoom = zoom;
+            this.updateView();
+        }
+
+        /** Toolbar zoom around the viewport center, reported to .NET at once. */
+        setZoom(zoom) {
+            this.reportWheelZoom();
+            zoom = this.clampZoom(zoom);
             if (this.pointerId !== null || zoom === this.zoom) {
                 return;
             }
@@ -148,14 +199,12 @@ window.gwire = window.gwire || {};
                 return;
             }
 
-            this.x += cursorX / this.zoom - cursorX / zoom;
-            this.y += cursorY / this.zoom - cursorY / zoom;
-            this.zoom = zoom;
-            this.updateView();
+            this.applyZoom(zoom, this.svg.clientWidth / 2, this.svg.clientHeight / 2);
             this.saveViewport();
         }
 
         startPan = (event) => {
+            this.reportWheelZoom();
             this.suppressClick = false;
             if (!this.isPanMode() || event.button !== 0 || !event.isPrimary || this.pointerId !== null) {
                 return;
@@ -212,6 +261,12 @@ window.gwire = window.gwire || {};
 
         /** Release subscriptions and pointer capture when Blazor disposes the editor. */
         dispose() {
+            try {
+                // Keep the last wheel zoom in the editor state for the next visit.
+                this.reportWheelZoom();
+            } catch {
+                // The .NET receiver may already be disposed when the editor is removed.
+            }
             this.controller.abort();
             this.resizeObserver.disconnect();
             this.removalObserver.disconnect();

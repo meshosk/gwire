@@ -82,6 +82,10 @@ A movement under 2 px counts as a click (selection) rather than a drag.
 pan toggle button (`#scheme-pan-toggle`). It calls back into the page through
 `[JSInvokable]` methods `HandleZoomChanged`, `HandleViewportChanged`; the page stores the
 values in `SchemeEditorState` so they survive navigation. Zoom is clamped to 0.2–2.
+Wheel zoom changes only the SVG `viewBox` while the wheel turns and calls `HandleZoomChanged` once,
+after 150 ms without wheel events (or right away on `pointerdown`, before a drag starts), so the scheme is
+not re-rendered on every wheel step. The wheel does not zoom while a mouse button is pressed; if .NET
+rejects the zoom (history frozen), the viewport goes back. Toolbar zoom is reported at once.
 Set zoom from C# with `gwire.setSchemeZoom`, not by assigning the field.
 
 ## Keyboard
