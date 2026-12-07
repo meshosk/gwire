@@ -1,3 +1,4 @@
+using Gwire.Components.Dialogs.SearchDialog;
 using Gwire.Models;
 using Microsoft.AspNetCore.Components.WebAssembly.Http;
 using System.Diagnostics;
@@ -57,6 +58,49 @@ public sealed partial class GwirePartsService(HttpClient httpClient)
 
         var schemeUrl = new Uri(schemesDirectoryUrl, scheme.File);
         return await httpClient.GetStreamAsync(schemeUrl);
+    }
+
+    /// <summary>
+    /// Creates the options of a search dialog over <see cref="Parts"/>. Create them once per dialog and reuse them,
+    /// so the dialog keeps the last search; the items are read from the live lists on every opening.
+    /// </summary>
+    /// <param name="title">The dialog title.</param>
+    public SearchOptions<CircuitPart> CreatePartSearchOptions(string title) => new(
+        (part, tags, textTerms) => GetRelevance(part.Name, part.Description, part.Tags, tags, textTerms),
+        part => part.Name)
+    {
+        Title = title,
+        Items = Parts,
+        AvailableTags = Tags
+    };
+
+    /// <summary>
+    /// Creates the options of the "Open scheme" search dialog over <see cref="Schemes"/>. Reuse them like
+    /// <see cref="CreatePartSearchOptions"/>.
+    /// </summary>
+    public SearchOptions<GwireSchemeInfo> CreateSchemeSearchOptions() => new(
+        (scheme, tags, textTerms) => GetRelevance(scheme.Name, scheme.Description, scheme.Tags, tags, textTerms),
+        scheme => string.IsNullOrWhiteSpace(scheme.Name) ? scheme.File : scheme.Name)
+    {
+        Title = "Open scheme",
+        Items = Schemes,
+        AvailableTags = Tags
+    };
+
+    /// <summary>
+    /// One point for each searched tag the item has, plus one for each text term found in its name or
+    /// description. Case-insensitive.
+    /// </summary>
+    private static int GetRelevance(string name, string description, IEnumerable<string> itemTags,
+        IEnumerable<string> tags, IEnumerable<string> textTerms)
+    {
+        name = name.ToLowerInvariant();
+        description = description.ToLowerInvariant();
+        var lowerItemTags = itemTags.Select(tag => tag.ToLowerInvariant()).ToHashSet();
+
+        return tags.Count(tag => lowerItemTags.Contains(tag.ToLowerInvariant()))
+            + textTerms.Select(term => term.ToLowerInvariant())
+                .Count(term => name.Contains(term) || description.Contains(term));
     }
 
     public void SavePart(CircuitPart part)

@@ -1,0 +1,123 @@
+﻿@using Gwire.Components.Dialogs.SearchDialog
+
+<div class="scheme-editor-toolbar" aria-label="Scheme editor toolbar">
+    <div class="scheme-editor-toolbar-actions d-flex flex-wrap align-items-center">
+        <button type="button" class="btn btn-sm btn-outline-primary me-2" @onclick="NewScheme" disabled="@Context.History.IsFrozen" title="New scheme" aria-label="New scheme">
+            <i class="fa-solid fa-file-circle-plus" aria-hidden="true"></i>
+        </button>
+        <div class="input-group input-group-sm scheme-editor-zoom me-2" role="group" aria-label="Zoom">
+            <button type="button" class="btn btn-sm btn-outline-primary" @onclick="SearchSchemesAsync"
+                    disabled="@(GwireParts.Schemes.Count == 0 || Context.History.IsFrozen || SchemeSearchIsShown)" 
+                    title="Get scheme from repo" aria-label="Get scheme from repo">
+                <i class="fa-solid fa-cloud-arrow-down"  aria-hidden="true"></i>
+            </button>
+            <label class="btn btn-sm btn-outline-primary @(Context.History.IsFrozen ? "disabled" : null)" for="scheme-import" title="Import JSON" aria-label="Import JSON">
+                <i class="fa-solid fa-file-import" aria-hidden="true"></i>
+            </label>
+            <InputFile id="scheme-import" class="visually-hidden" accept="application/json,.json" OnChange="ImportSchemeAsync" disabled="@Context.History.IsFrozen" />
+            <button type="button" class="btn btn-sm btn-outline-primary " @onclick="ExportSchemeAsync" disabled="@Context.History.IsFrozen" title="Export JSON" aria-label="Export JSON">
+                <i class="fa-solid fa-file-export" aria-hidden="true"></i>
+            </button>
+            <button type="button" class="btn btn-sm btn-outline-primary" @onclick="ExportPdfAsync"
+                    disabled="@(Context.History.IsFrozen || State.Circuit.Parts.Count == 0)" title="Export PDF" aria-label="Export PDF">
+                <i class="fa-solid fa-file-pdf" aria-hidden="true"></i>
+            </button>
+        </div>
+        <button type="button" class="btn btn-sm btn-outline-secondary me-2" @onclick="ReloadRepository" disabled="@Context.History.IsFrozen"
+                title="Reload repository data" aria-label="Reload repository data">
+            <i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i>
+        </button>
+        <button type="button" class="btn btn-sm btn-outline-secondary me-2" id="scheme-pan-toggle"
+                aria-label="Pan mode" aria-pressed="false" title="Edit mode (hold Space to pan)">
+            <i class="fa-solid fa-computer-mouse" aria-hidden="true"></i>
+        </button>
+        <div class="input-group input-group-sm scheme-editor-zoom position-fixed bottom-0 end-0 m-3 z-3" role="group" aria-label="Zoom">
+            <button type="button" class="btn btn-sm btn-outline-secondary" title="Zoom in" aria-label="Zoom in"
+                    @onclick="() => SetZoomAsync(State.Zoom + 0.1f)" disabled="@(State.Zoom >= 2f || Context.History.IsFrozen)">
+                <i class="fa-solid fa-plus" aria-hidden="true"></i>
+            </button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" title="Zoom out" aria-label="Zoom out"
+                    @onclick="() => SetZoomAsync(State.Zoom - 0.1f)" disabled="@(State.Zoom <= 0.2f || Context.History.IsFrozen)">
+                <i class="fa-solid fa-minus" aria-hidden="true"></i>
+            </button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" title="Reset zoom to 100%" aria-label="Reset zoom to 100%"
+                    @onclick="() => SetZoomAsync(1f)" disabled="@Context.History.IsFrozen">
+                <i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i>
+            </button>
+            <input type="number" class="form-control text-center" min="20" max="200" step="1" inputmode="numeric"
+                   aria-label="Zoom percentage" @bind:get="ZoomPercentage" @bind:set="SetZoomPercentageAsync"
+                   disabled="@Context.History.IsFrozen" />
+        </div>
+        <div class="btn-group btn-group-sm me-2" role="group" aria-label="Edit history">
+            <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="Context.History.Undo" disabled="@(!Context.History.CanUndo)" title="Undo" aria-label="Undo">
+                <i class="fa-solid fa-rotate-left" aria-hidden="true"></i>
+            </button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="Context.History.Redo" disabled="@(!Context.History.CanRedo)" title="Redo" aria-label="Redo">
+                <i class="fa-solid fa-rotate-right" aria-hidden="true"></i>
+            </button>
+        </div>
+        <button type="button" class="btn btn-sm btn-outline-primary ms-auto" @onclick="ShowShareLink"
+                disabled="@(State.RepositorySchemeFile is null || HasUnsavedChanges || Context.History.IsFrozen)" title="Generate share link" aria-label="Generate share link">
+            <i class="fa-solid fa-share-nodes" aria-hidden="true"></i>
+        </button>
+        <a class="btn btn-sm btn-outline-primary ms-2" href="https://github.com/meshosk/gwire/wiki/"
+           target="_blank" rel="noopener noreferrer" title="Help" aria-label="Help (opens in a new tab)">
+            <i class="fa-solid fa-circle-question" aria-hidden="true"></i>
+        </a>
+        <a class="btn btn-sm btn-outline-warning ms-2" href="https://buymeacoffee.com/meshosk"
+           target="_blank" rel="noopener noreferrer" title="Support the project" aria-label="Support the project (opens in a new tab)">
+            <i class="fa-solid fa-mug-hot" aria-hidden="true"></i>
+        </a>
+    </div>
+    <div class="d-flex flex-wrap align-items-center gap-2" role="group" aria-label="Source-ground pairs">
+        <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="ToggleDetails"
+                aria-expanded="@(State.ShowDetails ? "true" : "false")" aria-controls="scheme-editor-details" title="Details" aria-label="Details">
+            <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+        </button>
+        <div class="btn-group btn-group-sm" role="group" aria-label="Add parts">
+            <button type="button" class="btn btn-sm btn-primary" @onclick="() => Context.AddCable()" disabled="@Context.History.IsFrozen" title="Add cable" aria-label="Add cable">
+                <span class="add-cable-icon" aria-hidden="true">
+                    <i class="fa-solid fa-plug"></i>
+                    <i class="fa-solid fa-plus add-cable-plus"></i>
+                </span>
+            </button>
+            <button type="button" class="btn btn-sm btn-primary" @onclick="() => Context.SearchPartsAsync()"
+                    disabled="@(GwireParts.Parts.Count == 0 || Context.History.IsFrozen || Context.PartSearchIsShown)" title="Add part" aria-label="Add part">
+                <span class="add-part-icon" aria-hidden="true">
+                    <i class="fa-solid fa-microchip"></i>
+                    <i class="fa-solid fa-plus add-part-plus"></i>
+                </span>
+            </button>
+        </div>
+        <button type="button" class="btn btn-sm btn-outline-primary @(State.ShowSourceGroundPair ? "active" : null)"
+                @onclick="Context.ToggleSourceGroundPair" disabled="@Context.History.IsFrozen"
+                aria-pressed="@(State.ShowSourceGroundPair ? "true" : "false")"
+                title="@(State.ShowSourceGroundPair ? "Hide measurement pair" : "Show measurement pair")"
+                aria-label="@(State.ShowSourceGroundPair ? "Hide measurement pair" : "Show measurement pair")">
+            <i class="fa-solid fa-bolt" aria-hidden="true"></i>
+        </button>
+        <button type="button" class="btn btn-sm btn-outline-primary @(State.ShowSignalMode ? "active" : null)"
+                @onclick="ToggleSignalMode" disabled="@Context.History.IsFrozen"
+                aria-pressed="@(State.ShowSignalMode ? "true" : "false")"
+                title="@(State.ShowSignalMode ? "Hide signal mode" : "Show signal mode")"
+                aria-label="@(State.ShowSignalMode ? "Hide signal mode" : "Show signal mode")">
+            <i class="fa-solid fa-wave-square" aria-hidden="true"></i>
+        </button>
+    </div>
+</div>
+
+<div @ref="progressModal" class="modal" tabindex="-1" aria-labelledby="pdf-export-title" aria-describedby="pdf-export-description">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+        <div class="modal-content" aria-busy="true">
+            <div class="modal-body text-center py-4" role="status">
+                <div class="spinner-border text-primary mb-3" aria-hidden="true"></div>
+                <h2 class="h5" id="pdf-export-title">@(isLoadingScheme ? "Loading scheme…" : "Exporting PDF…")</h2>
+                <p class="mb-0 text-body-secondary" id="pdf-export-description">@(isLoadingScheme ? "Please wait while the selected scheme is being loaded from the repository." : "Please wait while your PDF is being prepared.")</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<ShareLinkDialog @bind-Link="shareLink" />
+
+<SearchDialog Options="schemeSearchOptions" @bind-Visible="SchemeSearchIsShown" />

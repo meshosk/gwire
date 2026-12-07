@@ -1,0 +1,21 @@
+﻿<aside id="scheme-editor-details" class="scheme-editor-details" aria-label="Circuit details">
+    <section class="card shadow-sm p-2">
+        <div class="d-flex align-items-center justify-content-between mb-3">
+            <h2 class="h6 mb-0">Circuit details</h2>
+            <button type="button" class="btn-close" aria-label="Close details" @onclick="() => Context.ChangeState(state => state.ShowDetails = false)"></button>
+        </div>
+        <div class="mb-3">
+            <label for="circuit-name" class="form-label">Name</label>
+            <input id="circuit-name" class="form-control" @bind:get="Context.State.Circuit.Name"
+                   @bind:set="value => Context.ChangeState(state => state.Circuit.Name = value ?? string.Empty)" />
+        </div>
+        <div class="mb-3">
+            <label for="circuit-description" class="form-label">Description</label>
+            <textarea id="circuit-description" class="form-control" rows="3" @bind:get="Context.State.Circuit.Description"
+                      @bind:set="value => Context.ChangeState(state => state.Circuit.Description = value ?? string.Empty)"></textarea>
+        </div>
+        <TagPicker @key="Context.State.Circuit" @bind-TargetCollection:get="Context.State.Circuit.Tags"
+                   @bind-TargetCollection:set="tags => Context.ChangeState(state => state.Circuit.Tags = tags)"
+                   AllTagsCollection="GwireParts.Tags" />
+    </section>
+</aside>

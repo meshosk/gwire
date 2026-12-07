@@ -23,7 +23,7 @@ are in [AGENTS.md](../AGENTS.md) and win where they overlap. Related:
 
 ## Component patterns
 
-- **Availability** is a boolean: `disabled="@history.IsFrozen"` / `Disabled="@Context.History.IsFrozen"` (scheme editor).
+- **Availability** is a boolean: `disabled="@editorContext.History.IsFrozen"` on the page / `Disabled="@Context.History.IsFrozen"` in components (scheme editor).
 - **Two-way binding**: `[Parameter] T Value` + `EventCallback<T> ValueChanged`, used as
   `@bind-Value` (`IsSelected` on renderers). `@ref` only for DOM/JS.
 - **Cascading context**: part editor components read the edited part and the selection from the cascading
@@ -40,7 +40,9 @@ are in [AGENTS.md](../AGENTS.md) and win where they overlap. Related:
 
 - Toast: `MessageService.Show(title, text, MessageType.…)`.
 - Confirm: `await ConfirmationService.ShowAsync(title, text) == ConfirmationResult.YES`.
-- Pick from a list: `SearchOptions<T>(relevance, text)` created in `OnInitialized`,
+- Pick from a list: `SearchOptions<T>(relevance, text)` created once in `OnInitialized` and reused (the dialog
+  keeps the last search); parts and schemes: `GwireParts.CreatePartSearchOptions(title)` /
+  `CreateSchemeSearchOptions()`,
   `<SearchDialog Options="…" @bind-Visible="…" />`, then `await options.Result` (null on cancel).
 - SVG context menu: `<SvgContextMenu Target="#selector">` with `SvgContextMenuItem` and
   `SvgContextSubmenu`, rendered through the `svg-context-menu` section in the canvas.

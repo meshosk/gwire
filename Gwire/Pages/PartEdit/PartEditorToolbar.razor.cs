@@ -50,23 +50,7 @@ public partial class PartEditorToolbar : IDisposable
     protected override void OnInitialized()
     {
         GwireParts.Changed += HandleRepositoryChanged;
-        partSearchOptions = new SearchOptions<CircuitPart>(
-            (part, tags, textTerms) =>
-            {
-                var name = part.Name.ToLowerInvariant();
-                var description = part.Description.ToLowerInvariant();
-                var partTags = part.Tags.Select(tag => tag.ToLowerInvariant()).ToHashSet();
-
-                return tags.Count(tag => partTags.Contains(tag.ToLowerInvariant()))
-                    + textTerms.Select(term => term.ToLowerInvariant())
-                        .Count(term => name.Contains(term) || description.Contains(term));
-            },
-            part => part.Name)
-        {
-            Title = "Open part",
-            Items = GwireParts.Parts,
-            AvailableTags = GwireParts.Tags
-        };
+        partSearchOptions = GwireParts.CreatePartSearchOptions("Open part");
     }
 
     private void HandleRepositoryChanged() => StateHasChanged();
@@ -247,18 +231,7 @@ public partial class PartEditorToolbar : IDisposable
         stream.Position = 0;
 
         using var streamReference = new DotNetStreamReference(stream);
-        await JS.InvokeVoidAsync("gwire.downloadFileFromStream", CreateFileName(Model.EditedPart.Name), streamReference);
-    }
-
-    /// <summary>
-    /// Returns a safe file name for the part, replacing invalid characters with underscores and appending ".part.json" extension. If the name is empty or whitespace, it defaults to "part.json".
-    /// </summary>
-    /// <param name="name"></param>
-    /// <returns></returns>
-    private static string CreateFileName(string name)
-    {
-        var safeName = string.Concat(name.Select(character => Path.GetInvalidFileNameChars().Contains(character) ? '_' : character)).Trim();
-        return string.IsNullOrWhiteSpace(safeName) ? "part.json" : $"{safeName}.part.json";
+        await JS.InvokeVoidAsync("gwire.downloadFileFromStream", ObjectJsonSerializer.CreateFileName(Model.EditedPart.Name, "part"), streamReference);
     }
 
     public void Dispose() => GwireParts.Changed -= HandleRepositoryChanged;

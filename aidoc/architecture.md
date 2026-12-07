@@ -41,8 +41,9 @@ When adding a service, register it in `Program.cs` the same way and inject it wi
 
 Pages are recreated on navigation, so a page must not keep document state in its own
 fields. Instead it reads and writes through `EditorStateService.SchemeEditor` or
-`EditorStateService.PartEditor`. `SchemeEditor` exposes them through small wrapper
-properties, for example `private float zoom { get => State.Zoom; set => State.Zoom = value; }`.
+`EditorStateService.PartEditor`, which the editors cascade to their components through
+`CascadingSchemeEditorContext.State` and `CascadingPartEditorContext.Model`. Use them directly
+(`State.Zoom`), without wrapper properties.
 Only transient UI flags (dialog visible, loading spinner) stay in page fields.
 
 ## Change notification

@@ -1,7 +1,13 @@
 # Scheme editor
 
-Route `/scheme-editor`. Files: `Gwire/Pages/SchemeEditor.razor`, `.razor.cs`, `.razor.css`,
-plus the renderers in `Gwire/Components/Renderers/`.
+Route `/scheme-editor`. Files in `Gwire/Pages/`, plus the renderers in `Gwire/Components/Renderers/`:
+
+| File | Role |
+| --- | --- |
+| `SchemeEditor.razor` / `.razor.cs` / `.razor.css` | Page: creates the context, lays out toolbar, details panel, canvas, canvas context menu, `PartTextDialog` and the "Add part" `SearchDialog`; keyboard shortcuts; zoom and viewport callbacks from `scheme-pan.js`; delete, duplicate, selection. |
+| `SchemeEditorToolbar` | Toolbar (in the layout's `editor-toolbar` section, with its own `CascadingValue` of the context): new, open from the repository (also `?open-json=` on start, passed by the page as `OpenJson`), import/export JSON, PDF export and the progress modal, reload, zoom, undo/redo, share link, toggles. |
+| `SchemeDetailsPanel` | Details panel: name, description, tags. |
+| `CascadingSchemeEditorContext` | Cascaded from the page to everything above: `State`, `History`, `EditorElement`, `ExecuteAction`, `ChangeState`, and the shared `AddCable`, `ToggleSourceGroundPair`, `SearchPartsAsync`. |
 
 ## What the page does
 
@@ -33,10 +39,22 @@ The document and view settings live in `EditorStateService.SchemeEditor`
 | `CircuitSignalRenderer` | Signal mode: colored bass-to-treble ribbons per coil and the point signal popup (`PointSignalModal`). Geometry in `SignalPathGeometry`. |
 
 The page cascades a `CascadingSchemeEditorContext` (`Gwire/Pages/CascadingSchemeEditorContext.cs`)
-around the canvas and `PartTextDialog`. It exposes `State` (the `SchemeEditorState`: circuit,
-source/ground pairs, zoom, …), the read-only `History` property, and `ExecuteAction(action)`.
+to the toolbar, the details panel, the canvas and `PartTextDialog`. It exposes:
+
+- `State` (the `SchemeEditorState`: circuit, source/ground pairs, zoom, view toggles, …) and the read-only `History`.
+- `ExecuteAction(action)`: one undoable change. The page re-renders through `History.Changed`.
+- `ChangeState(state => …)`: a change not recorded in the history (view toggles, details panel, scheme name,
+  loading a new scheme). It runs the `changed` callback created with the page as receiver, so the page and
+  every component that takes the context re-render. A click re-renders only its own component, so changes made
+  outside the page must use it.
+- `EditorElement`: the page's root element (`@ref="editorContext.EditorElement"`) for JS interop in other
+  components (toolbar zoom, PDF export).
+- Methods used from two places (toolbar and canvas context menu): `AddCable`, `ToggleSourceGroundPair`,
+  `SearchPartsAsync` with `PartSearchOptions` / `PartSearchIsShown` (the dialog itself is on the page).
+
 Renderers read the circuit, the pairs and the zoom from `Context.State` instead of parameters,
-and use `Context.History` instead of injecting `UndoRedoService`.
+and use `Context.History` instead of injecting `UndoRedoService`. Logic used in one place stays where the
+change is made; logic needed in two places becomes one context method (same rule as the part editor).
 
 Renderers receive the model object as an `[EditorRequired]` parameter, subscribe to its
 `Changed` event in `SetParametersAsync` (see the pattern in
@@ -74,8 +92,8 @@ Set zoom from C# with `gwire.setSchemeZoom`, not by assigning the field.
 
 ## Adding a new scheme action
 
-1. Add a toolbar button or context menu item with `disabled="@history.IsFrozen"`
-   (or `Disabled="@Context.History.IsFrozen"` on menu items).
+1. Add a toolbar button with `disabled="@Context.History.IsFrozen"` or a menu item with
+   `Disabled="@Context.History.IsFrozen"` (`editorContext.History` on the page).
 2. Create an `IUndoableAction` in `Gwire/UndoRedo/Actions/` and run it with
    `ExecuteAction(action)` on the cascading context. It returns `false` and does nothing while
    the history is frozen, otherwise it applies the action and records it. See [undo-redo.md](undo-redo.md).
