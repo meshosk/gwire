@@ -1,0 +1,80 @@
+.editor-canvas-panel {
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.connection-line-outline {
+    stroke: #fff;
+    stroke-linecap: round;
+    stroke-width: 6;
+    pointer-events: none;
+}
+
+.connection-line {
+    stroke: #3d647a;
+    stroke-linecap: round;
+    stroke-width: 4;
+    opacity: .40;
+    pointer-events: none;
+}
+
+.connection-point {
+    fill: #1677d2;
+    stroke: #fff;
+    stroke-width: 3;
+    cursor: grab;
+}
+
+.connection-point:active {
+    cursor: grabbing;
+}
+
+.connection-point:hover,
+.connection-point.is-selected {
+    fill: #0b4f91;
+}
+
+.connection-point.is-selected {
+    stroke: #f0ad00;
+    stroke-width: 4;
+}
+
+.point-label {
+    fill: #17324a;
+    stroke: #fff;
+    stroke-width: 3;
+    paint-order: stroke;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: grab;
+    user-select: none;
+}
+
+.point-label:active {
+    cursor: grabbing;
+}
+
+.part-value {
+    cursor: grab;
+}
+
+.part-value:active {
+    cursor: grabbing;
+}
+
+.value-handle {
+    fill: #f0ad00;
+    stroke: #fff;
+    stroke-width: 2;
+}
+
+.value-label {
+    fill: #17324a;
+    stroke: #fff;
+    stroke-width: 3;
+    paint-order: stroke;
+    font-size: 15px;
+    font-weight: 600;
+    user-select: none;
+}

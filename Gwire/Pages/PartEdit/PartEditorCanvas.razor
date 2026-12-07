@@ -1,0 +1,75 @@
+@using Gwire.Extensions
+@using Gwire.Models.Base
+@using Gwire.Models.Pairs
+
+<section class="editor-canvas-panel" aria-label="SVG scheme"
+         @onpointermove="MoveDraggedItem"
+         @onpointerup="EndPointDrag"
+         @onpointercancel="CancelPointDrag"
+         @onpointerleave="EndPointDrag">
+    <Gwire.Components.PartSvgBackground @key="Context.Model.EditedPart">
+
+        @if (Context.Model.ActiveStateInEditor is { } editedState)
+        {
+            @foreach (var group in editedState.ConnectionGroups.WithIndex())
+            {
+                var points = group.Item.ConnectedPints;
+                @for (var firstIndex = 0; firstIndex < points.Count - 1; firstIndex++)
+                {
+                    var first = PositionOf(points[firstIndex]);
+                    @for (var secondIndex = firstIndex + 1; secondIndex < points.Count; secondIndex++)
+                    {
+                        var second = PositionOf(points[secondIndex]);
+                        <line x1="@first.X" y1="@first.Y" x2="@second.X" y2="@second.Y" class="connection-line-outline" />
+                        <line x1="@first.X" y1="@first.Y" x2="@second.X" y2="@second.Y" class="connection-line" style="stroke: @ConnectionGroup.GetLineColor(group.Index)" />
+                    }
+                }
+            }
+        }
+
+        @foreach (var coil in Context.Model.EditedPart.ConnectionPairs.OfType<CoilPair>())
+        {
+            var first = PositionOf(coil.Point1);
+            var second = PositionOf(coil.Point2);
+            <line x1="@first.X" y1="@first.Y" x2="@second.X" y2="@second.Y" class="connection-line-outline" />
+            <line x1="@first.X" y1="@first.Y" x2="@second.X" y2="@second.Y" class="connection-line" style="stroke: @coil.Color" />
+        }
+
+        @foreach (var potentiometer in Context.Model.EditedPart.ConnectionPairs.OfType<Potentiometer>())
+        {
+            var wiper = PositionOf(potentiometer.W);
+            @foreach (var point in new[] { potentiometer.A, potentiometer.B })
+            {
+                var end = PositionOf(point);
+                <line x1="@end.X" y1="@end.Y" x2="@wiper.X" y2="@wiper.Y" class="connection-line-outline" />
+                <line x1="@end.X" y1="@end.Y" x2="@wiper.X" y2="@wiper.Y" class="connection-line" />
+            }
+        }
+
+        @foreach (var point in Context.Model.EditedPart.Points)
+        {
+            var position = PositionOf(point);
+            <circle cx="@position.X"
+                    cy="@position.Y"
+                    r="10"
+                    class="@PointClass(point)"
+                    @onpointerdown="(eventArgs) => StartPointDrag(point, eventArgs)" />
+            <svg:text x="@(position.X + 15)"
+                      y="@(position.Y + 5)"
+                      class="point-label"
+                      @onpointerdown="(eventArgs) => StartPointDrag(point, eventArgs)">@point.Label</svg:text>
+        }
+
+        @if (Context.Model.EditedPart.CustomTextValue is not null)
+        {
+            <g class="part-value" @onpointerdown="StartValueDrag" @onpointerdown:stopPropagation="true">
+                <circle cx="@ValuePosition.X" cy="@ValuePosition.Y" r="7" class="value-handle">
+                    <title>Drag to position the value</title>
+                </circle>
+                <svg:text x="@ValuePosition.X" y="@(ValuePosition.Y + 14)"
+                          text-anchor="middle" dominant-baseline="hanging" class="value-label">@Context.Model.EditedPart.CustomTextValue</svg:text>
+            </g>
+        }
+
+    </Gwire.Components.PartSvgBackground>
+</section>

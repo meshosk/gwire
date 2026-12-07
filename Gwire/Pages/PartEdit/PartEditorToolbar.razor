@@ -1,0 +1,77 @@
+@using Gwire.Components.Dialogs.SearchDialog
+
+<div class="part-editor-toolbar" role="toolbar" aria-label="Part editor toolbar">
+    <div class="d-flex flex-wrap align-items-center gap-2">
+    <button type="button" class="btn btn-sm btn-outline-primary" @onclick="NewPart" title="New part" aria-label="New part">
+        <i class="fa-solid fa-file-circle-plus" aria-hidden="true"></i>
+    </button>
+    <div class="btn-group btn-group-sm" role="group" aria-label="Part files">
+        <button type="button" class="btn btn-sm btn-outline-primary" @onclick="LoadSelectedPart"
+                disabled="@(!AvailableParts.Any() || PartSearchIsShown)" title="Get part from repo" aria-label="Get part from repo">
+            <i class="fa-solid fa-cloud-arrow-down"  aria-hidden="true"></i>
+        </button>
+        <label class="btn btn-sm btn-outline-primary mb-0" for="part-import" title="Import JSON" aria-label="Import JSON">
+            <i class="fa-solid fa-file-import" aria-hidden="true"></i>
+        </label>
+        <InputFile id="part-import" class="visually-hidden" accept="application/json,.json" OnChange="ImportPartAsync" />
+        <button type="button" class="btn btn-sm btn-outline-primary" @onclick="ExportPartAsync" title="Export JSON" aria-label="Export JSON">
+            <i class="fa-solid fa-file-export" aria-hidden="true"></i>
+        </button>
+
+    </div>
+    <button type="button" class="btn btn-sm btn-outline-primary" @onclick="SavePartToService" title="@(Context.Model.EditedPart.IsFromRepo ? "Save as own copy locally" : "Save locally")" aria-label="@(Context.Model.EditedPart.IsFromRepo ? "Save as own copy locally" : "Save locally")">
+        <i class="fa-solid fa-floppy-disk" aria-hidden="true"></i>
+    </button>
+    <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="ReloadRepository"
+            title="Reload repository data" aria-label="Reload repository data">
+        <i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i>
+    </button>
+    <div class="btn-group btn-group-sm" role="group" aria-label="Edit history">
+        <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="Context.History.Undo" disabled="@(!Context.History.CanUndo)" title="Undo" aria-label="Undo">
+            <i class="fa-solid fa-rotate-left" aria-hidden="true"></i>
+        </button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="Context.History.Redo" disabled="@(!Context.History.CanRedo)" title="Redo" aria-label="Redo">
+            <i class="fa-solid fa-rotate-right" aria-hidden="true"></i>
+        </button>
+    </div>
+    <a class="btn btn-sm btn-outline-primary ms-auto" href="https://github.com/meshosk/gwire/wiki/"
+       target="_blank" rel="noopener noreferrer" title="Help" aria-label="Help (opens in a new tab)">
+        <i class="fa-solid fa-circle-question" aria-hidden="true"></i>
+    </a>
+    <a class="btn btn-sm btn-outline-warning ms-2" href="https://buymeacoffee.com/meshosk"
+       target="_blank" rel="noopener noreferrer" title="Support the project" aria-label="Support the project (opens in a new tab)">
+        <i class="fa-solid fa-mug-hot" aria-hidden="true"></i>
+    </a>
+    </div>
+    <div class="d-flex flex-wrap align-items-center gap-2" role="group" aria-label="Add elements">
+        <div class="btn-group btn-group-sm" role="group" aria-label="Add points and pairs">
+            <button type="button" class="btn btn-sm btn-primary" @onclick="AddPoint" title="Add connection point" aria-label="Add connection point">
+                <span class="add-element-icon" aria-hidden="true">
+                    <svg class="add-element-symbol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h5M17 12h5" /><circle cx="12" cy="12" r="4" /></svg>
+                </span>
+            </button>
+            <button type="button" class="btn btn-sm btn-primary" @onclick="() => AddPair(CreateCoil)" title="Add coil pair" aria-label="Add coil pair">
+                <span class="add-element-icon" aria-hidden="true">
+                    <svg class="add-element-symbol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 14h3c0-6 4-6 4 0c0-6 4-6 4 0c0-6 4-6 4 0c0-6 4-6 4 0h3" /></svg>
+                </span>
+            </button>
+            <button type="button" class="btn btn-sm btn-primary" @onclick="() => AddPair(CreateResistor)" title="Add resistor pair" aria-label="Add resistor pair">
+                <span class="add-element-icon" aria-hidden="true">
+                    <i class="mdi mdi-resistor add-element-mdi"></i>
+                </span>
+            </button>
+            <button type="button" class="btn btn-sm btn-primary" @onclick="() => AddPair(CreateCapacitor)" title="Add capacitor pair" aria-label="Add capacitor pair">
+                <span class="add-element-icon" aria-hidden="true">
+                    <svg class="add-element-symbol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12h8M15 12h8M9 5v14M15 5v14" /></svg>
+                </span>
+            </button>
+            <button type="button" class="btn btn-sm btn-primary" @onclick="() => AddPair(CreatePotentiometer)" title="Add potentiometer" aria-label="Add potentiometer">
+                <span class="add-element-icon" aria-hidden="true">
+                    <i class="mdi mdi-knob add-element-mdi"></i>
+                </span>
+            </button>
+        </div>
+    </div>
+</div>
+
+<SearchDialog Options="partSearchOptions" @bind-Visible="PartSearchIsShown" />

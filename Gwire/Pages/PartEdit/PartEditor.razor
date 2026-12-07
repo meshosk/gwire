@@ -1,89 +1,15 @@
 @page "/part-editor"
 
-@using Gwire.Components.Dialogs.SearchDialog
 @using Gwire.Components.Tabs
-@using Gwire.Extensions
 @using Gwire.Models
-@using Gwire.Models.Base
-@using Gwire.Models.Pairs
 @using Microsoft.AspNetCore.Components.Sections
 
 <PageTitle>Gwire - The part editor</PageTitle>
 
 <SectionContent SectionName="editor-toolbar">
-    <div class="part-editor-toolbar" role="toolbar" aria-label="Part editor toolbar">
-        <div class="d-flex flex-wrap align-items-center gap-2">
-        <button type="button" class="btn btn-sm btn-outline-primary" @onclick="NewPart" title="New part" aria-label="New part">
-            <i class="fa-solid fa-file-circle-plus" aria-hidden="true"></i>
-        </button>
-        <div class="btn-group btn-group-sm" role="group" aria-label="Part files">
-            <button type="button" class="btn btn-sm btn-outline-primary" @onclick="LoadSelectedPart"
-                    disabled="@(!AvailableParts.Any() || PartSearchIsShown)" title="Get part from repo" aria-label="Get part from repo">
-                <i class="fa-solid fa-cloud-arrow-down"  aria-hidden="true"></i>
-            </button>
-            <label class="btn btn-sm btn-outline-primary mb-0" for="part-import" title="Import JSON" aria-label="Import JSON">
-                <i class="fa-solid fa-file-import" aria-hidden="true"></i>
-            </label>
-            <InputFile id="part-import" class="visually-hidden" accept="application/json,.json" OnChange="ImportPartAsync" />
-            <button type="button" class="btn btn-sm btn-outline-primary" @onclick="ExportPartAsync" title="Export JSON" aria-label="Export JSON">
-                <i class="fa-solid fa-file-export" aria-hidden="true"></i>
-            </button>
-  
-        </div>
-        <button type="button" class="btn btn-sm btn-outline-primary" @onclick="SavePartToService" title="@(Model.EditedPart.IsFromRepo ? "Save as own copy locally" : "Save locally")" aria-label="@(Model.EditedPart.IsFromRepo ? "Save as own copy locally" : "Save locally")">
-            <i class="fa-solid fa-floppy-disk" aria-hidden="true"></i>
-        </button>
-        <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="ReloadRepository"
-                title="Reload repository data" aria-label="Reload repository data">
-            <i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i>
-        </button>
-        <div class="btn-group btn-group-sm" role="group" aria-label="Edit history">
-            <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="() => HandleHistoryShortcut(false)" disabled="@(!editorContext.History.CanUndo)" title="Undo" aria-label="Undo">
-                <i class="fa-solid fa-rotate-left" aria-hidden="true"></i>
-            </button>
-            <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="() => HandleHistoryShortcut(true)" disabled="@(!editorContext.History.CanRedo)" title="Redo" aria-label="Redo">
-                <i class="fa-solid fa-rotate-right" aria-hidden="true"></i>
-            </button>
-        </div>
-        <a class="btn btn-sm btn-outline-primary ms-auto" href="https://github.com/meshosk/gwire/wiki/"
-           target="_blank" rel="noopener noreferrer" title="Help" aria-label="Help (opens in a new tab)">
-            <i class="fa-solid fa-circle-question" aria-hidden="true"></i>
-        </a>
-        <a class="btn btn-sm btn-outline-warning ms-2" href="https://buymeacoffee.com/meshosk"
-           target="_blank" rel="noopener noreferrer" title="Support the project" aria-label="Support the project (opens in a new tab)">
-            <i class="fa-solid fa-mug-hot" aria-hidden="true"></i>
-        </a>
-        </div>
-        <div class="d-flex flex-wrap align-items-center gap-2" role="group" aria-label="Add elements">
-            <div class="btn-group btn-group-sm" role="group" aria-label="Add points and pairs">
-                <button type="button" class="btn btn-sm btn-primary" @onclick="AddPoint" title="Add connection point" aria-label="Add connection point">
-                    <span class="add-element-icon" aria-hidden="true">
-                        <svg class="add-element-symbol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h5M17 12h5" /><circle cx="12" cy="12" r="4" /></svg>
-                    </span>
-                </button>
-                <button type="button" class="btn btn-sm btn-primary" @onclick="() => AddPair(CreateCoil)" title="Add coil pair" aria-label="Add coil pair">
-                    <span class="add-element-icon" aria-hidden="true">
-                        <svg class="add-element-symbol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 14h3c0-6 4-6 4 0c0-6 4-6 4 0c0-6 4-6 4 0c0-6 4-6 4 0h3" /></svg>
-                    </span>
-                </button>
-                <button type="button" class="btn btn-sm btn-primary" @onclick="() => AddPair(CreateResistor)" title="Add resistor pair" aria-label="Add resistor pair">
-                    <span class="add-element-icon" aria-hidden="true">
-                        <i class="mdi mdi-resistor add-element-mdi"></i>
-                    </span>
-                </button>
-                <button type="button" class="btn btn-sm btn-primary" @onclick="() => AddPair(CreateCapacitor)" title="Add capacitor pair" aria-label="Add capacitor pair">
-                    <span class="add-element-icon" aria-hidden="true">
-                        <svg class="add-element-symbol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12h8M15 12h8M9 5v14M15 5v14" /></svg>
-                    </span>
-                </button>
-                <button type="button" class="btn btn-sm btn-primary" @onclick="() => AddPair(CreatePotentiometer)" title="Add potentiometer" aria-label="Add potentiometer">
-                    <span class="add-element-icon" aria-hidden="true">
-                        <i class="mdi mdi-knob add-element-mdi"></i>
-                    </span>
-                </button>
-            </div>
-        </div>
-    </div>
+    <CascadingValue Value="editorContext">
+        <PartEditorToolbar ReloadRepository="ReloadRepository" NewPartCreated="() => partTabsKey = new()" />
+    </CascadingValue>
 </SectionContent>
 
 <div class="part-editor" @ref="editorElement" tabindex="0">
@@ -108,79 +34,8 @@
                 </div>
             </aside>
 
-            <section class="editor-canvas-panel" aria-label="SVG scheme"
-                     @onpointermove="MoveDraggedItem"
-                     @onpointerup="EndPointDrag"
-                     @onpointercancel="CancelPointDrag"
-                     @onpointerleave="EndPointDrag">
-                <Gwire.Components.PartSvgBackground @key="Model.EditedPart">
-
-                    @if (Model.ActiveStateInEditor is { } editedState)
-                    {
-                        @foreach (var group in editedState.ConnectionGroups.WithIndex())
-                        {
-                            var points = group.Item.ConnectedPints;
-                            @for (var firstIndex = 0; firstIndex < points.Count - 1; firstIndex++)
-                            {
-                                var first = PositionOf(points[firstIndex]);
-                                @for (var secondIndex = firstIndex + 1; secondIndex < points.Count; secondIndex++)
-                                {
-                                    var second = PositionOf(points[secondIndex]);
-                                    <line x1="@first.X" y1="@first.Y" x2="@second.X" y2="@second.Y" class="connection-line-outline" />
-                                    <line x1="@first.X" y1="@first.Y" x2="@second.X" y2="@second.Y" class="connection-line" style="stroke: @ConnectionGroup.GetLineColor(group.Index)" />
-                                }
-                            }
-                        }
-                    }
-
-                    @foreach (var coil in Model.EditedPart.ConnectionPairs.OfType<CoilPair>())
-                    {
-                        var first = PositionOf(coil.Point1);
-                        var second = PositionOf(coil.Point2);
-                        <line x1="@first.X" y1="@first.Y" x2="@second.X" y2="@second.Y" class="connection-line-outline" />
-                        <line x1="@first.X" y1="@first.Y" x2="@second.X" y2="@second.Y" class="connection-line" style="stroke: @coil.Color" />
-                    }
-
-                    @foreach (var potentiometer in Model.EditedPart.ConnectionPairs.OfType<Potentiometer>())
-                    {
-                        var wiper = PositionOf(potentiometer.W);
-                        @foreach (var point in new[] { potentiometer.A, potentiometer.B })
-                        {
-                            var end = PositionOf(point);
-                            <line x1="@end.X" y1="@end.Y" x2="@wiper.X" y2="@wiper.Y" class="connection-line-outline" />
-                            <line x1="@end.X" y1="@end.Y" x2="@wiper.X" y2="@wiper.Y" class="connection-line" />
-                        }
-                    }
-
-                    @foreach (var point in Model.EditedPart.Points)
-                    {
-                        var position = PositionOf(point);
-                        <circle cx="@position.X"
-                                cy="@position.Y"
-                                r="10"
-                                class="@PointClass(point)"
-                                @onpointerdown="(eventArgs) => StartPointDrag(point, eventArgs)" />
-                        <svg:text x="@(position.X + 15)"
-                                  y="@(position.Y + 5)"
-                                  class="point-label"
-                                  @onpointerdown="(eventArgs) => StartPointDrag(point, eventArgs)">@point.Label</svg:text>
-                    }
-
-                    @if (Model.EditedPart.CustomTextValue is not null)
-                    {
-                        <g class="part-value" @onpointerdown="StartValueDrag" @onpointerdown:stopPropagation="true">
-                            <circle cx="@ValuePosition.X" cy="@ValuePosition.Y" r="7" class="value-handle">
-                                <title>Drag to position the value</title>
-                            </circle>
-                            <svg:text x="@ValuePosition.X" y="@(ValuePosition.Y + 14)"
-                                      text-anchor="middle" dominant-baseline="hanging" class="value-label">@Model.EditedPart.CustomTextValue</svg:text>
-                        </g>
-                    }
-
-                </Gwire.Components.PartSvgBackground>
-            </section>
+            <PartEditorCanvas />
         </div>
     </CascadingValue>
 </div>
 
-<SearchDialog Options="partSearchOptions" @bind-Visible="PartSearchIsShown" />

@@ -6,33 +6,6 @@
     min-height: 0;
 }
 
-.part-editor-toolbar {
-    display: grid;
-    grid-row: span 2;
-    grid-template-rows: subgrid;
-    min-width: 0;
-}
-
-.add-element-icon {
-    position: relative;
-    display: inline-grid;
-    place-items: center;
-    width: 1.25em;
-    height: 1em;
-    line-height: 1;
-    vertical-align: -0.125em;
-}
-
-.add-element-symbol {
-    width: 1.25em;
-    height: 1.25em;
-}
-
-.add-element-mdi {
-    font-size: 1.25em;
-    line-height: 1;
-}
-
 .part-editor-layout {
     display: grid;
     grid-template-columns: minmax(20rem, 32%) minmax(0, 1fr);
@@ -48,12 +21,6 @@
     border-right: 1px solid var(--bs-border-color);
 }
 
-.editor-canvas-panel {
-    min-width: 0;
-    min-height: 0;
-    overflow: hidden;
-}
-
 .part-name-input {
     max-width: 22rem;
 }
@@ -61,81 +28,4 @@
 .point-panel,
 .state-panel {
     min-width: 0;
-}
-
-.connection-line-outline {
-    stroke: #fff;
-    stroke-linecap: round;
-    stroke-width: 6;
-    pointer-events: none;
-}
-
-.connection-line {
-    stroke: #3d647a;
-    stroke-linecap: round;
-    stroke-width: 4;
-    opacity: .40;
-    pointer-events: none;
-}
-
-.connection-point {
-    fill: #1677d2;
-    stroke: #fff;
-    stroke-width: 3;
-    cursor: grab;
-}
-
-.connection-point:active {
-    cursor: grabbing;
-}
-
-.connection-point:hover,
-.connection-point.is-selected {
-    fill: #0b4f91;
-}
-
-.connection-point.is-selected {
-    stroke: #f0ad00;
-    stroke-width: 4;
-}
-
-.point-label {
-    fill: #17324a;
-    stroke: #fff;
-    stroke-width: 3;
-    paint-order: stroke;
-    font-size: 15px;
-    font-weight: 600;
-    cursor: grab;
-    user-select: none;
-}
-
-.point-label:active {
-    cursor: grabbing;
-}
-
-
-
-.part-value {
-    cursor: grab;
-}
-
-.part-value:active {
-    cursor: grabbing;
-}
-
-.value-handle {
-    fill: #f0ad00;
-    stroke: #fff;
-    stroke-width: 2;
-}
-
-.value-label {
-    fill: #17324a;
-    stroke: #fff;
-    stroke-width: 3;
-    paint-order: stroke;
-    font-size: 15px;
-    font-weight: 600;
-    user-select: none;
 }

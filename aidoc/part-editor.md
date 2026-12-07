@@ -4,8 +4,10 @@ Route `/part-editor`. Files in `Gwire/Pages/PartEdit/`:
 
 | File | Role |
 | --- | --- |
-| `PartEditor.razor` / `.razor.cs` / `.razor.css` | Page layout, toolbar, undo/redo and Delete shortcuts, file actions, canvas with point and value-text dragging. |
-| `CascadingPartEditorContext` | The editor model, cascaded from the page over the sidebar and the canvas: `Model`, `ChangeModel`, `Select`, `History`, `SetEditedPart`, and the shared edit methods. |
+| `PartEditor.razor` / `.razor.cs` / `.razor.css` | Page: creates the context, lays out toolbar, sidebar tabs and canvas, Ctrl+Z/Y and Delete shortcuts. |
+| `PartEditorToolbar` | Toolbar (in the layout's `editor-toolbar` section, with its own `CascadingValue` of the context): file and catalog actions, undo/redo, adding points and pairs. |
+| `PartEditorCanvas` | Canvas: connection lines, points and value text over `PartSvgBackground`, point and value-text dragging. |
+| `CascadingPartEditorContext` | The editor model, cascaded from the page to the toolbar, the sidebar and the canvas: `Model`, `ChangeModel`, `Select`, `History`, `SetEditedPart`, and the shared edit methods. |
 | `PartPropertiesTab` | Part tab: name, description, value text, size, tags, SVG background. |
 | `PartPointsTab` | Points tab: point list, selected point detail and Delete, then the two editors below. |
 | `PartConnectionPairsEditor` | List, edit and delete coils, resistors, capacitors between two points. |
@@ -15,14 +17,14 @@ Route `/part-editor`. Files in `Gwire/Pages/PartEdit/`:
 The edited part and all editor selections live in `EditorStateService.PartEditor`
 (`PartEditorState`), so the work survives navigation to the scheme editor and back. Only the page
 reads that service, to create the context; everything else reads the model through the context.
-The canvas itself is `Components/PartSvgBackground` (grid, artwork, crop rectangle); the page puts the
+The canvas itself is `Components/PartSvgBackground` (grid, artwork, crop rectangle); `PartEditorCanvas` puts the
 points, lines and value text into it as child content.
 
 ## Layout
 
 The toolbar has two rows: file, history and help actions on top, and buttons that add a
 connection point, a coil, resistor or capacitor pair, or a potentiometer below. Inside one `ChangeModel`
-the page creates the pair with its points (`CreateCoil(part)` and so on) and passes it to `CircuitPart.AddPair`.
+the toolbar creates the pair with its points (`CreateCoil(part)` and so on) and passes it to `CircuitPart.AddPair`.
 
 Two columns:
 
@@ -41,7 +43,8 @@ Two columns:
   A drag (point, value text, crop rectangle move or resize) changes only a preview kept in the
   component; the model changes once, on pointer up, with one `ChangeModel`. Pointer cancel drops the
   preview. A point click without a drag (under 2 px) selects it and, in the States tab, toggles its
-  membership. Undo, redo and Delete drop an unfinished drag.
+  membership. If undo or redo replaced the part, or Delete removed the point, during the drag, the drag
+  is dropped on pointer up.
 
 ## File and catalog actions
 
@@ -64,8 +67,9 @@ Two columns:
   it is not recorded in the history.
 - After each change the context runs its `changed` callback, created with the page as receiver, so the
   page, the canvas and every component that takes the context re-render.
-- `History` (read-only property, the part editor history): the page uses it directly for undo, redo,
-  `CanUndo`/`CanRedo`, `HasEntries` and `Clear` after saving.
+- `History` (read-only property, the part editor history): the toolbar and the shortcuts use it directly
+  for undo, redo, `CanUndo`/`CanRedo`, `HasEntries` and `Clear` after saving. The page subscribes to
+  `History.Changed` and re-renders, so an undo or redo refreshes everything.
 - `SetEditedPart` (new, opened, imported or saved-as-copy part; clears the history).
 
 There is no history freezing in the part editor and no `Disabled` state for its controls.
