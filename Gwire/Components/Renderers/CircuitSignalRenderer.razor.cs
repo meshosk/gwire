@@ -3,6 +3,7 @@ using Gwire.Models.Base;
 using Gwire.Services;
 using Gwire.Models.Pairs;
 using Gwire.Models.Signal;
+using Gwire.Pages;
 using Microsoft.AspNetCore.Components;
 using System.Globalization;
 
@@ -23,8 +24,8 @@ public partial class CircuitSignalRenderer : IDisposable
 
     private IReadOnlyList<SignalConnection> connections => trace?.Connections ?? [];
 
-    [Parameter, EditorRequired]
-    public Circuit Circuit { get; set; } = default!;
+    [CascadingParameter]
+    private CascadingSchemeEditorContext Context { get; set; } = default!;
 
     [Parameter]
     public bool Enabled { get; set; }
@@ -34,7 +35,7 @@ public partial class CircuitSignalRenderer : IDisposable
 
     protected override void OnParametersSet()
     {
-        var parts = Enabled ? Circuit.Parts.ToHashSet() : new HashSet<BaseCircuitPart>();
+        var parts = Enabled ? Context.State.Circuit.Parts.ToHashSet() : new HashSet<BaseCircuitPart>();
         foreach (var part in observedParts.Except(parts).ToArray())
         {
             part.Changed -= HandleChanged;
@@ -45,12 +46,12 @@ public partial class CircuitSignalRenderer : IDisposable
             part.Changed += HandleChanged;
             observedParts.Add(part);
         }
-        trace = Enabled ? CircuitSignalTracer.TraceWithPoints(Circuit) : null;
+        trace = Enabled ? CircuitSignalTracer.TraceWithPoints(Context.State.Circuit) : null;
     }
 
     private void HandleChanged()
     {
-        trace = Enabled ? CircuitSignalTracer.TraceWithPoints(Circuit) : null;
+        trace = Enabled ? CircuitSignalTracer.TraceWithPoints(Context.State.Circuit) : null;
         StateHasChanged();
     }
 

@@ -115,105 +115,107 @@
     </div>
 </SectionContent>
 
-<div @ref="editorElement" class="scheme-editor" tabindex="0">
-    <div class="scheme-editor-content">
-        @if (showDetails)
-        {
-            <aside id="scheme-editor-details" class="scheme-editor-details" aria-label="Circuit details">
-                <section class="card shadow-sm p-2">
-                    <div class="d-flex align-items-center justify-content-between mb-3">
-                        <h2 class="h6 mb-0">Circuit details</h2>
-                        <button type="button" class="btn-close" aria-label="Close details" @onclick="ToggleDetails"></button>
-                    </div>
-                    <div class="mb-3">
-                        <label for="circuit-name" class="form-label">Name</label>
-                        <input id="circuit-name" class="form-control" @bind:get="Circuit.Name" @bind:set="value => Circuit.Name = value ?? string.Empty" />
-                    </div>
-                    <div class="mb-3">
-                        <label for="circuit-description" class="form-label">Description</label>
-                        <textarea id="circuit-description" class="form-control" rows="3" @bind:get="Circuit.Description" @bind:set="value => Circuit.Description = value ?? string.Empty"></textarea>
-                    </div>
-                    <TagPicker @key="Circuit" @bind-TargetCollection="Circuit.Tags" AllTagsCollection="GwireParts.Tags" />
-                </section>
-            </aside>
-        }
+<CascadingValue Value="editorContext">
+    <div @ref="editorElement" class="scheme-editor" tabindex="0">
+        <div class="scheme-editor-content">
+            @if (showDetails)
+            {
+                <aside id="scheme-editor-details" class="scheme-editor-details" aria-label="Circuit details">
+                    <section class="card shadow-sm p-2">
+                        <div class="d-flex align-items-center justify-content-between mb-3">
+                            <h2 class="h6 mb-0">Circuit details</h2>
+                            <button type="button" class="btn-close" aria-label="Close details" @onclick="ToggleDetails"></button>
+                        </div>
+                        <div class="mb-3">
+                            <label for="circuit-name" class="form-label">Name</label>
+                            <input id="circuit-name" class="form-control" @bind:get="Circuit.Name" @bind:set="value => Circuit.Name = value ?? string.Empty" />
+                        </div>
+                        <div class="mb-3">
+                            <label for="circuit-description" class="form-label">Description</label>
+                            <textarea id="circuit-description" class="form-control" rows="3" @bind:get="Circuit.Description" @bind:set="value => Circuit.Description = value ?? string.Empty"></textarea>
+                        </div>
+                        <TagPicker @key="Circuit" @bind-TargetCollection="Circuit.Tags" AllTagsCollection="GwireParts.Tags" />
+                    </section>
+                </aside>
+            }
 
-        <div class="scheme-editor-canvas-container">
-            <svg class="scheme-editor-canvas"
-                 role="img"
-                 aria-label="Circuit scheme editor"
-                 @onclick="ClearSelection">
-                <defs>
-                    <pattern id="scheme-grid" width="25" height="25" patternUnits="userSpaceOnUse">
-                        <path d="M 25 0 L 0 0 0 25" fill="none" class="scheme-grid" />
-                    </pattern>
-                </defs>
-                <rect id="scheme-editor-background" width="100%" height="100%" fill="url(#scheme-grid)"
-                      @oncontextmenu="ClearSelection" @oncontextmenu:preventDefault="true" />
-                <CircuitSignalRenderer Circuit="Circuit" Enabled="showSignalMode">
-                    <g data-pdf-content>
-                        @foreach (var part in Circuit.Parts.OfType<CircuitPart>().OrderBy(part => ReferenceEquals(part, SelectedPart)))
+            <div class="scheme-editor-canvas-container">
+                <svg class="scheme-editor-canvas"
+                     role="img"
+                     aria-label="Circuit scheme editor"
+                     @onclick="ClearSelection">
+                    <defs>
+                        <pattern id="scheme-grid" width="25" height="25" patternUnits="userSpaceOnUse">
+                            <path d="M 25 0 L 0 0 0 25" fill="none" class="scheme-grid" />
+                        </pattern>
+                    </defs>
+                    <rect id="scheme-editor-background" width="100%" height="100%" fill="url(#scheme-grid)"
+                          @oncontextmenu="ClearSelection" @oncontextmenu:preventDefault="true" />
+                    <CircuitSignalRenderer Enabled="showSignalMode">
+                        <g data-pdf-content>
+                            @foreach (var part in Circuit.Parts.OfType<CircuitPart>().OrderBy(part => ReferenceEquals(part, SelectedPart)))
+                            {
+                                <CircuitPartRenderer @key="part" CircuitPart="part"
+                                    OnDelete="() => DeletePart(part)"
+                                    OnDuplicate="() => DuplicatePart(part)"
+                                    OnEditText="value => editedTextPart = value"
+                                                     @bind-IsSelected:get="ReferenceEquals(part, SelectedPart)"
+                                                     @bind-IsSelected:set="value => SetPartSelection(part, value)" />
+                            }
+                            @foreach (var cable in Circuit.Parts.OfType<CablePart>().OrderBy(cable => ReferenceEquals(cable, SelectedPart)))
+                            {
+                                <CablePartRenderer @key="cable" CablePart="cable"
+                                OnDelete="() => DeletePart(cable)"
+                                                   @bind-IsSelected:get="ReferenceEquals(cable, SelectedPart)"
+                                                   @bind-IsSelected:set="value => SetPartSelection(cable, value)" />
+                            }
+                        </g>
+                        @if (showSourceGroundPair)
                         {
-                            <CircuitPartRenderer @key="part" CircuitPart="part" Zoom="zoom"
-                                OnDelete="() => DeletePart(part)"
-                                OnDuplicate="() => DuplicatePart(part)"
-                                OnEditText="value => editedTextPart = value"
-                                                 @bind-IsSelected:get="ReferenceEquals(part, SelectedPart)"
-                                                 @bind-IsSelected:set="value => SetPartSelection(part, value)" />
+                            @foreach (var pair in SourceGroundPairs)
+                            {
+                                <CircuitTerminalRenderer @key="pair.PowerSource" CircuitPart="pair.PowerSource" Pair="pair" />
+                                <CircuitTerminalRenderer @key="pair.Ground" CircuitPart="pair.Ground" Pair="pair" />
+                            }
+                            <CircuitPathRenderer />
                         }
-                        @foreach (var cable in Circuit.Parts.OfType<CablePart>().OrderBy(cable => ReferenceEquals(cable, SelectedPart)))
-                        {
-                            <CablePartRenderer @key="cable" CablePart="cable" Circuit="Circuit" Zoom="zoom"
-                            OnDelete="() => DeletePart(cable)"
-                                               @bind-IsSelected:get="ReferenceEquals(cable, SelectedPart)"
-                                               @bind-IsSelected:set="value => SetPartSelection(cable, value)" />
-                        }
-                    </g>
-                    @if (showSourceGroundPair)
-                    {
-                        @foreach (var pair in SourceGroundPairs)
-                        {
-                            <CircuitTerminalRenderer @key="pair.PowerSource" CircuitPart="pair.PowerSource" Pair="pair" Circuit="Circuit" SourceGroundPairs="SourceGroundPairs" Zoom="zoom" />
-                            <CircuitTerminalRenderer @key="pair.Ground" CircuitPart="pair.Ground" Pair="pair" Circuit="Circuit" SourceGroundPairs="SourceGroundPairs" Zoom="zoom" />
-                        }
-                        <CircuitPathRenderer Circuit="Circuit" SourceGroundPairs="SourceGroundPairs" />
-                    }
-                </CircuitSignalRenderer>
-                <SectionOutlet SectionName="point-signal-popup" />
-                <SectionOutlet SectionName="svg-context-menu" />
-            </svg>
-        </div>
-    </div>
-</div>
-
-<SvgContextMenu Target="#scheme-editor-background">
-    <SvgContextMenuItem OnClick="position => SearchPartsAsync(position)" Disabled="@(history.IsFrozen || GwireParts.Parts.Count == 0 || PartSearchIsShown)">
-        Add part
-    </SvgContextMenuItem>
-    <SvgContextMenuItem OnClick="position => AddCable(position)" Disabled="@history.IsFrozen">
-        Add cable
-    </SvgContextMenuItem>
-    <SvgContextMenuItem OnClick="ToggleSourceGroundPair" Disabled="@history.IsFrozen">
-        @(showSourceGroundPair ? "Hide measurement pair" : "Show measurement pair")
-    </SvgContextMenuItem>
-</SvgContextMenu>
-
-<div @ref="pdfExportModal" class="modal" tabindex="-1" aria-labelledby="pdf-export-title" aria-describedby="pdf-export-description">
-    <div class="modal-dialog modal-dialog-centered modal-sm">
-        <div class="modal-content" aria-busy="true">
-            <div class="modal-body text-center py-4" role="status">
-                <div class="spinner-border text-primary mb-3" aria-hidden="true"></div>
-                <h2 class="h5" id="pdf-export-title">@(isLoadingScheme ? "Loading scheme…" : "Exporting PDF…")</h2>
-                <p class="mb-0 text-body-secondary" id="pdf-export-description">@(isLoadingScheme ? "Please wait while the selected scheme is being loaded from the repository." : "Please wait while your PDF is being prepared.")</p>
+                    </CircuitSignalRenderer>
+                    <SectionOutlet SectionName="point-signal-popup" />
+                    <SectionOutlet SectionName="svg-context-menu" />
+                </svg>
             </div>
         </div>
     </div>
-</div>
 
-<PartTextDialog @bind-Part="editedTextPart" />
+    <SvgContextMenu Target="#scheme-editor-background">
+        <SvgContextMenuItem OnClick="position => SearchPartsAsync(position)" Disabled="@(history.IsFrozen || GwireParts.Parts.Count == 0 || PartSearchIsShown)">
+            Add part
+        </SvgContextMenuItem>
+        <SvgContextMenuItem OnClick="position => AddCable(position)" Disabled="@history.IsFrozen">
+            Add cable
+        </SvgContextMenuItem>
+        <SvgContextMenuItem OnClick="ToggleSourceGroundPair" Disabled="@history.IsFrozen">
+            @(showSourceGroundPair ? "Hide measurement pair" : "Show measurement pair")
+        </SvgContextMenuItem>
+    </SvgContextMenu>
 
-<ShareLinkDialog @bind-Link="shareLink" />
+    <div @ref="pdfExportModal" class="modal" tabindex="-1" aria-labelledby="pdf-export-title" aria-describedby="pdf-export-description">
+        <div class="modal-dialog modal-dialog-centered modal-sm">
+            <div class="modal-content" aria-busy="true">
+                <div class="modal-body text-center py-4" role="status">
+                    <div class="spinner-border text-primary mb-3" aria-hidden="true"></div>
+                    <h2 class="h5" id="pdf-export-title">@(isLoadingScheme ? "Loading scheme…" : "Exporting PDF…")</h2>
+                    <p class="mb-0 text-body-secondary" id="pdf-export-description">@(isLoadingScheme ? "Please wait while the selected scheme is being loaded from the repository." : "Please wait while your PDF is being prepared.")</p>
+                </div>
+            </div>
+        </div>
+    </div>
 
-<SearchDialog Options="partSearchOptions" @bind-Visible="PartSearchIsShown" />
+    <PartTextDialog @bind-Part="editedTextPart" />
 
-<SearchDialog Options="schemeSearchOptions" @bind-Visible="SchemeSearchIsShown" />
+    <ShareLinkDialog @bind-Link="shareLink" />
+
+    <SearchDialog Options="partSearchOptions" @bind-Visible="PartSearchIsShown" />
+
+    <SearchDialog Options="schemeSearchOptions" @bind-Visible="SchemeSearchIsShown" />
+</CascadingValue>

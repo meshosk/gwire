@@ -30,7 +30,7 @@
         {
             if (UsesPointRenderer)
             {
-                <ConnectionPointRenderer @key="point" Point="point" Zoom="Zoom" />
+                <ConnectionPointRenderer @key="point" Point="point" />
             }
             else
             {
@@ -53,10 +53,10 @@
     <SvgContextMenu Target="@("#" + elementReferenceId)">
         @foreach (var potentiometer in CircuitPart.ConnectionPairs.OfType<Potentiometer>())
         {
-            <SvgContextSubmenu @key="potentiometer" Label="@potentiometer.Name" Disabled="@(History.IsFrozen || !potentiometer.IsValid)">
+            <SvgContextSubmenu @key="potentiometer" Label="@potentiometer.Name" Disabled="@(Context.History.IsFrozen || !potentiometer.IsValid)">
                 @foreach (var position in Potentiometer.Positions)
                 {
-                    <SvgContextMenuItem OnClick="() => SetPotentiometerPosition(potentiometer, position)" Disabled="@History.IsFrozen"
+                    <SvgContextMenuItem OnClick="() => SetPotentiometerPosition(potentiometer, position)" Disabled="@Context.History.IsFrozen"
                                         IsChecked="@(potentiometer.Position == position)">@position%</SvgContextMenuItem>
                 }
             </SvgContextSubmenu>
@@ -66,15 +66,15 @@
             <label @key="coil" class="dropdown-item d-flex align-items-center justify-content-between gap-2">
                 Signal color · @coil.Name
                 <input type="color" class="form-control form-control-color" aria-label="@($"Signal color for {coil.Name}")"
-                       @bind:get="coil.Color" @bind:set="color => ChangeSignalColor(coil, color)" disabled="@History.IsFrozen" />
+                       @bind:get="coil.Color" @bind:set="color => ChangeSignalColor(coil, color)" disabled="@Context.History.IsFrozen" />
             </label>
         }
         @foreach (var group in CircuitPart.StateGroups.Where(group => group.States.Count > 1))
         {
-            <SvgContextSubmenu @key="group" Label="@group.Label" Disabled="@History.IsFrozen">
+            <SvgContextSubmenu @key="group" Label="@group.Label" Disabled="@Context.History.IsFrozen">
                 @foreach (var state in group.States)
                 {
-                    <SvgContextMenuItem @key="state" OnClick="() => SetActiveState(group, state)" Disabled="@History.IsFrozen"
+                    <SvgContextMenuItem @key="state" OnClick="() => SetActiveState(group, state)" Disabled="@Context.History.IsFrozen"
                                         IsChecked="@ReferenceEquals(group.ActiveState, state)">
                         @state.Label
                     </SvgContextMenuItem>
@@ -83,19 +83,19 @@
         }
         @if (CircuitPart.CustomTextValue is not null && OnEditText.HasDelegate)
         {
-            <SvgContextMenuItem OnClick="() => OnEditText.InvokeAsync(CircuitPart)" Disabled="@History.IsFrozen">
+            <SvgContextMenuItem OnClick="() => OnEditText.InvokeAsync(CircuitPart)" Disabled="@Context.History.IsFrozen">
                 Edit text…
             </SvgContextMenuItem>
         }
         @if (OnDuplicate.HasDelegate)
         {
-            <SvgContextMenuItem OnClick="() => OnDuplicate.InvokeAsync()" Disabled="@History.IsFrozen">
+            <SvgContextMenuItem OnClick="() => OnDuplicate.InvokeAsync()" Disabled="@Context.History.IsFrozen">
                 Duplicate
             </SvgContextMenuItem>
         }
         @if (OnDelete.HasDelegate)
         {
-            <SvgContextMenuItem OnClick="() => OnDelete.InvokeAsync()" Disabled="@History.IsFrozen">
+            <SvgContextMenuItem OnClick="() => OnDelete.InvokeAsync()" Disabled="@Context.History.IsFrozen">
                 Delete
             </SvgContextMenuItem>
         }

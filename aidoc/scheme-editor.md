@@ -32,6 +32,12 @@ The document and view settings live in `EditorStateService.SchemeEditor`
 | `CircuitPathRenderer` | Highlights every connection reachable from the power source terminal. |
 | `CircuitSignalRenderer` | Signal mode: colored bass-to-treble ribbons per coil and the point signal popup (`PointSignalModal`). Geometry in `SignalPathGeometry`. |
 
+The page cascades a `CascadingSchemeEditorContext` (`Gwire/Pages/CascadingSchemeEditorContext.cs`)
+around the canvas and `PartTextDialog`. It exposes `State` (the `SchemeEditorState`: circuit,
+source/ground pairs, zoom, …), the read-only `History` property, and `ExecuteAction(action)`.
+Renderers read the circuit, the pairs and the zoom from `Context.State` instead of parameters,
+and use `Context.History` instead of injecting `UndoRedoService`.
+
 Renderers receive the model object as an `[EditorRequired]` parameter, subscribe to its
 `Changed` event in `SetParametersAsync` (see the pattern in
 [ui-conventions.md](ui-conventions.md#component-patterns)), and report selection back
@@ -42,12 +48,12 @@ through a two-way bound `IsSelected` / `IsSelectedChanged` parameter.
 Dragging follows the same sequence in every renderer:
 
 1. `pointerdown` (primary button only): store the pointer id, start positions, and call
-   `History.Freeze()`. `gwire.enablePointerCapture` (in `pointer-capture.js`) keeps
+   `Context.History.Freeze()`. `gwire.enablePointerCapture` (in `pointer-capture.js`) keeps
    pointer events on the element.
-2. `pointermove`: convert the client delta to scheme units by dividing by `Zoom`, and
+2. `pointermove`: convert the client delta to scheme units by dividing by `Context.State.Zoom`, and
    move the model (`CircuitPart.MoveTo`, cable point `LocalPosition`, …).
-3. `pointerup`: if something changed, push an undo action with `History.addRedoAction`
-   (the change is already applied). Always `History.Unfreeze()`.
+3. `pointerup`: if something changed, push an undo action with `Context.History.addRedoAction`
+   (the change is already applied, so not `ExecuteAction`). Always `Context.History.Unfreeze()`.
 4. `pointercancel` or dispose during a drag: undo the in-progress change and unfreeze.
 
 A movement under 2 px counts as a click (selection) rather than a drag.
@@ -69,7 +75,9 @@ Set zoom from C# with `gwire.setSchemeZoom`, not by assigning the field.
 ## Adding a new scheme action
 
 1. Add a toolbar button or context menu item with `disabled="@history.IsFrozen"`
-   (or `Disabled="@History.IsFrozen"` on menu items).
-2. In the handler, return early if `history.IsFrozen`.
-3. Create an `IUndoableAction` in `Gwire/UndoRedo/Actions/`, call `action.Redo()` to apply
-   it, then `history.addRedoAction(action)`. See [undo-redo.md](undo-redo.md).
+   (or `Disabled="@Context.History.IsFrozen"` on menu items).
+2. Create an `IUndoableAction` in `Gwire/UndoRedo/Actions/` and run it with
+   `ExecuteAction(action)` on the cascading context. It returns `false` and does nothing while
+   the history is frozen, otherwise it applies the action and records it. See [undo-redo.md](undo-redo.md).
+   Exception: `PartTextDialog` freezes the history itself while open, so on save it calls
+   `action.Redo()` and `Context.History.addRedoAction(action)` directly.

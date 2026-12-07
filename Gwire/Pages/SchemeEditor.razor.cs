@@ -44,6 +44,11 @@ public partial class SchemeEditor : ComponentBase, IAsyncDisposable
 
     private UndoRedoService.UndoRedoHistoryWrapper history => UndoRedoService.getHistory(HistoryIds.SchemeEditor);
 
+    /// <summary>
+    /// Cascaded to the renderers and dialogs: the editor state, the history, and <see cref="CascadingSchemeEditorContext.ExecuteAction"/>.
+    /// </summary>
+    private CascadingSchemeEditorContext editorContext = default!;
+
     private ElementReference editorElement;
 
     private ElementReference pdfExportModal;
@@ -110,6 +115,7 @@ public partial class SchemeEditor : ComponentBase, IAsyncDisposable
 
     protected override void OnInitialized()
     {
+        editorContext = new CascadingSchemeEditorContext(State, history);
         history.Changed += HandleHistoryChanged;
         GwireParts.Changed += HandleRepositoryChanged;
         partSearchOptions = new SearchOptions<CircuitPart>(
@@ -211,11 +217,9 @@ public partial class SchemeEditor : ComponentBase, IAsyncDisposable
 
     private void DeletePart(BaseCircuitPart? part)
     {
-        if (!history.IsFrozen && part is not null && Circuit.Parts.Contains(part))
+        if (part is not null && Circuit.Parts.Contains(part))
         {
-            var action = new RemovePartAction(Circuit, State, part);
-            action.Redo();
-            history.addRedoAction(action);
+            editorContext.ExecuteAction(new RemovePartAction(Circuit, State, part));
         }
     }
 
@@ -396,17 +400,8 @@ public partial class SchemeEditor : ComponentBase, IAsyncDisposable
         }
     }
 
-    private void AddCable(Point? position = null)
-    {
-        if (history.IsFrozen)
-        {
-            return;
-        }
-
-        var action = AddPartAction.CreateCable(Circuit, State, position);
-        action.Redo();
-        history.addRedoAction(action);
-    }
+    private void AddCable(Point? position = null) =>
+        editorContext.ExecuteAction(AddPartAction.CreateCable(Circuit, State, position));
 
     private async Task SearchSchemesAsync()
     {
@@ -476,7 +471,7 @@ public partial class SchemeEditor : ComponentBase, IAsyncDisposable
 
     private void DuplicatePart(CircuitPart part)
     {
-        if (history.IsFrozen || !Circuit.Parts.Contains(part))
+        if (!Circuit.Parts.Contains(part))
         {
             return;
         }
@@ -484,10 +479,10 @@ public partial class SchemeEditor : ComponentBase, IAsyncDisposable
         var duplicate = part.Clone();
         duplicate.ResetStates();
         duplicate.SchemePosition = new Point(part.SchemePosition.X + 50, part.SchemePosition.Y + 50);
-        var action = new AddPartAction(Circuit, State, duplicate);
-        action.Redo();
-        SelectedPart = duplicate;
-        history.addRedoAction(action);
+        if (editorContext.ExecuteAction(new AddPartAction(Circuit, State, duplicate)))
+        {
+            SelectedPart = duplicate;
+        }
     }
 
     private async Task SearchPartsAsync(Point? position = null)
@@ -501,13 +496,11 @@ public partial class SchemeEditor : ComponentBase, IAsyncDisposable
         StateHasChanged();
         var selectedPart = await partSearchOptions.Result;
 
-        if (selectedPart is null || history.IsFrozen)
+        if (selectedPart is null)
         {
             return;
         }
 
-        var action = AddPartAction.CreatePart(Circuit, State, selectedPart, position);
-        action.Redo();
-        history.addRedoAction(action);
+        editorContext.ExecuteAction(AddPartAction.CreatePart(Circuit, State, selectedPart, position));
     }
 }

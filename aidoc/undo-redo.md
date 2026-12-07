@@ -23,8 +23,9 @@ Every user edit in both editors must be undoable. The implementation is in
   history.addRedoAction(action); // record
   ```
 
-  For drags in the scheme editor the change is applied continuously during pointer moves and
-  the action is recorded on pointer up.
+  In the scheme editor this pattern is `CascadingSchemeEditorContext.ExecuteAction(action)`;
+  use it instead of writing the three steps. For drags the change is applied continuously
+  during pointer moves and the action is recorded with `addRedoAction` on pointer up.
 - **Freeze** (scheme editor only; the part editor does not freeze) blocks undo/redo (and, by convention, other editing commands) while an
   interaction or async operation is in progress: dragging, PDF export, scheme import.
   Every `Freeze()` must be balanced by `Unfreeze()`, normally in a `finally` block.

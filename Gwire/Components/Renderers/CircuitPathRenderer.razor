@@ -1,4 +1,4 @@
-@foreach (var pair in SourceGroundPairs)
+@foreach (var pair in Context.State.SourceGroundPairs)
 {
     <g @key="pair" stroke="@pair.LineColor" aria-label="Connections reachable from power source">
         @foreach (var points in GetPathPoints(pair))
@@ -8,7 +8,7 @@
     </g>
 }
 
-@foreach (var pair in SourceGroundPairs)
+@foreach (var pair in Context.State.SourceGroundPairs)
 {
     var paths = GetShortCircuitPathPoints(pair);
     @if (paths.Count > 0)

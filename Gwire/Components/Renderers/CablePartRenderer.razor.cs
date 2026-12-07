@@ -1,6 +1,5 @@
 using Gwire.Models;
-using Gwire.Services;
-using Gwire.UndoRedo;
+using Gwire.Pages;
 using Gwire.UndoRedo.Actions;
 using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
@@ -11,17 +10,12 @@ public partial class CablePartRenderer : IDisposable
 {
     private ElementReference elementReference;
     private readonly string elementReferenceId = $"cable-{Guid.NewGuid():N}";
-    [Parameter]
-    public float Zoom { get; set; } = 1;
 
     [Inject]
     private IJSRuntime JS { get; set; } = default!;
 
-    [Inject]
-    private UndoRedoService UndoRedoService { get; set; } = default!;
-
-    private UndoRedoService.UndoRedoHistoryWrapper History => UndoRedoService.getHistory(HistoryIds.SchemeEditor);
-
+    [CascadingParameter]
+    private CascadingSchemeEditorContext Context { get; set; } = default!;
 
     [Parameter]
     public EventCallback OnDelete { get; set; }
@@ -35,12 +29,9 @@ public partial class CablePartRenderer : IDisposable
     [Parameter, EditorRequired]
     public CablePart CablePart { get; set; } = default!;
 
-    [Parameter, EditorRequired]
-    public Circuit Circuit { get; set; } = default!;
-
     private string CablePath => CablePart.GetPathData();
 
-    private Task SelectContextTarget() => History.IsFrozen || IsSelected
+    private Task SelectContextTarget() => Context.History.IsFrozen || IsSelected
         ? Task.CompletedTask
         : IsSelectedChanged.InvokeAsync(true);
 
@@ -51,31 +42,27 @@ public partial class CablePartRenderer : IDisposable
             color = "#000000";
         }
 
-        if (History.IsFrozen || color == CablePart.Color)
+        if (color == CablePart.Color)
         {
             return;
         }
- 
-        var action = new ChangeCableColorAction(CablePart, CablePart.Color, color);
-        action.Redo();
-        History.addRedoAction(action);
+
+        Context.ExecuteAction(new ChangeCableColorAction(CablePart, CablePart.Color, color));
     }
 
     private bool CanAddBendPoint(Point position) =>
-        !History.IsFrozen && CablePart.FindBendPointInsertion(position) is not null;
+        !Context.History.IsFrozen && CablePart.FindBendPointInsertion(position) is not null;
 
     private void AddBendPoint(Point position)
     {
-        if (History.IsFrozen || CablePart.FindBendPointInsertion(position) is not { } bend)
+        if (CablePart.FindBendPointInsertion(position) is not { } bend)
         {
             return;
         }
 
         var bends = CablePart.BendPoints.ToList();
         bends.Insert(bend.Index, new CableBendPoint(bend.Position.X, bend.Position.Y));
-        var action = new ChangeCableRouteAction(CablePart, CablePart.BendPoints, bends);
-        action.Redo();
-        History.addRedoAction(action);
+        Context.ExecuteAction(new ChangeCableRouteAction(CablePart, CablePart.BendPoints, bends));
     }
 
     public override async Task SetParametersAsync(ParameterView parameters)

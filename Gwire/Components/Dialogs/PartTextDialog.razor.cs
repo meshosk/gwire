@@ -1,6 +1,5 @@
 using Gwire.Models;
-using Gwire.Services;
-using Gwire.UndoRedo;
+using Gwire.Pages;
 using Gwire.UndoRedo.Actions;
 using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
@@ -19,11 +18,8 @@ public partial class PartTextDialog : ComponentBase, IAsyncDisposable
     [Inject]
     private IJSRuntime JS { get; set; } = default!;
 
-    [Inject]
-    private UndoRedoService UndoRedoService { get; set; } = default!;
-
-    private UndoRedoService.UndoRedoHistoryWrapper History => UndoRedoService.getHistory(HistoryIds.SchemeEditor);
-
+    [CascadingParameter]
+    private CascadingSchemeEditorContext Context { get; set; } = default!;
 
     [Parameter]
     public CircuitPart? Part { get; set; }
@@ -47,7 +43,7 @@ public partial class PartTextDialog : ComponentBase, IAsyncDisposable
             showRequested |= previousPart is null;
             if (previousPart is null)
             {
-                History.Freeze();
+                Context.History.Freeze();
             }
         }
         else
@@ -57,7 +53,7 @@ public partial class PartTextDialog : ComponentBase, IAsyncDisposable
             {
                 await module.InvokeVoidAsync("hide", modalElement, 0);
             }
-            History.Unfreeze();
+            Context.History.Unfreeze();
         }
         StateHasChanged();
     }
@@ -98,9 +94,10 @@ public partial class PartTextDialog : ComponentBase, IAsyncDisposable
 
         if (result == 1 && part.CustomTextValue is not null && part.CustomTextValue != draftValue)
         {
+            // The dialog itself keeps the history frozen while open, so ExecuteAction would refuse.
             var action = new ChangePartValueAction(part, draftValue);
             action.Redo();
-            History.addRedoAction(action);
+            Context.History.addRedoAction(action);
         }
         await PartChanged.InvokeAsync(null);
     }
@@ -115,7 +112,7 @@ public partial class PartTextDialog : ComponentBase, IAsyncDisposable
         receiver?.Dispose();
         if (Part is not null)
         {
-            History.Unfreeze();
+            Context.History.Unfreeze();
         }
     }
 }

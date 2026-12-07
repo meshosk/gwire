@@ -1,9 +1,9 @@
 using Gwire.Models;
 using Gwire.Models.Base;
-using Gwire.Services;
 using Gwire.UndoRedo;
 using Gwire.UndoRedo.Actions;
 using Gwire.Models.Pairs;
+using Gwire.Pages;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.JSInterop;
@@ -20,18 +20,13 @@ public partial class CircuitPartRenderer : ComponentBase, IDisposable
     private Point dragStartClient;
     protected Point dragStartPart;
 
-    [Parameter]
-    public float Zoom { get; set; } = 1;
-
 #region Injects & prams
         [Inject]
         private IJSRuntime JS { get; set; } = default!;
     
-        [Inject]
-        private UndoRedoService UndoRedoService { get; set; } = default!;
+        [CascadingParameter]
+        protected CascadingSchemeEditorContext Context { get; set; } = default!;
 
-        private UndoRedoService.UndoRedoHistoryWrapper History => UndoRedoService.getHistory(HistoryIds.SchemeEditor);
-    
         [Parameter]
         public EventCallback OnDelete { get; set; }
 
@@ -86,7 +81,7 @@ public partial class CircuitPartRenderer : ComponentBase, IDisposable
         }
     }
 
-    private Task SelectContextTarget() => History.IsFrozen || IsSelected
+    private Task SelectContextTarget() => Context.History.IsFrozen || IsSelected
         ? Task.CompletedTask
         : IsSelectedChanged.InvokeAsync(true);
 
@@ -101,42 +96,36 @@ public partial class CircuitPartRenderer : ComponentBase, IDisposable
 
     private void SetActiveState(PartStateGroup group, PartState state)
     {
-        if (!History.IsFrozen && !ReferenceEquals(group.ActiveState, state))
+        if (!ReferenceEquals(group.ActiveState, state))
         {
-            var action = new ChangePartStateAction(CircuitPart, group, state);
-            action.Redo();
-            History.addRedoAction(action);
+            Context.ExecuteAction(new ChangePartStateAction(CircuitPart, group, state));
         }
     }
 
     private void SetPotentiometerPosition(Potentiometer potentiometer, int position)
     {
-        if (History.IsFrozen || potentiometer.Position == position || !Potentiometer.Positions.Contains(position))
+        if (potentiometer.Position == position || !Potentiometer.Positions.Contains(position))
         {
             return;
         }
-        var action = new ChangePotentiometerPositionAction(CircuitPart, potentiometer, position);
-        action.Redo();
-        History.addRedoAction(action);
+        Context.ExecuteAction(new ChangePotentiometerPositionAction(CircuitPart, potentiometer, position));
     }
 
     private void ChangeSignalColor(CoilPair coil, string? color)
     {
-        if (History.IsFrozen || string.IsNullOrEmpty(color) || color == coil.Color)
+        if (string.IsNullOrEmpty(color) || color == coil.Color)
         {
             return;
         }
 
-        var action = new ChangeCoilColorAction(CircuitPart, coil, coil.Color, color);
-        action.Redo();
-        History.addRedoAction(action);
+        Context.ExecuteAction(new ChangeCoilColorAction(CircuitPart, coil, coil.Color, color));
     }
 
 
 #region Dragging
         private void StartDrag(PointerEventArgs eventArgs)
     {
-        if (eventArgs.Button != 0 || !eventArgs.IsPrimary || dragPointerId is not null || History.IsFrozen)
+        if (eventArgs.Button != 0 || !eventArgs.IsPrimary || dragPointerId is not null || Context.History.IsFrozen)
         {
             return;
         }
@@ -145,7 +134,7 @@ public partial class CircuitPartRenderer : ComponentBase, IDisposable
         wasDragged = false;
         dragStartClient = new Point(eventArgs);
         dragStartPart = PartPosition.Copy();
-        History.Freeze();
+        Context.History.Freeze();
         OnDragStarted();
     }
         private void MoveDraggedPart(PointerEventArgs eventArgs)
@@ -158,8 +147,8 @@ public partial class CircuitPartRenderer : ComponentBase, IDisposable
             var pointer = new Point(eventArgs);
             wasDragged |= MathF.Abs(pointer.X - dragStartClient.X) > 2 ||
                 MathF.Abs(pointer.Y - dragStartClient.Y) > 2;
-            CircuitPart.MoveTo(new Point(dragStartPart.X + (pointer.X - dragStartClient.X) / Zoom,
-                dragStartPart.Y + (pointer.Y - dragStartClient.Y) / Zoom));
+            CircuitPart.MoveTo(new Point(dragStartPart.X + (pointer.X - dragStartClient.X) / Context.State.Zoom,
+                dragStartPart.Y + (pointer.Y - dragStartClient.Y) / Context.State.Zoom));
             OnDragMoved();
         }
     private void EndDrag(PointerEventArgs eventArgs)
@@ -173,7 +162,7 @@ public partial class CircuitPartRenderer : ComponentBase, IDisposable
         OnDragEnding();
         if (HasDragChanges)
         {
-            History.addRedoAction(CreateMoveAction());
+            Context.History.addRedoAction(CreateMoveAction());
         }
         ResetDrag();
     }
@@ -198,7 +187,7 @@ public partial class CircuitPartRenderer : ComponentBase, IDisposable
     {
         OnDragReset();
         dragPointerId = null;
-        History.Unfreeze();
+        Context.History.Unfreeze();
     }
 #endregion
 

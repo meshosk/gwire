@@ -3,6 +3,7 @@ using Gwire.Models.Base;
 using Gwire.UndoRedo;
 using Gwire.UndoRedo.Actions;
 using Gwire.Models.Pairs;
+using Gwire.Pages;
 using Microsoft.AspNetCore.Components;
 
 namespace Gwire.Components.Renderers;
@@ -17,17 +18,11 @@ public sealed class CircuitTerminalRenderer : CircuitPartRenderer
     private ConnectionPoint? connectionTarget;
 
     [Parameter, EditorRequired]
-    public Circuit Circuit { get; set; } = default!;
-
-    [Parameter, EditorRequired]
     public SourceGroundPair Pair { get; set; } = default!;
 
     protected override bool UsesPointRenderer => false;
 
-    protected override Point PartPosition => Pair.GetPosition(CircuitPart, SourceGroundPairs);
-
-    [Parameter, EditorRequired]
-    public IReadOnlyList<SourceGroundPair> SourceGroundPairs { get; set; } = default!;
+    protected override Point PartPosition => Pair.GetPosition(CircuitPart, Context.State.SourceGroundPairs);
 
     protected override bool HasDragChanges => base.HasDragChanges ||
         !ReferenceEquals(dragStartAttachment, Pair.GetAttachment(CircuitPart));
@@ -36,7 +31,7 @@ public sealed class CircuitTerminalRenderer : CircuitPartRenderer
     {
         await base.SetParametersAsync(parameters);
 
-        var parts = Circuit.Parts.Concat(SourceGroundPairs
+        var parts = Context.State.Circuit.Parts.Concat(Context.State.SourceGroundPairs
             .SelectMany(pair => new[] { pair.PowerSource, pair.Ground }))
             .Where(part => !ReferenceEquals(part, CircuitPart)).ToHashSet();
         foreach (var part in observedParts.Except(parts).ToArray())
@@ -56,30 +51,30 @@ public sealed class CircuitTerminalRenderer : CircuitPartRenderer
     protected override void OnDragStarted()
     {
         dragStartAttachment = Pair.GetAttachment(CircuitPart);
-        Pair.AttachTo(CircuitPart, null, SourceGroundPairs);
+        Pair.AttachTo(CircuitPart, null, Context.State.SourceGroundPairs);
     }
 
     protected override void OnDragMoved() => UpdateConnectionTarget();
 
-    protected override void OnDragEnding() => Pair.AttachTo(CircuitPart, connectionTarget, SourceGroundPairs);
+    protected override void OnDragEnding() => Pair.AttachTo(CircuitPart, connectionTarget, Context.State.SourceGroundPairs);
 
     protected override IUndoableAction CreateMoveAction() =>
-        new MoveTerminalAction(Pair, CircuitPart, SourceGroundPairs, dragStartPart, PartPosition.Copy(),
+        new MoveTerminalAction(Pair, CircuitPart, Context.State.SourceGroundPairs, dragStartPart, PartPosition.Copy(),
             dragStartAttachment, Pair.GetAttachment(CircuitPart));
 
     private void UpdateConnectionTarget()
     {
         ConnectionPoint? target = null;
-        var position = SourceGroundPair.GetPointPosition(CircuitPart.Points[0], SourceGroundPairs);
+        var position = SourceGroundPair.GetPointPosition(CircuitPart.Points[0], Context.State.SourceGroundPairs);
         var closestDistanceSquared = 20f * 20f;
-        foreach (var point in Circuit.Parts.Concat(SourceGroundPairs
+        foreach (var point in Context.State.Circuit.Parts.Concat(Context.State.SourceGroundPairs
             .SelectMany(pair => new[] { pair.PowerSource, pair.Ground })).SelectMany(part => part.Points))
         {
-            if (!Pair.CanAttachTo(CircuitPart, point, SourceGroundPairs))
+            if (!Pair.CanAttachTo(CircuitPart, point, Context.State.SourceGroundPairs))
             {
                 continue;
             }
-            var candidate = SourceGroundPair.GetPointPosition(point, SourceGroundPairs);
+            var candidate = SourceGroundPair.GetPointPosition(point, Context.State.SourceGroundPairs);
             var dx = position.X - candidate.X;
             var dy = position.Y - candidate.Y;
             var distanceSquared = dx * dx + dy * dy;

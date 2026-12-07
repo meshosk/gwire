@@ -1,7 +1,6 @@
 using Gwire.Models;
 using Gwire.Models.Base;
-using Gwire.Services;
-using Gwire.UndoRedo;
+using Gwire.Pages;
 using Gwire.UndoRedo.Actions;
 using Gwire.Models.Signal;
 using Microsoft.AspNetCore.Components;
@@ -26,12 +25,6 @@ public partial class ConnectionPointRenderer : IDisposable
     public ConnectionPoint Point { get; set; } = default!;
 
     [Parameter]
-    public Circuit? Circuit { get; set; }
-
-    [Parameter]
-    public float Zoom { get; set; } = 1;
-
-    [Parameter]
     public bool IsSelected { get; set; }
 
     [CascadingParameter]
@@ -40,10 +33,8 @@ public partial class ConnectionPointRenderer : IDisposable
     [Inject]
     private IJSRuntime JS { get; set; } = default!;
 
-    [Inject]
-    private UndoRedoService UndoRedoService { get; set; } = default!;
-
-    private UndoRedoService.UndoRedoHistoryWrapper History => UndoRedoService.getHistory(HistoryIds.SchemeEditor);
+    [CascadingParameter]
+    private CascadingSchemeEditorContext Context { get; set; } = default!;
 
     private string PointClass => $"connection-point{(Point.IsHighlighted ? " connection-highlight" : "")}{(IsSelected ? " cable-selected" : "")}";
 
@@ -57,7 +48,7 @@ public partial class ConnectionPointRenderer : IDisposable
                 position = new Point(position.X + part.SchemePosition.X, position.Y + part.SchemePosition.Y);
             }
 
-            return FormattableString.Invariant($"translate({position.X} {position.Y - 10}) scale({1 / Zoom})");
+            return FormattableString.Invariant($"translate({position.X} {position.Y - 10}) scale({1 / Context.State.Zoom})");
         }
     }
 
@@ -85,7 +76,7 @@ public partial class ConnectionPointRenderer : IDisposable
         }
 
         wasDragged = false;
-        if (History.IsFrozen)
+        if (Context.History.IsFrozen)
         {
             return;
         }
@@ -105,14 +96,14 @@ public partial class ConnectionPointRenderer : IDisposable
         var deltaY = (float)args.ClientY - startClient.Y;
         if (!wasDragged)
         {
-            if (History.IsFrozen || (MathF.Abs(deltaX) <= 2 && MathF.Abs(deltaY) <= 2))
+            if (Context.History.IsFrozen || (MathF.Abs(deltaX) <= 2 && MathF.Abs(deltaY) <= 2))
             {
                 return;
             }
 
             startPosition = Point.Owner is CircuitPart part ? part.SchemePosition.Copy() : Point.LocalPosition.Copy();
             wasDragged = true;
-            History.Freeze();
+            Context.History.Freeze();
             if (Point.Owner is CablePart)
             {
                 startConnections = Point.ConnectionPoints.ToArray();
@@ -124,7 +115,7 @@ public partial class ConnectionPointRenderer : IDisposable
             }
         }
 
-        var position = new Point(startPosition.X + deltaX / Zoom, startPosition.Y + deltaY / Zoom);
+        var position = new Point(startPosition.X + deltaX / Context.State.Zoom, startPosition.Y + deltaY / Context.State.Zoom);
         if (Point.Owner is CircuitPart circuitPart)
         {
             circuitPart.MoveTo(position);
@@ -149,7 +140,7 @@ public partial class ConnectionPointRenderer : IDisposable
             MoveGesture(args);
             if (!wasDragged)
             {
-                if (SignalTrace is not null && !History.IsFrozen)
+                if (SignalTrace is not null && !Context.History.IsFrozen)
                 {
                     showSignalBubble = !showSignalBubble;
                 }
@@ -160,7 +151,7 @@ public partial class ConnectionPointRenderer : IDisposable
             {
                 if (!startPosition.Equals(part.SchemePosition))
                 {
-                    History.addRedoAction(new MovePartAction(part, startPosition, part.SchemePosition.Copy()));
+                    Context.History.addRedoAction(new MovePartAction(part, startPosition, part.SchemePosition.Copy()));
                 }
             }
             else
@@ -172,7 +163,7 @@ public partial class ConnectionPointRenderer : IDisposable
                 var action = new MoveCablePointAction(Point, startPosition, startConnections);
                 if (action.HasChanges)
                 {
-                    History.addRedoAction(action);
+                    Context.History.addRedoAction(action);
                 }
             }
         }
@@ -186,21 +177,18 @@ public partial class ConnectionPointRenderer : IDisposable
     {
         ConnectionPoint? target = null;
         var closestDistanceSquared = 20f * 20f;
-        if (Circuit is not null)
+        foreach (var part in Context.State.Circuit.Parts.OfType<CircuitPart>())
         {
-            foreach (var part in Circuit.Parts.OfType<CircuitPart>())
+            foreach (var candidate in part.Points)
             {
-                foreach (var candidate in part.Points)
+                var deltaX = Point.LocalPosition.X - (part.SchemePosition.X + candidate.LocalPosition.X);
+                var deltaY = Point.LocalPosition.Y - (part.SchemePosition.Y + candidate.LocalPosition.Y);
+                var distanceSquared = deltaX * deltaX + deltaY * deltaY;
+                if (distanceSquared <= closestDistanceSquared &&
+                    (target is null || distanceSquared < closestDistanceSquared || ReferenceEquals(candidate, originalConnection)))
                 {
-                    var deltaX = Point.LocalPosition.X - (part.SchemePosition.X + candidate.LocalPosition.X);
-                    var deltaY = Point.LocalPosition.Y - (part.SchemePosition.Y + candidate.LocalPosition.Y);
-                    var distanceSquared = deltaX * deltaX + deltaY * deltaY;
-                    if (distanceSquared <= closestDistanceSquared &&
-                        (target is null || distanceSquared < closestDistanceSquared || ReferenceEquals(candidate, originalConnection)))
-                    {
-                        closestDistanceSquared = distanceSquared;
-                        target = candidate;
-                    }
+                    closestDistanceSquared = distanceSquared;
+                    target = candidate;
                 }
             }
         }
@@ -243,7 +231,7 @@ public partial class ConnectionPointRenderer : IDisposable
         }
         finally
         {
-            History.Unfreeze();
+            Context.History.Unfreeze();
         }
     }
 

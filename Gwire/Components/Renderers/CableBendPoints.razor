@@ -24,15 +24,15 @@
 <SvgContextMenu Target="@("#" + elementId)">
     @if (contextIndex is { } index && index < CablePart.BendPoints.Count)
     {
-        <SvgContextMenuItem OnClick="() => ChangeBendStyle(false)" Disabled="@History.IsFrozen"
+        <SvgContextMenuItem OnClick="() => ChangeBendStyle(false)" Disabled="@Context.History.IsFrozen"
                             IsChecked="@(!CablePart.BendPoints[index].IsRounded)">
             Sharp
         </SvgContextMenuItem>
-        <SvgContextMenuItem OnClick="() => ChangeBendStyle(true)" Disabled="@History.IsFrozen"
+        <SvgContextMenuItem OnClick="() => ChangeBendStyle(true)" Disabled="@Context.History.IsFrozen"
                             IsChecked="@CablePart.BendPoints[index].IsRounded">
             Rounded
         </SvgContextMenuItem>
-        <SvgContextMenuItem OnClick="RemoveBendPoint" Disabled="@History.IsFrozen">
+        <SvgContextMenuItem OnClick="RemoveBendPoint" Disabled="@Context.History.IsFrozen">
             Remove bend point
         </SvgContextMenuItem>
     }

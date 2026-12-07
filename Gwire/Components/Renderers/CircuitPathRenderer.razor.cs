@@ -1,6 +1,7 @@
 using Gwire.Models;
 using Gwire.Models.Base;
 using Gwire.Models.Pairs;
+using Gwire.Pages;
 using Microsoft.AspNetCore.Components;
 
 namespace Gwire.Components.Renderers;
@@ -9,18 +10,15 @@ public partial class CircuitPathRenderer : IDisposable
 {
     private readonly HashSet<BaseCircuitPart> observedParts = [];
 
-    [Parameter, EditorRequired]
-    public Circuit Circuit { get; set; } = default!;
-
-    [Parameter, EditorRequired]
-    public IReadOnlyList<SourceGroundPair> SourceGroundPairs { get; set; } = default!;
+    [CascadingParameter]
+    private CascadingSchemeEditorContext Context { get; set; } = default!;
 
     private ConnectionPoint? GetCircuitPoint(SourceGroundPair pair, CircuitPart terminal)
     {
         var point = pair.GetAttachment(terminal);
-        while (point is not null && !Circuit.Parts.Contains(point.Owner))
+        while (point is not null && !Context.State.Circuit.Parts.Contains(point.Owner))
         {
-            var ownerPair = SourceGroundPairs.FirstOrDefault(candidate => ReferenceEquals(candidate.PowerSource, point.Owner) ||
+            var ownerPair = Context.State.SourceGroundPairs.FirstOrDefault(candidate => ReferenceEquals(candidate.PowerSource, point.Owner) ||
                 ReferenceEquals(candidate.Ground, point.Owner));
             point = ownerPair?.GetAttachment((CircuitPart)point.Owner);
         }
@@ -153,7 +151,7 @@ public partial class CircuitPathRenderer : IDisposable
 
     private string GetPolylinePoints(IReadOnlyList<ConnectionPoint> path)
     {
-        var start = SourceGroundPair.GetPointPosition(path[0], SourceGroundPairs);
+        var start = SourceGroundPair.GetPointPosition(path[0], Context.State.SourceGroundPairs);
         var data = new System.Text.StringBuilder(FormattableString.Invariant($"M {start.X},{start.Y}"));
         for (var index = 1; index < path.Count; index++)
         {
@@ -165,7 +163,7 @@ public partial class CircuitPathRenderer : IDisposable
             }
             else
             {
-                var position = SourceGroundPair.GetPointPosition(current, SourceGroundPairs);
+                var position = SourceGroundPair.GetPointPosition(current, Context.State.SourceGroundPairs);
                 data.Append(FormattableString.Invariant($" L {position.X},{position.Y}"));
             }
         }
@@ -178,7 +176,7 @@ public partial class CircuitPathRenderer : IDisposable
 
     protected override void OnParametersSet()
     {
-        var parts = Circuit.Parts.Concat(SourceGroundPairs
+        var parts = Context.State.Circuit.Parts.Concat(Context.State.SourceGroundPairs
             .SelectMany(pair => new[] { pair.PowerSource, pair.Ground })).ToHashSet();
         foreach (var part in observedParts.Except(parts).ToArray())
         {

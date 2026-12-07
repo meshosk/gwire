@@ -23,12 +23,14 @@ are in [AGENTS.md](../AGENTS.md) and win where they overlap. Related:
 
 ## Component patterns
 
-- **Availability** is a boolean: `disabled="@history.IsFrozen"` / `Disabled="@History.IsFrozen"` (scheme editor).
+- **Availability** is a boolean: `disabled="@history.IsFrozen"` / `Disabled="@Context.History.IsFrozen"` (scheme editor).
 - **Two-way binding**: `[Parameter] T Value` + `EventCallback<T> ValueChanged`, used as
   `@bind-Value` (`IsSelected` on renderers). `@ref` only for DOM/JS.
 - **Cascading context**: part editor components read the edited part and the selection from the cascading
   `CascadingPartEditorContext.Model` and change them with `ChangeModel` or `Select`, instead of
-  parameters ([part-editor.md](part-editor.md#changing-the-model)).
+  parameters ([part-editor.md](part-editor.md#changing-the-model)). Scheme editor components read
+  the circuit, pairs and zoom from the cascading `CascadingSchemeEditorContext.State` and run undoable
+  actions with `ExecuteAction` ([scheme-editor.md](scheme-editor.md#renderers)).
 - **Model events from a parameter**: in `SetParametersAsync` save the old value, await the base,
   resubscribe only if the reference changed, unsubscribe in `Dispose`
   (see `CircuitPartRenderer.SetParametersAsync`).
