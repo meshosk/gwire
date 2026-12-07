@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Components;
 namespace Gwire.Pages.PartEdit;
 
 /// <summary>
-/// Edits electrical pairs while delegating each model change to the part editor's history.
+/// Edits the selected coil, resistor, or capacitor pair; every change is one undoable <see cref="CascadingPartEditorContext.ChangeModel"/>.
 /// </summary>
 public partial class PartConnectionPairsEditor
 {
@@ -16,11 +16,9 @@ public partial class PartConnectionPairsEditor
     /// <summary>
     /// Two-terminal pairs edited here; potentiometers have their own editor.
     /// </summary>
-    private IEnumerable<ConnectionPair> Pairs => Context.State.EditedPart.ConnectionPairs.Where(pair => pair is not Potentiometer);
+    private IEnumerable<ConnectionPair> Pairs => Context.Model.EditedPart.ConnectionPairs.Where(pair => pair is not Potentiometer);
 
-    private ConnectionPair? SelectedPair => Context.State.SelectedPointInEditor is { } point
+    private ConnectionPair? SelectedPair => Context.Model.SelectedPointInEditor is { } point
         ? Pairs.FirstOrDefault(pair => pair.Contains(point))
         : null;
-
-    private Task Edit(Action edit) => Context.Disabled ? Task.CompletedTask : Context.ExecuteEdit.InvokeAsync(edit);
 }

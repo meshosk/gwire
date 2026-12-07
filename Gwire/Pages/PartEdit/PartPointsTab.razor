@@ -1,0 +1,54 @@
+@using Gwire.Models
+
+@if (Context.Model.EditedPart.Points.Count > 0)
+{
+    <Fieldset Title="Points">
+        <div class="d-flex flex-wrap gap-1">
+            @foreach (var point in Context.Model.EditedPart.Points)
+            {
+                var elementName = Context.Model.EditedPart.GetElementName(point);
+                var isSelected = ReferenceEquals(point, Context.Model.SelectedPointInEditor);
+                <button @key="point" type="button"
+                        class="btn btn-sm @(isSelected ? "btn-primary" : "btn-outline-secondary")"
+                        aria-pressed="@(isSelected ? "true" : "false")"
+                        @onclick="() => Context.Select(editor => editor.SelectedPointInEditor = point)">
+                    @if (elementName is not null)
+                    {
+                        <span>@elementName:</span>
+                    }
+                    @(string.IsNullOrWhiteSpace(point.Label) ? "Unnamed point" : point.Label)
+                </button>
+            }
+        </div>
+    </Fieldset>
+}
+
+@if (Context.Model.SelectedPointInEditor is { } selectedPoint)
+{
+    <Fieldset Title="Point detail">
+        <label class="form-label" for="point-label">Point name</label>
+        <input id="point-label" class="form-control mb-3" @bind:get="selectedPoint.Label"
+               @bind:set="value => Context.ChangeModel(editor => selectedPoint.Label = value ?? string.Empty)" />
+        <div class="row g-2 mb-3">
+            <div class="col-6">
+                <label class="form-label" for="point-x">X</label>
+                <input id="point-x" class="form-control" type="number" @bind:get="selectedPoint.LocalPosition.X"
+                       @bind:set="(float value) => Context.ChangeModel(editor => selectedPoint.LocalPosition = new Point(value, selectedPoint.LocalPosition.Y))" />
+            </div>
+            <div class="col-6">
+                <label class="form-label" for="point-y">Y</label>
+                <input id="point-y" class="form-control" type="number" @bind:get="selectedPoint.LocalPosition.Y"
+                       @bind:set="(float value) => Context.ChangeModel(editor => selectedPoint.LocalPosition = new Point(selectedPoint.LocalPosition.X, value))" />
+            </div>
+        </div>
+        <div class="d-flex justify-content-end">
+            <button type="button" class="btn btn-outline-danger btn-sm" @onclick="Context.DeleteSelectedPoint">
+                <i class="mdi mdi-trash-can-outline me-1" aria-hidden="true"></i>Delete
+            </button>
+        </div>
+    </Fieldset>
+}
+
+<PartConnectionPairsEditor />
+
+<PartPotentiometersEditor />

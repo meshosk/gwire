@@ -1,4 +1,3 @@
-using Gwire.Models;
 using Gwire.Models.Base;
 using Microsoft.AspNetCore.Components;
 
@@ -15,21 +14,10 @@ public partial class PartPointGroupComponent
     [Parameter]
     public EventCallback<ConnectionGroup> OnRemove { get; set; }
 
-    private async Task AddRemovePointToGroup()
-    {
-        if (Context.State.SelectedPointInEditor is not { } selectedPoint)
-        {
-            return;
-        }
+    private Task AddRemovePointToGroup() => Context.Model.SelectedPointInEditor is { } selectedPoint
+        ? Context.TogglePointInGroup(Group, selectedPoint)
+        : Task.CompletedTask;
 
-        await Context.ExecuteEdit.InvokeAsync(() =>
-        {
-            if (!Group.ConnectedPints.Remove(selectedPoint))
-            {
-                Group.ConnectedPints.Add(selectedPoint);
-            }
-        });
-    }
-
-    private Task RemovePoint(ConnectionPoint point) => Context.ExecuteEdit.InvokeAsync(() => Group.ConnectedPints.Remove(point));
+    private Task RemovePoint(ConnectionPoint point) =>
+        Context.ChangeModel(editor => Group.ConnectedPints.Remove(point));
 }

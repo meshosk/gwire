@@ -1,4 +1,3 @@
-using Gwire.Models;
 using Gwire.Models.Base;
 using Microsoft.AspNetCore.Components;
 
@@ -21,19 +20,19 @@ public partial class PartStateComponent
     /// <summary>
     /// The connection group tab follows the active connection group, whose points canvas clicks toggle.
     /// </summary>
-    private int ActiveConnectionGroupIndex => Context.State.ActiveConnectionGroup is not { } group
+    private int ActiveConnectionGroupIndex => Context.Model.ActiveConnectionGroup is not { } group
         ? 0 : Math.Max(0, State.ConnectionGroups.IndexOf(group));
 
     private Task SelectConnectionGroup(int index) =>
-        Context.Select.InvokeAsync(() => Context.State.ActiveConnectionGroup = State.ConnectionGroups.ElementAtOrDefault(index));
+        Context.Select(editor => editor.ActiveConnectionGroup = State.ConnectionGroups.ElementAtOrDefault(index));
 
-    private Task SetStateLabel(string value) => Context.ExecuteEdit.InvokeAsync(() => State.Label = value ?? string.Empty);
+    private Task SetStateLabel(string value) => Context.ChangeModel(editor => State.Label = value ?? string.Empty);
 
     private async Task AddConnectionGroup()
     {
         var group = new ConnectionGroup();
-        await Context.ExecuteEdit.InvokeAsync(() => State.ConnectionGroups.Add(group));
-        await Context.Select.InvokeAsync(() => Context.State.ActiveConnectionGroup = group);
+        await Context.ChangeModel(editor => State.ConnectionGroups.Add(group));
+        await Context.Select(editor => editor.ActiveConnectionGroup = group);
     }
 
     private async Task RemoveActiveConnectionGroup(ConnectionGroup group)
@@ -43,11 +42,11 @@ public partial class PartStateComponent
             return;
         }
 
-        var removeActiveGroup = ReferenceEquals(Context.State.ActiveConnectionGroup, group);
-        await Context.ExecuteEdit.InvokeAsync(() => State.ConnectionGroups.Remove(group));
+        var removeActiveGroup = ReferenceEquals(Context.Model.ActiveConnectionGroup, group);
+        await Context.ChangeModel(editor => State.ConnectionGroups.Remove(group));
         if (removeActiveGroup)
         {
-            await Context.Select.InvokeAsync(() => Context.State.ActiveConnectionGroup = State.ConnectionGroups.FirstOrDefault());
+            await Context.Select(editor => editor.ActiveConnectionGroup = State.ConnectionGroups.FirstOrDefault());
         }
     }
 }

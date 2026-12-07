@@ -2,19 +2,19 @@
 @using Gwire.Extensions
 
 <label class="form-label" for="state-label">State name</label>
-<input id="state-label" class="form-control mb-4" disabled="@Context.Disabled"
+<input id="state-label" class="form-control mb-4"
        @bind:get="State.Label" @bind:set="SetStateLabel" />
 
 <div class="d-grid gap-2">
-    <button type="button" class="btn btn-outline-primary btn-sm" disabled="@Context.Disabled"
+    <button type="button" class="btn btn-outline-primary btn-sm"
             @onclick="() => OnCopy.InvokeAsync(State)">Create copy</button>
-    <button type="button" class="btn btn-outline-danger btn-sm" disabled="@Context.Disabled"
+    <button type="button" class="btn btn-outline-danger btn-sm"
             @onclick="() => OnRemove.InvokeAsync(State)">Remove state</button>
 </div>
 
 <h3 class="state-section-divider">Connection groups</h3>
 <div class="d-grid gap-2">
-    <button type="button" class="btn btn-outline-primary btn-sm" disabled="@Context.Disabled"
+    <button type="button" class="btn btn-outline-primary btn-sm"
             @onclick="AddConnectionGroup">Add group</button>
 </div>
 

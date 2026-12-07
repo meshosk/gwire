@@ -4,15 +4,15 @@
     {
         <span class="badge text-bg-secondary d-inline-flex align-items-center gap-1">
             @connectedPin.Label
-            <button type="button" class="btn-close btn-close-white" disabled="@Context.Disabled"
+            <button type="button" class="btn-close btn-close-white"
                     aria-label="Remove @connectedPin.Label from group"
                     @onclick="() => RemovePoint(connectedPin)"></button>
         </span>
     }
 </div>
 <div class="d-flex flex-wrap gap-2">
-    <button type="button" class="btn btn-outline-secondary btn-sm" disabled="@Context.Disabled"
+    <button type="button" class="btn btn-outline-secondary btn-sm"
             @onclick="AddRemovePointToGroup">Selected point to group</button>
-    <button type="button" class="btn btn-outline-danger btn-sm" disabled="@Context.Disabled"
+    <button type="button" class="btn btn-outline-danger btn-sm"
             @onclick="() => OnRemove.InvokeAsync(Group)">Remove group</button>
 </div>

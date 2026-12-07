@@ -1,0 +1,73 @@
+@using Gwire.Models
+
+<div class="mb-3">
+    <label for="part-name" class="form-label">Title</label>
+    <input class="form-control" id="part-name" aria-label="Part name" @bind:get="Part.Name"
+           @bind:set="value => Context.ChangeModel(editor => editor.EditedPart.Name = value ?? string.Empty)" />
+</div>
+<div class="mb-3">
+    <label for="part-description" class="form-label">Description</label>
+    <textarea class="form-control" id="part-description" rows="3" @bind:get="Part.Description"
+              @bind:set="value => Context.ChangeModel(editor => editor.EditedPart.Description = value ?? string.Empty)"></textarea>
+</div>
+<div class="form-check mb-3">
+    <input id="part-has-value" class="form-check-input" type="checkbox"
+           @bind:get="@(Part.CustomTextValue is not null)" @bind:set="SetCustomTextEnabled" />
+    <label class="form-check-label" for="part-has-value">Editable value</label>
+</div>
+@if (Part.CustomTextValue is not null)
+{
+    <div class="mb-3">
+        <label class="form-label" for="part-value">Example value</label>
+        <input id="part-value" class="form-control" @bind:get="Part.CustomTextValue"
+               @bind:set="value => Context.ChangeModel(editor => editor.EditedPart.CustomTextValue = value ?? string.Empty)" />
+    </div>
+}
+<div class="row g-2 mb-3">
+    <div class="col-6">
+        <label for="part-width" class="form-label">Width (px)</label>
+        <input id="part-width" class="form-control" type="number" @bind:get="Part.Width"
+               @bind:set="value => Context.ChangeModel(editor => editor.EditedPart.Width = value)" />
+    </div>
+    <div class="col-6">
+        <label for="part-height" class="form-label">Height (px)</label>
+        <input id="part-height" class="form-control" type="number" @bind:get="Part.Height"
+               @bind:set="value => Context.ChangeModel(editor => editor.EditedPart.Height = value)" />
+    </div>
+</div>
+<TagPicker @key="Part" @bind-TargetCollection:get="Part.Tags"
+           @bind-TargetCollection:set="tags => Context.ChangeModel(editor => editor.EditedPart.Tags = tags)"
+           AllTagsCollection="GwireParts.Tags" />
+<div class="mb-3">
+    <label class="form-label">SVG background</label>
+    <div class="d-flex flex-wrap gap-2">
+        <label class="btn btn-outline-primary mb-0" for="part-svg-import">
+            <i class="fa-solid fa-image me-1" aria-hidden="true"></i>Upload SVG
+        </label>
+        <InputFile id="part-svg-import" class="visually-hidden" accept="image/svg+xml,.svg" OnChange="ImportSvgAsync" />
+        @if (!string.IsNullOrWhiteSpace(Part.SvgMarkup))
+        {
+            <button type="button" class="btn btn-outline-danger" @onclick="() => SetSvg(string.Empty)">Remove SVG</button>
+        }
+    </div>
+</div>
+@if (!string.IsNullOrWhiteSpace(Part.SvgMarkup))
+{
+    <div class="row g-2 mb-3">
+        <div class="col-6">
+            <label class="form-label" for="svg-x">SVG X</label>
+            <input id="svg-x" class="form-control" type="number" @bind:get="Part.SvgLocalPosition.X"
+                   @bind:set="(float value) => Context.ChangeModel(editor => editor.EditedPart.SvgLocalPosition = new Point(value, editor.EditedPart.SvgLocalPosition.Y))" />
+        </div>
+        <div class="col-6">
+            <label class="form-label" for="svg-y">SVG Y</label>
+            <input id="svg-y" class="form-control" type="number" @bind:get="Part.SvgLocalPosition.Y"
+                   @bind:set="(float value) => Context.ChangeModel(editor => editor.EditedPart.SvgLocalPosition = new Point(editor.EditedPart.SvgLocalPosition.X, value))" />
+        </div>
+    </div>
+    <div class="mb-3">
+        <label class="form-label" for="svg-rotation">SVG rotation (degrees)</label>
+        <input id="svg-rotation" class="form-control" type="number" @bind:get="Part.SvgRotation"
+               @bind:set="value => Context.ChangeModel(editor => editor.EditedPart.SvgRotation = value)" />
+    </div>
+}

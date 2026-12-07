@@ -23,11 +23,12 @@ are in [AGENTS.md](../AGENTS.md) and win where they overlap. Related:
 
 ## Component patterns
 
-- **Availability** is a boolean: `disabled="@history.IsFrozen"` / `Disabled="@History.IsFrozen"`.
+- **Availability** is a boolean: `disabled="@history.IsFrozen"` / `Disabled="@History.IsFrozen"` (scheme editor).
 - **Two-way binding**: `[Parameter] T Value` + `EventCallback<T> ValueChanged`, used as
   `@bind-Value` (`IsSelected` on renderers). `@ref` only for DOM/JS.
-- **Cascading context**: part editor sub-components take the edited part, the selection, `ExecuteEdit`,
-  `Select`, and `Disabled` from the cascading `CascadingPartEditorContext` instead of parameters.
+- **Cascading context**: part editor components read the edited part and the selection from the cascading
+  `CascadingPartEditorContext.Model` and change them with `ChangeModel` or `Select`, instead of
+  parameters ([part-editor.md](part-editor.md#changing-the-model)).
 - **Model events from a parameter**: in `SetParametersAsync` save the old value, await the base,
   resubscribe only if the reference changed, unsubscribe in `Dispose`
   (see `CircuitPartRenderer.SetParametersAsync`).
@@ -42,4 +43,4 @@ are in [AGENTS.md](../AGENTS.md) and win where they overlap. Related:
 - SVG context menu: `<SvgContextMenu Target="#selector">` with `SvgContextMenuItem` and
   `SvgContextSubmenu`, rendered through the `svg-context-menu` section in the canvas.
 - Tags: `<TagPicker @bind-TargetCollection="…" AllTagsCollection="GwireParts.Tags" />`. It reports
-  changes as a new list; the part editor binds with `:get`/`:set` and `ExecuteEdit` so they are undoable.
+  changes as a new list; the part editor binds with `:get`/`:set` and `ChangeModel` so they are undoable.

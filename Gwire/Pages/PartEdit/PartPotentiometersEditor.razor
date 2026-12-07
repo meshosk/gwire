@@ -3,16 +3,16 @@
 
 @if (SelectedPotentiometer is { } selected)
 {
-    <Fieldset Title="Potentiometer" Disabled="@Context.Disabled">
+    <Fieldset Title="Potentiometer">
         <label class="form-label" for="potentiometer-name">Name</label>
         <input id="potentiometer-name" class="form-control mb-3" required @bind:get="selected.Name"
-               @bind:set="value => Edit(() => selected.Name = value ?? string.Empty)" />
+               @bind:set="value => Context.ChangeModel(editor => selected.Name = value ?? string.Empty)" />
         <label class="form-label" for="potentiometer-resistance">Total resistance (kΩ)</label>
         <input id="potentiometer-resistance" type="number" class="form-control mb-3" min="0.001" step="any" required
-               @bind:get="@(selected.Resistance / 1000)" @bind:set="value => Edit(() => selected.Resistance = value * 1000)" />
+               @bind:get="@(selected.Resistance / 1000)" @bind:set="value => Context.ChangeModel(editor => selected.Resistance = value * 1000)" />
         <label class="form-label" for="potentiometer-position">Position</label>
         <select id="potentiometer-position" class="form-select mb-3" @bind:get="selected.Position"
-                @bind:set="value => Edit(() => selected.Position = value)">
+                @bind:set="value => Context.ChangeModel(editor => selected.Position = value)">
             @foreach (var position in Potentiometer.Positions)
             {
                 <option value="@position">@position%</option>
@@ -21,9 +21,9 @@
         <div class="d-flex flex-wrap gap-1 mb-3" role="group" aria-label="Potentiometer terminals">
             @foreach (var point in new[] { selected.A, selected.W, selected.B })
             {
-                <button type="button" class="btn btn-sm @(ReferenceEquals(point, Context.State.SelectedPointInEditor) ? "btn-primary" : "btn-outline-secondary")"
-                        aria-pressed="@(ReferenceEquals(point, Context.State.SelectedPointInEditor) ? "true" : "false")"
-                        @onclick="() => Context.Select.InvokeAsync(() => Context.State.SelectedPointInEditor = point)">@point.Label</button>
+                <button type="button" class="btn btn-sm @(ReferenceEquals(point, Context.Model.SelectedPointInEditor) ? "btn-primary" : "btn-outline-secondary")"
+                        aria-pressed="@(ReferenceEquals(point, Context.Model.SelectedPointInEditor) ? "true" : "false")"
+                        @onclick="() => Context.Select(editor => editor.SelectedPointInEditor = point)">@point.Label</button>
             }
         </div>
     </Fieldset>

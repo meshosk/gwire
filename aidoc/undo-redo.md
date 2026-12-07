@@ -23,9 +23,9 @@ Every user edit in both editors must be undoable. The implementation is in
   history.addRedoAction(action); // record
   ```
 
-  For drags the change is applied continuously during pointer moves and the action is
-  recorded on pointer up.
-- **Freeze** blocks undo/redo (and, by convention, other editing commands) while an
+  For drags in the scheme editor the change is applied continuously during pointer moves and
+  the action is recorded on pointer up.
+- **Freeze** (scheme editor only; the part editor does not freeze) blocks undo/redo (and, by convention, other editing commands) while an
   interaction or async operation is in progress: dragging, PDF export, scheme import.
   Every `Freeze()` must be balanced by `Unfreeze()`, normally in a `finally` block.
   UI elements disable themselves with `disabled="@history.IsFrozen"` and handlers return
@@ -55,17 +55,16 @@ When you add an action:
 
 ## Part editor snapshots
 
-The part editor records whole-part snapshots instead of fine-grained actions:
+The part editor records whole-part snapshots instead of fine-grained actions, in
+`CascadingPartEditorContext.ChangeModel` (see [part-editor.md](part-editor.md#changing-the-model)):
 
 - `PartEditorState.CaptureSnapshot()` returns a `PartSnapshot` (`Models/PartSnapshot.cs`, a plain
   record): a clone of the edited part and the selected point, state group, state, and
   connection group as indices. `PartEditorState.RestoreSnapshot(snapshot)` is the reverse.
-- `BeginEdit()` captures the "before" snapshot and freezes history.
-- `CompleteEdit()` captures "after", compares both clones serialized as JSON, and adds a
-  `PartSnapshotAction` only when they differ. It always unfreezes.
-- `CancelEdit()` restores the "before" snapshot.
-- `ExecuteEdit(action)` wraps a single synchronous change in Begin/Complete.
+- `ChangeModel(change)` captures "before", runs the change, captures "after", compares both
+  clones serialized as JSON, and adds a `PartSnapshotAction` only when they differ. If the change
+  throws, it restores "before".
+- Drags do not change the model until pointer up, so each drag is a single `ChangeModel`.
 - `PartSnapshotAction` swaps the stored snapshot with the current state on both undo and redo.
 
-So in the part editor, never mutate `EditedPart` outside `ExecuteEdit` or a
-`BeginEdit`/`CompleteEdit` pair.
+So in the part editor, never mutate `EditedPart` outside `ChangeModel`.

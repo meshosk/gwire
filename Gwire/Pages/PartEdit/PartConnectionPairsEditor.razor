@@ -4,17 +4,17 @@
 
 @if (SelectedPair is { } selectedPair)
 {
-    <Fieldset Title="@($"{selectedPair.TypeName} pair")" Disabled="@Context.Disabled">
+    <Fieldset Title="@($"{selectedPair.TypeName} pair")">
         <label class="form-label" for="pair-name">Pair name</label>
         <input id="pair-name" class="form-control mb-3" @bind:get="selectedPair.Name"
-               @bind:set="value => Edit(() => selectedPair.Name = value ?? string.Empty)" />
+               @bind:set="value => Context.ChangeModel(editor => selectedPair.Name = value ?? string.Empty)" />
 
         <div class="d-flex flex-wrap gap-1 mb-3" role="group" aria-label="Pair terminals">
             @foreach (var point in selectedPair.GetPoints())
             {
-                <button type="button" class="btn btn-sm @(ReferenceEquals(point, Context.State.SelectedPointInEditor) ? "btn-primary" : "btn-outline-secondary")"
-                        aria-pressed="@(ReferenceEquals(point, Context.State.SelectedPointInEditor) ? "true" : "false")"
-                        @onclick="() => Context.Select.InvokeAsync(() => Context.State.SelectedPointInEditor = point)">@point.Label</button>
+                <button type="button" class="btn btn-sm @(ReferenceEquals(point, Context.Model.SelectedPointInEditor) ? "btn-primary" : "btn-outline-secondary")"
+                        aria-pressed="@(ReferenceEquals(point, Context.Model.SelectedPointInEditor) ? "true" : "false")"
+                        @onclick="() => Context.Select(editor => editor.SelectedPointInEditor = point)">@point.Label</button>
             }
         </div>
 
@@ -23,7 +23,7 @@
             case CoilPair coil:
                 <label class="form-label" for="coil-winding">Winding</label>
                 <select id="coil-winding" class="form-select mb-3" @bind:get="coil.Winding"
-                        @bind:set="value => Edit(() => coil.Winding = value)">
+                        @bind:set="value => Context.ChangeModel(editor => coil.Winding = value)">
                     @foreach (var winding in Enum.GetValues<CoilWindingDirection>())
                     {
                         <option value="@winding">@winding</option>
@@ -31,7 +31,7 @@
                 </select>
                 <label class="form-label" for="coil-polarity">Polarity</label>
                 <select id="coil-polarity" class="form-select mb-3" @bind:get="coil.Polarity"
-                        @bind:set="value => Edit(() => coil.Polarity = value)">
+                        @bind:set="value => Context.ChangeModel(editor => coil.Polarity = value)">
                     @foreach (var polarity in Enum.GetValues<CoilPolarity>())
                     {
                         <option value="@polarity">@polarity</option>
@@ -39,17 +39,17 @@
                 </select>
                 <label class="form-label" for="coil-color">Signal color</label>
                 <input id="coil-color" type="color" class="form-control form-control-color mb-3" @bind:get="coil.Color"
-                       @bind:set="value => Edit(() => coil.Color = value)" />
+                       @bind:set="value => Context.ChangeModel(editor => coil.Color = value)" />
                 break;
             case ResistorPair resistor:
                 <label class="form-label" for="pair-resistance">Resistance (Ω)</label>
                 <input id="pair-resistance" type="number" min="0" step="any" class="form-control mb-3"
-                       @bind:get="resistor.Resistance" @bind:set="value => Edit(() => resistor.Resistance = value)" />
+                       @bind:get="resistor.Resistance" @bind:set="value => Context.ChangeModel(editor => resistor.Resistance = value)" />
                 break;
             case CapacitorPair capacitor:
                 <label class="form-label" for="pair-capacitance">Capacitance (nF)</label>
                 <input id="pair-capacitance" type="number" min="0" step="any" class="form-control mb-3"
-                       @bind:get="@(capacitor.Capacitance * 1e9)" @bind:set="value => Edit(() => capacitor.Capacitance = value / 1e9)" />
+                       @bind:get="@(capacitor.Capacitance * 1e9)" @bind:set="value => Context.ChangeModel(editor => capacitor.Capacitance = value / 1e9)" />
                 break;
         }
 

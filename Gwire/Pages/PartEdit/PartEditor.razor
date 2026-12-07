@@ -30,18 +30,18 @@
             </button>
   
         </div>
-        <button type="button" class="btn btn-sm btn-outline-primary" @onclick="SavePartToService" title="@(EditorStateService.PartEditor.EditedPart.IsFromRepo ? "Save as own copy locally" : "Save locally")" aria-label="@(EditorStateService.PartEditor.EditedPart.IsFromRepo ? "Save as own copy locally" : "Save locally")">
+        <button type="button" class="btn btn-sm btn-outline-primary" @onclick="SavePartToService" title="@(Model.EditedPart.IsFromRepo ? "Save as own copy locally" : "Save locally")" aria-label="@(Model.EditedPart.IsFromRepo ? "Save as own copy locally" : "Save locally")">
             <i class="fa-solid fa-floppy-disk" aria-hidden="true"></i>
         </button>
-        <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="ReloadRepository" disabled="@history.IsFrozen"
+        <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="ReloadRepository"
                 title="Reload repository data" aria-label="Reload repository data">
             <i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i>
         </button>
         <div class="btn-group btn-group-sm" role="group" aria-label="Edit history">
-            <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="history.Undo" disabled="@(!history.CanUndo)" title="Undo" aria-label="Undo">
+            <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="() => HandleHistoryShortcut(false)" disabled="@(!editorContext.History.CanUndo)" title="Undo" aria-label="Undo">
                 <i class="fa-solid fa-rotate-left" aria-hidden="true"></i>
             </button>
-            <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="history.Redo" disabled="@(!history.CanRedo)" title="Redo" aria-label="Redo">
+            <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="() => HandleHistoryShortcut(true)" disabled="@(!editorContext.History.CanRedo)" title="Redo" aria-label="Redo">
                 <i class="fa-solid fa-rotate-right" aria-hidden="true"></i>
             </button>
         </div>
@@ -56,27 +56,27 @@
         </div>
         <div class="d-flex flex-wrap align-items-center gap-2" role="group" aria-label="Add elements">
             <div class="btn-group btn-group-sm" role="group" aria-label="Add points and pairs">
-                <button type="button" class="btn btn-sm btn-primary" @onclick="() => ExecuteEdit(AddPoint)" disabled="@history.IsFrozen" title="Add connection point" aria-label="Add connection point">
+                <button type="button" class="btn btn-sm btn-primary" @onclick="AddPoint" title="Add connection point" aria-label="Add connection point">
                     <span class="add-element-icon" aria-hidden="true">
                         <svg class="add-element-symbol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h5M17 12h5" /><circle cx="12" cy="12" r="4" /></svg>
                     </span>
                 </button>
-                <button type="button" class="btn btn-sm btn-primary" @onclick="() => AddPair(CreateCoil())" disabled="@history.IsFrozen" title="Add coil pair" aria-label="Add coil pair">
+                <button type="button" class="btn btn-sm btn-primary" @onclick="() => AddPair(CreateCoil)" title="Add coil pair" aria-label="Add coil pair">
                     <span class="add-element-icon" aria-hidden="true">
                         <svg class="add-element-symbol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 14h3c0-6 4-6 4 0c0-6 4-6 4 0c0-6 4-6 4 0c0-6 4-6 4 0h3" /></svg>
                     </span>
                 </button>
-                <button type="button" class="btn btn-sm btn-primary" @onclick="() => AddPair(CreateResistor())" disabled="@history.IsFrozen" title="Add resistor pair" aria-label="Add resistor pair">
+                <button type="button" class="btn btn-sm btn-primary" @onclick="() => AddPair(CreateResistor)" title="Add resistor pair" aria-label="Add resistor pair">
                     <span class="add-element-icon" aria-hidden="true">
                         <i class="mdi mdi-resistor add-element-mdi"></i>
                     </span>
                 </button>
-                <button type="button" class="btn btn-sm btn-primary" @onclick="() => AddPair(CreateCapacitor())" disabled="@history.IsFrozen" title="Add capacitor pair" aria-label="Add capacitor pair">
+                <button type="button" class="btn btn-sm btn-primary" @onclick="() => AddPair(CreateCapacitor)" title="Add capacitor pair" aria-label="Add capacitor pair">
                     <span class="add-element-icon" aria-hidden="true">
                         <svg class="add-element-symbol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12h8M15 12h8M9 5v14M15 5v14" /></svg>
                     </span>
                 </button>
-                <button type="button" class="btn btn-sm btn-primary" @onclick="() => AddPair(CreatePotentiometer())" disabled="@history.IsFrozen" title="Add potentiometer" aria-label="Add potentiometer">
+                <button type="button" class="btn btn-sm btn-primary" @onclick="() => AddPair(CreatePotentiometer)" title="Add potentiometer" aria-label="Add potentiometer">
                     <span class="add-element-icon" aria-hidden="true">
                         <i class="mdi mdi-knob add-element-mdi"></i>
                     </span>
@@ -87,219 +87,100 @@
 </SectionContent>
 
 <div class="part-editor" @ref="editorElement" tabindex="0">
-	<div class="part-editor-layout">
-		<aside class="editor-sidebar">
-			<div class="editor-controls">
-	            <section class="card shadow-sm point-panel p-2">
-		            <CascadingValue Value="editorContext">
-		            <BootstrapTabs @key="partTabsKey" @bind-ActiveIndex="EditorStateService.PartEditor.ActiveTabIndex">
-			            <BootstrapTab Title="Part">
-				            <div class="mb-3">
-					            <label for="part-name" class="form-label">Title</label>
-					            <input class="form-control" id="part-name" @bind:get="EditorStateService.PartEditor.EditedPart.Name" @bind:set="value => ExecuteEdit(() => EditorStateService.PartEditor.EditedPart.Name = value ?? string.Empty)" aria-label="Part name" />
-				            </div>
-			               <div class="mb-3">
-			                  <label for="part-description" class="form-label">Description</label>
-			                  <textarea class="form-control" @bind:get="EditorStateService.PartEditor.EditedPart.Description" @bind:set="value => ExecuteEdit(() => EditorStateService.PartEditor.EditedPart.Description = value ?? string.Empty)" id="part-description" rows="3"></textarea>
-			               </div>
-                    <div class="form-check mb-3">
-                        <input id="part-has-value" class="form-check-input" type="checkbox"
-                               @bind:get="@(EditorStateService.PartEditor.EditedPart.CustomTextValue is not null)" @bind:set="SetCustomTextEnabled" />
-                        <label class="form-check-label" for="part-has-value">Editable value</label>
-                    </div>
-                    @if (EditorStateService.PartEditor.EditedPart.CustomTextValue is not null)
+    <CascadingValue Value="editorContext">
+        <div class="part-editor-layout">
+            <aside class="editor-sidebar">
+                <div class="editor-controls">
+                    <section class="card shadow-sm point-panel p-2">
+                        <BootstrapTabs @key="partTabsKey" @bind-ActiveIndex:get="Model.ActiveTabIndex"
+                                       @bind-ActiveIndex:set="index => editorContext.Select(editor => editor.ActiveTabIndex = index)">
+                            <BootstrapTab Title="Part">
+                                <PartPropertiesTab />
+                            </BootstrapTab>
+                            <BootstrapTab Title="Points" Disabled="@(!Model.EditedPart.Points.Any())">
+                                <PartPointsTab />
+                            </BootstrapTab>
+                            <BootstrapTab Title="States" Disabled="@(!Model.EditedPart.Points.Any())">
+                                <PartStateGroupComponent />
+                            </BootstrapTab>
+                        </BootstrapTabs>
+                    </section>
+                </div>
+            </aside>
+
+            <section class="editor-canvas-panel" aria-label="SVG scheme"
+                     @onpointermove="MoveDraggedItem"
+                     @onpointerup="EndPointDrag"
+                     @onpointercancel="CancelPointDrag"
+                     @onpointerleave="EndPointDrag">
+                <Gwire.Components.PartSvgBackground @key="Model.EditedPart">
+
+                    @if (Model.ActiveStateInEditor is { } editedState)
                     {
-                        <div class="mb-3">
-                            <label class="form-label" for="part-value">Example value</label>
-                            <input id="part-value" class="form-control" @bind:get="EditorStateService.PartEditor.EditedPart.CustomTextValue"
-                                   @bind:set="value => ExecuteEdit(() => EditorStateService.PartEditor.EditedPart.CustomTextValue = value ?? string.Empty)" />
-                        </div>
-                    }
-			               <div class="row g-2 mb-3">
-			                  <div class="col-6">
-			                     <label for="part-width" class="form-label">Width (px)</label>
-			                     <input id="part-width" class="form-control" type="number" @bind:get="EditorStateService.PartEditor.EditedPart.Width" @bind:set="value => ExecuteEdit(() => EditorStateService.PartEditor.EditedPart.Width = value)" />
-			                  </div>
-			                  <div class="col-6">
-			                     <label for="part-height" class="form-label">Height (px)</label>
-			                     <input id="part-height" class="form-control" type="number" @bind:get="EditorStateService.PartEditor.EditedPart.Height" @bind:set="value => ExecuteEdit(() => EditorStateService.PartEditor.EditedPart.Height = value)" />
-			                  </div>
-			               </div>
-			               <TagPicker @key="EditorStateService.PartEditor.EditedPart" @bind-TargetCollection:get="EditorStateService.PartEditor.EditedPart.Tags"
-			                          @bind-TargetCollection:set="tags => ExecuteEdit(() => EditorStateService.PartEditor.EditedPart.Tags = tags)"
-			                          AllTagsCollection="GwireParts.Tags" />
-			               <div class="mb-3">
-			                  <label class="form-label">SVG background</label>
-			                  <div class="d-flex flex-wrap gap-2">
-			                     <label class="btn btn-outline-primary mb-0" for="part-svg-import">
-			                        <i class="fa-solid fa-image me-1" aria-hidden="true"></i>Upload SVG
-			                     </label>
-			                     <InputFile id="part-svg-import" class="visually-hidden" accept="image/svg+xml,.svg" OnChange="ImportSvgAsync" />
-			                     @if (!string.IsNullOrWhiteSpace(EditorStateService.PartEditor.EditedPart.SvgMarkup))
-			                     {
-			                        <button type="button" class="btn btn-outline-danger" @onclick="() => ExecuteEdit(RemoveSvg)">Remove SVG</button>
-			                     }
-			                  </div>
-			               </div>
-			               @if (!string.IsNullOrWhiteSpace(EditorStateService.PartEditor.EditedPart.SvgMarkup))
-			               {
-			                  <div class="row g-2 mb-3">
-			                     <div class="col-6">
-			                        <label class="form-label" for="svg-x">SVG X</label>
-				                        <input id="svg-x" class="form-control" type="number" @bind:get="EditorStateService.PartEditor.EditedPart.SvgLocalPosition.X" @bind:set="(float value) => ExecuteEdit(() => EditorStateService.PartEditor.EditedPart.SvgLocalPosition = new Point(value, EditorStateService.PartEditor.EditedPart.SvgLocalPosition.Y))" />
-			                     </div>
-			                     <div class="col-6">
-			                        <label class="form-label" for="svg-y">SVG Y</label>
-				                        <input id="svg-y" class="form-control" type="number" @bind:get="EditorStateService.PartEditor.EditedPart.SvgLocalPosition.Y" @bind:set="(float value) => ExecuteEdit(() => EditorStateService.PartEditor.EditedPart.SvgLocalPosition = new Point(EditorStateService.PartEditor.EditedPart.SvgLocalPosition.X, value))" />
-			                     </div>
-			                  </div>
-			                  <div class="mb-3">
-			                     <label class="form-label" for="svg-rotation">SVG rotation (degrees)</label>
-			                     <input id="svg-rotation" class="form-control" type="number" @bind:get="EditorStateService.PartEditor.EditedPart.SvgRotation" @bind:set="value => ExecuteEdit(() => EditorStateService.PartEditor.EditedPart.SvgRotation = value)" />
-			                  </div>
-			               }
-			            </BootstrapTab>
-			            <BootstrapTab Title="Points" Disabled="@(!EditorStateService.PartEditor.EditedPart.Points.Any())">
-                    @if (EditorStateService.PartEditor.EditedPart.Points.Count > 0)
-                    {
-                        <Fieldset Title="Points">
-                            <div class="d-flex flex-wrap gap-1">
-
-                        @foreach (var point in EditorStateService.PartEditor.EditedPart.Points)
-                                {
-                                    var elementName = EditorStateService.PartEditor.EditedPart.GetElementName(point);
-                                    <button @key="point" type="button"
-                                            class="btn btn-sm @(ReferenceEquals(point, EditorStateService.PartEditor.SelectedPointInEditor) ? "btn-primary" : "btn-outline-secondary")"
-                                            aria-pressed="@(ReferenceEquals(point, EditorStateService.PartEditor.SelectedPointInEditor) ? "true" : "false")"
-                                            @onclick="() => EditorStateService.PartEditor.SelectedPointInEditor = point">
-                                        @if (elementName is not null)
-                                        {
-                                            <span>@elementName:</span>
-                                        }
-                                        @(string.IsNullOrWhiteSpace(point.Label) ? "Unnamed point" : point.Label)
-                                    </button>
-                                }
-                            </div>
-                        </Fieldset>
-                    }
-
-                        @if (EditorStateService.PartEditor.SelectedPointInEditor is not null)
+                        @foreach (var group in editedState.ConnectionGroups.WithIndex())
                         {
-                            <Fieldset Title="Point detail">
-                                <label class="form-label" for="point-label">Point name</label>
-                                <input id="point-label" class="form-control mb-3" @bind:get="EditorStateService.PartEditor.SelectedPointInEditor.Label" @bind:set="value => ExecuteEdit(() => EditorStateService.PartEditor.SelectedPointInEditor.Label = value ?? string.Empty)"/>
-                                <div class="row g-2 mb-3">
-                                    <div class="col-6">
-                                                    <label class="form-label" for="point-x">X</label>
-                                    <input id="point-x" class="form-control" type="number" @bind:get="EditorStateService.PartEditor.SelectedPointInEditor.LocalPosition.X" @bind:set="(float value) => ExecuteEdit(() => EditorStateService.PartEditor.SelectedPointInEditor.LocalPosition = new Point(value, EditorStateService.PartEditor.SelectedPointInEditor.LocalPosition.Y))"/>
-                                    </div>
-                                    <div class="col-6">
-                                        <label class="form-label" for="point-y">Y</label>
-                                    <input id="point-y" class="form-control" type="number" @bind:get="EditorStateService.PartEditor.SelectedPointInEditor.LocalPosition.Y" @bind:set="(float value) => ExecuteEdit(() => EditorStateService.PartEditor.SelectedPointInEditor.LocalPosition = new Point(EditorStateService.PartEditor.SelectedPointInEditor.LocalPosition.X, value))"/>
-                                    </div>
-                                </div>
-                                <div class="d-flex justify-content-end">
-                                    <button type="button" class="btn btn-outline-danger btn-sm" disabled="@history.IsFrozen" @onclick="DeleteSelectedPoint"><i class="mdi mdi-trash-can-outline me-1" aria-hidden="true"></i>Delete</button>
-                                </div>
-                                </Fieldset>
-                        }   
-
-                    <PartConnectionPairsEditor />
-
-                    <PartPotentiometersEditor />
-
-                    </BootstrapTab>
-                    <BootstrapTab Title="States" Disabled="@(!EditorStateService.PartEditor.EditedPart.Points.Any())">
-
-                    <PartStateGroupComponent />
-			            </BootstrapTab>
-		            </BootstrapTabs>
-		            </CascadingValue>
-
-
-
-
-	            </section>
-
-
-            </div>
-        </aside>
-
-        <section class="editor-canvas-panel" aria-label="SVG scheme"
-            @onpointermove="MoveDraggedItem"
-            @onpointerup="EndPointDrag"
-            @onpointercancel="CancelPointDrag"
-            @onpointerleave="EndPointDrag"
-            >
-            <Gwire.Components.PartSvgBackground @key="EditorStateService.PartEditor.EditedPart" @bind-Part="EditorStateService.PartEditor.EditedPart"
-                                                EditStarted="BeginEdit" EditCompleted="CompleteEdit" EditCanceled="CancelEdit">
-
-                        @if (EditorStateService.PartEditor.ActiveStateInEditor is { } editedState)
-                        {
-                            @foreach (var group in editedState.ConnectionGroups.WithIndex())
+                            var points = group.Item.ConnectedPints;
+                            @for (var firstIndex = 0; firstIndex < points.Count - 1; firstIndex++)
                             {
-                                var points = group.Item.ConnectedPints;
-                                @for (var firstIndex = 0; firstIndex < points.Count - 1; firstIndex++)
+                                var first = PositionOf(points[firstIndex]);
+                                @for (var secondIndex = firstIndex + 1; secondIndex < points.Count; secondIndex++)
                                 {
-                                    @for (var secondIndex = firstIndex + 1; secondIndex < points.Count; secondIndex++)
-                                    {
-                                        <line x1="@points[firstIndex].LocalPosition.X" y1="@points[firstIndex].LocalPosition.Y" x2="@points[secondIndex].LocalPosition.X" y2="@points[secondIndex].LocalPosition.Y" class="connection-line-outline" />
-                                        <line x1="@points[firstIndex].LocalPosition.X" y1="@points[firstIndex].LocalPosition.Y" x2="@points[secondIndex].LocalPosition.X" y2="@points[secondIndex].LocalPosition.Y" class="connection-line" style="stroke: @ConnectionGroup.GetLineColor(group.Index)" />
-                                    }
+                                    var second = PositionOf(points[secondIndex]);
+                                    <line x1="@first.X" y1="@first.Y" x2="@second.X" y2="@second.Y" class="connection-line-outline" />
+                                    <line x1="@first.X" y1="@first.Y" x2="@second.X" y2="@second.Y" class="connection-line" style="stroke: @ConnectionGroup.GetLineColor(group.Index)" />
                                 }
                             }
                         }
+                    }
 
-                        @foreach (var coil in EditorStateService.PartEditor.EditedPart.ConnectionPairs.OfType<CoilPair>())
+                    @foreach (var coil in Model.EditedPart.ConnectionPairs.OfType<CoilPair>())
+                    {
+                        var first = PositionOf(coil.Point1);
+                        var second = PositionOf(coil.Point2);
+                        <line x1="@first.X" y1="@first.Y" x2="@second.X" y2="@second.Y" class="connection-line-outline" />
+                        <line x1="@first.X" y1="@first.Y" x2="@second.X" y2="@second.Y" class="connection-line" style="stroke: @coil.Color" />
+                    }
+
+                    @foreach (var potentiometer in Model.EditedPart.ConnectionPairs.OfType<Potentiometer>())
+                    {
+                        var wiper = PositionOf(potentiometer.W);
+                        @foreach (var point in new[] { potentiometer.A, potentiometer.B })
                         {
-                            <line x1="@coil.Point1.LocalPosition.X" y1="@coil.Point1.LocalPosition.Y"
-                                  x2="@coil.Point2.LocalPosition.X" y2="@coil.Point2.LocalPosition.Y"
-                                  class="connection-line-outline" />
-                            <line x1="@coil.Point1.LocalPosition.X" y1="@coil.Point1.LocalPosition.Y"
-                                  x2="@coil.Point2.LocalPosition.X" y2="@coil.Point2.LocalPosition.Y"
-                                  class="connection-line" style="stroke: @coil.Color" />
+                            var end = PositionOf(point);
+                            <line x1="@end.X" y1="@end.Y" x2="@wiper.X" y2="@wiper.Y" class="connection-line-outline" />
+                            <line x1="@end.X" y1="@end.Y" x2="@wiper.X" y2="@wiper.Y" class="connection-line" />
                         }
+                    }
 
-                        @foreach (var potentiometer in EditorStateService.PartEditor.EditedPart.ConnectionPairs.OfType<Potentiometer>())
-                        {
-                            @foreach (var point in new[] { potentiometer.A, potentiometer.B })
-                            {
-                                <line x1="@point.LocalPosition.X" y1="@point.LocalPosition.Y"
-                                      x2="@potentiometer.W.LocalPosition.X" y2="@potentiometer.W.LocalPosition.Y"
-                                      class="connection-line-outline" />
-                                <line x1="@point.LocalPosition.X" y1="@point.LocalPosition.Y"
-                                      x2="@potentiometer.W.LocalPosition.X" y2="@potentiometer.W.LocalPosition.Y"
-                                      class="connection-line" />
-                            }
-                        }
+                    @foreach (var point in Model.EditedPart.Points)
+                    {
+                        var position = PositionOf(point);
+                        <circle cx="@position.X"
+                                cy="@position.Y"
+                                r="10"
+                                class="@PointClass(point)"
+                                @onpointerdown="(eventArgs) => StartPointDrag(point, eventArgs)" />
+                        <svg:text x="@(position.X + 15)"
+                                  y="@(position.Y + 5)"
+                                  class="point-label"
+                                  @onpointerdown="(eventArgs) => StartPointDrag(point, eventArgs)">@point.Label</svg:text>
+                    }
 
-                        @foreach (var point in EditorStateService.PartEditor.EditedPart.Points)
-                        {
-                            <circle cx="@point.LocalPosition.X"
-                                    cy="@point.LocalPosition.Y"
-                                    r="10"
-                                    class="@PointClass(point)"
-                                    @onpointerdown="(eventArgs) => StartPointDrag(point, eventArgs)" />
-                            <svg:text x="@(point.LocalPosition.X + 15)"
-                                      y="@(point.LocalPosition.Y + 5)"
-                                      class="point-label"
-                                      @onpointerdown="(eventArgs) => StartPointDrag(point, eventArgs)">@point.Label</svg:text>
-                        }
+                    @if (Model.EditedPart.CustomTextValue is not null)
+                    {
+                        <g class="part-value" @onpointerdown="StartValueDrag" @onpointerdown:stopPropagation="true">
+                            <circle cx="@ValuePosition.X" cy="@ValuePosition.Y" r="7" class="value-handle">
+                                <title>Drag to position the value</title>
+                            </circle>
+                            <svg:text x="@ValuePosition.X" y="@(ValuePosition.Y + 14)"
+                                      text-anchor="middle" dominant-baseline="hanging" class="value-label">@Model.EditedPart.CustomTextValue</svg:text>
+                        </g>
+                    }
 
-                @if (EditorStateService.PartEditor.EditedPart.CustomTextValue is not null)
-                {
-                    <g class="part-value" @onpointerdown="StartValueDrag" @onpointerdown:stopPropagation="true">
-                        <circle cx="@EditorStateService.PartEditor.EditedPart.ValuePosition.X" cy="@EditorStateService.PartEditor.EditedPart.ValuePosition.Y" r="7" class="value-handle">
-                            <title>Drag to position the value</title>
-                        </circle>
-                        <svg:text x="@EditorStateService.PartEditor.EditedPart.ValuePosition.X" y="@(EditorStateService.PartEditor.EditedPart.ValuePosition.Y + 14)"
-                                  text-anchor="middle" dominant-baseline="hanging" class="value-label">@EditorStateService.PartEditor.EditedPart.CustomTextValue</svg:text>
-                    </g>
-                }
-
-            </Gwire.Components.PartSvgBackground>
-        </section>
-    </div>
+                </Gwire.Components.PartSvgBackground>
+            </section>
+        </div>
+    </CascadingValue>
 </div>
 
 <SearchDialog Options="partSearchOptions" @bind-Visible="PartSearchIsShown" />
