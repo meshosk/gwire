@@ -171,6 +171,7 @@ public partial class SchemeEditorToolbar : IAsyncDisposable
         }
 
         await SetCircuit(circuit, repositorySchemeFile);
+        await JS.InvokeVoidAsync("gwire.fitSchemeContent", Context.EditorElement);
         MessageService.Show("Scheme imported", "Scheme imported successfully.", MessageType.Success);
     }
 

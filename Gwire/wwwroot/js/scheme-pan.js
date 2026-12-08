@@ -203,6 +203,35 @@ window.gwire = window.gwire || {};
             this.saveViewport();
         }
 
+        /**
+         * Zooms and centers the viewport so the whole scheme (parts and cables) is visible, then reports the zoom
+         * to .NET. Waits one frame so Blazor has rendered a scheme that was just loaded.
+         */
+        async fitContent() {
+            await new Promise(resolve => requestAnimationFrame(resolve));
+            const content = this.svg.querySelector("[data-pdf-content]");
+            if (!content?.children.length) {
+                return;
+            }
+            const padding = 20;
+            const bounds = content.getBBox();
+            const width = bounds.width + padding * 2;
+            const height = bounds.height + padding * 2;
+            if (![bounds.x, bounds.y, width, height].every(Number.isFinite) || width <= 0 || height <= 0) {
+                return;
+            }
+            this.reportWheelZoom();
+            const zoom = this.clampZoom(Math.min(this.svg.clientWidth / width, this.svg.clientHeight / height));
+            if (this.pointerId !== null || !this.receiver.invokeMethod("HandleZoomChanged", zoom)) {
+                return;
+            }
+            this.zoom = zoom;
+            this.x = bounds.x + bounds.width / 2 - this.svg.clientWidth / zoom / 2;
+            this.y = bounds.y + bounds.height / 2 - this.svg.clientHeight / zoom / 2;
+            this.updateView();
+            this.saveViewport();
+        }
+
         startPan = (event) => {
             this.reportWheelZoom();
             this.suppressClick = false;
@@ -285,6 +314,8 @@ window.gwire = window.gwire || {};
     window.gwire.setSchemeZoom = (editor, zoom) => {
         editor?.gwireSchemePan?.setZoom(zoom);
     };
+
+    window.gwire.fitSchemeContent = (editor) => editor?.gwireSchemePan?.fitContent();
 
     window.gwire.disableSchemePan = (editor) => {
         if (!editor) {

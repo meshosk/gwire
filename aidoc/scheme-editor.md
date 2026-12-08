@@ -86,6 +86,8 @@ Wheel zoom changes only the SVG `viewBox` while the wheel turns and calls `Handl
 after 150 ms without wheel events (or right away on `pointerdown`, before a drag starts), so the scheme is
 not re-rendered on every wheel step. The wheel does not zoom while a mouse button is pressed; if .NET
 rejects the zoom (history frozen), the viewport goes back. Toolbar zoom is reported at once.
+After a scheme is loaded (import or repository) the toolbar calls `gwire.fitSchemeContent`, which zooms and
+centers the view on the parts and cables (`[data-pdf-content]`) with 20 px padding, within the 0.2–2 zoom limits.
 Set zoom from C# with `gwire.setSchemeZoom`, not by assigning the field.
 
 ## Keyboard
