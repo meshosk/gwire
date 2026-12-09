@@ -110,6 +110,16 @@ public partial class PartEditorToolbar : IDisposable
         };
     }
 
+    private static OutputPair CreateOutput(CircuitPart part)
+    {
+        var position = NextPointPosition(part);
+        return new OutputPair
+        {
+            Point1 = CreatePoint(part, "Signal", position),
+            Point2 = CreatePoint(part, "Ground", new Point(position.X + 100, position.Y))
+        };
+    }
+
     private static Potentiometer CreatePotentiometer(CircuitPart part)
     {
         var position = NextPointPosition(part);

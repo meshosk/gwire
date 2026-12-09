@@ -10,7 +10,7 @@ Route `/part-editor`. Files in `Gwire/Pages/PartEdit/`:
 | `CascadingPartEditorContext` | The editor model, cascaded from the page to the toolbar, the sidebar and the canvas: `Model`, `ChangeModel`, `Select`, `History`, `SetEditedPart`, and the shared edit methods. |
 | `PartPropertiesTab` | Part tab: name, description, value text, size, tags, SVG background. |
 | `PartPointsTab` | Points tab: point list, selected point detail and Delete, then the two editors below. |
-| `PartConnectionPairsEditor` | List, edit and delete coils, resistors, capacitors between two points. |
+| `PartConnectionPairsEditor` | List, edit and delete coils, resistors, capacitors and outputs between two points. |
 | `PartPotentiometersEditor` | List, edit and delete potentiometers (A/W/B points, resistance). |
 | `PartStateGroupComponent`, `PartStateComponent`, `PartPointGroupComponent` | Edit state groups, their states, and the connection groups (shorted points) of a state. |
 
@@ -23,7 +23,7 @@ points, lines and value text into it as child content.
 ## Layout
 
 The toolbar has two rows: file, history and help actions on top, and buttons that add a
-connection point, a coil, resistor or capacitor pair, or a potentiometer below. Inside one `ChangeModel`
+connection point, a coil, resistor or capacitor pair, a potentiometer, or an output below. Inside one `ChangeModel`
 the toolbar creates the pair with its points (`CreateCoil(part)` and so on) and passes it to `CircuitPart.AddPair`.
 
 Two columns:

@@ -10,14 +10,23 @@
         var coil = coils[coilIndex];
         var flowClass = connection.ReverseFlow.Contains(coil) ? "signal-flow signal-flow-reversed" : "signal-flow";
         var coilOffset = (coilIndex - (coils.Count - 1) / 2f) * SignalSpacing;
-        var signalWidth = GetFlowWidth(connection, coil);
-        <g aria-label="@($"{coil.Name}: bass to treble")">
-            @foreach (var band in GetBands(connection, coil, coilOffset))
-            {
-                <path d="@band.Path" class="signal-band" stroke-width="@GradientStrokeWidth(band.Width)"
-                      style="stroke: @GetGradientColor(coil.Color, band.Step)" />
-            }
+        var isReturn = connection.Return.Contains(coil);
+        var signalWidth = isReturn ? ReturnWidth : GetFlowWidth(connection, coil);
+        <g aria-label="@(isReturn ? $"{coil.Name}: return to ground" : $"{coil.Name}: bass to treble")">
             @{ var flowPath = SignalPathGeometry.GetPath(connection.From, connection.To, coilOffset); }
+            @if (isReturn)
+            {
+                <path d="@flowPath" class="signal-band" stroke-width="@ReturnWidth.ToString(System.Globalization.CultureInfo.InvariantCulture)"
+                      style="stroke: @coil.Color" />
+            }
+            else
+            {
+                @foreach (var band in GetBands(connection, coil, coilOffset))
+                {
+                    <path d="@band.Path" class="signal-band" stroke-width="@GradientStrokeWidth(band.Width)"
+                          style="stroke: @GetGradientColor(coil.Color, band.Step)" />
+                }
+            }
             @if (flowPath.Length > 0 && signalWidth > 0)
             {
                 <path d="@flowPath" class="signal-band @flowClass" stroke-width="@signalWidth.ToString(System.Globalization.CultureInfo.InvariantCulture)"

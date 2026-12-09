@@ -17,6 +17,8 @@ public partial class CircuitSignalRenderer : IDisposable
     private const int GradientSteps = 32;
     private const float SignalWidth = 14;
     private const float SignalSpacing = 16;
+    // The way back to a coil's Ground carries no level and is drawn at this fixed width.
+    private const float ReturnWidth = 4;
     // Elements whose two ends carry different levels are drawn narrowing in this many pieces.
     private const int TaperPieces = 8;
     private readonly HashSet<BaseCircuitPart> observedParts = [];

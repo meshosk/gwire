@@ -21,6 +21,7 @@ public static class CircuitSignalTracer
         var connections = new Dictionary<(ConnectionPoint From, ConnectionPoint To),
             (Dictionary<CoilPair, SignalSpectrum> Start, Dictionary<CoilPair, SignalSpectrum> End)>();
         var reverseFlow = new Dictionary<(ConnectionPoint From, ConnectionPoint To), HashSet<CoilPair>>();
+        var returnFlow = new Dictionary<(ConnectionPoint From, ConnectionPoint To), HashSet<CoilPair>>();
         var pointSignals = new Dictionary<ConnectionPoint, Dictionary<CoilPair, SignalSpectrum>>();
         foreach (var coil in circuit.Parts.OfType<CircuitPart>().SelectMany(part => part.ConnectionPairs).OfType<CoilPair>())
         {
@@ -46,20 +47,23 @@ public static class CircuitSignalTracer
             {
                 // A connection with a signal on only one end would be drawn as a narrowing
                 // triangle; show only connections that carry a signal on both ends.
-                if (IsVisible(flow.Start) && IsVisible(flow.End))
+                if (flow.IsReturn || IsVisible(flow.Start) && IsVisible(flow.End))
                 {
-                    AddConnection(connections, reverseFlow, flow.From, flow.To, coil, flow.Start, flow.End);
+                    AddConnection(connections, reverseFlow, returnFlow, flow.From, flow.To, coil, flow.Start, flow.End,
+                        flow.IsReturn, levels.TryGetValue(flow.To, out var toLevel) ? toLevel : null);
                 }
             }
         }
 
         return new SignalTraceResult(
-            connections.Where(connection => IsVisible(Combine(connection.Value.Start.Values))
+            connections.Where(connection => returnFlow[connection.Key].Count > 0
+                    || IsVisible(Combine(connection.Value.Start.Values))
                     && IsVisible(Combine(connection.Value.End.Values)))
                 .Select(connection => new SignalConnection(
                     connection.Key.From, connection.Key.To, connection.Value.Start, connection.Value.End)
                 {
-                    ReverseFlow = reverseFlow[connection.Key]
+                    ReverseFlow = reverseFlow[connection.Key],
+                    Return = returnFlow[connection.Key]
                 }).ToList(),
             pointSignals.ToDictionary(entry => entry.Key,
                 entry => (IReadOnlyDictionary<CoilPair, SignalSpectrum>)entry.Value));
@@ -69,7 +73,9 @@ public static class CircuitSignalTracer
         Dictionary<(ConnectionPoint From, ConnectionPoint To),
             (Dictionary<CoilPair, SignalSpectrum> Start, Dictionary<CoilPair, SignalSpectrum> End)> connections,
         Dictionary<(ConnectionPoint From, ConnectionPoint To), HashSet<CoilPair>> reverseFlow,
-        ConnectionPoint from, ConnectionPoint to, CoilPair coil, SignalSpectrum start, SignalSpectrum end)
+        Dictionary<(ConnectionPoint From, ConnectionPoint To), HashSet<CoilPair>> returnFlow,
+        ConnectionPoint from, ConnectionPoint to, CoilPair coil, SignalSpectrum start, SignalSpectrum end, bool isReturn,
+        SignalSpectrum? toLevel)
     {
         var reversed = connections.ContainsKey((to, from));
         var key = reversed ? (to, from) : (from, to);
@@ -78,15 +84,36 @@ public static class CircuitSignalTracer
             signals = (new Dictionary<CoilPair, SignalSpectrum>(), new Dictionary<CoilPair, SignalSpectrum>());
             connections.Add(key, signals);
             reverseFlow.Add(key, []);
+            returnFlow.Add(key, []);
+        }
+        if (isReturn)
+        {
+            returnFlow[key].Add(coil);
         }
         if (reversed)
         {
             reverseFlow[key].Add(coil);
             (start, end) = (end, start);
         }
-        // Parallel parts between the same two points share one ribbon and add up.
-        signals.Start[coil] = signals.Start.TryGetValue(coil, out var previousStart) ? previousStart.Combine(start) : start;
-        signals.End[coil] = signals.End.TryGetValue(coil, out var previousEnd) ? previousEnd.Combine(end) : end;
+        // Parallel parts between the same two points share one ribbon. Each of them starts at the
+        // same level, so the ribbon ends at the level of the point they join.
+        if (signals.Start.ContainsKey(coil))
+        {
+            if (toLevel is { } level)
+            {
+                if (reversed)
+                {
+                    signals.Start[coil] = level;
+                }
+                else
+                {
+                    signals.End[coil] = level;
+                }
+            }
+            return;
+        }
+        signals.Start[coil] = start;
+        signals.End[coil] = end;
     }
 
     private static SignalSpectrum Combine(IEnumerable<SignalSpectrum> signals) =>

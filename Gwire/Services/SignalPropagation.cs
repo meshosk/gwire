@@ -8,24 +8,27 @@ namespace Gwire.Services;
 
 /// <summary>
 /// One connection reached by a coil's signal, oriented in the direction the signal spreads.
-/// Start is the level entering at From, End the level leaving at To.
+/// Start is the level entering at From, End the level leaving at To. A return connection lies
+/// on the coil's way back to its Ground and carries no level.
 /// </summary>
 internal readonly record struct SignalFlow(
-    ElectricalConnection Connection, ConnectionPoint From, ConnectionPoint To, SignalSpectrum Start, SignalSpectrum End);
+    ElectricalConnection Connection, ConnectionPoint From, ConnectionPoint To, SignalSpectrum Start, SignalSpectrum End,
+    bool IsReturn);
 
 /// <summary>
 /// Spreads one coil's signal point by point from its Signal point (Point1) to its own
-/// Ground point (Point2) in three bands, carrying the impedance of the circuit before each
-/// point along with the level.
+/// Ground point (Point2) in three bands. Each step divides against the impedance from its
+/// output to Ground, so the level of a point is what the circuit after it leaves there.
 /// </summary>
 internal static class SignalPropagation
 {
     /// <summary>
-    /// The Signal point starts at 100 % with the coil's impedance behind it. A wire changes
-    /// nothing. A part changes the signal only between its own points, by its
-    /// <see cref="ElectricalConnection.GetTransfer"/>; Z_before grows by each part. A fork splits
-    /// the level by the admittance of its branches (part + impedance to Ground), a join adds
-    /// them up. Dead ends are ignored.
+    /// The Signal point starts at Z_after ÷ (Z_coil + Z_after). A wire changes nothing. A part
+    /// passes <see cref="ElectricalConnection.GetTransfer"/>: Z_after(To) ÷ (Z_part + Z_after(To)).
+    /// A fork gives every branch the full level of its point. A join averages the incoming
+    /// branches weighted by their admittance 1 ÷ (Z_before + Z_part). Points wired to Ground
+    /// (Z_after = 0) form the return path: a part that ends there keeps its input level, and
+    /// connections between them carry no level. Dead ends are ignored.
     /// </summary>
     public static (IReadOnlyDictionary<ConnectionPoint, SignalSpectrum> PointLevels, IReadOnlyList<SignalFlow> Flows) Calculate(
         CoilPair coil, SignalNetwork network, IReadOnlyList<(ConnectionPoint From, ConnectionPoint To)> paths)
@@ -45,6 +48,10 @@ internal static class SignalPropagation
         var order = rank.OrderBy(entry => entry.Value).Select(entry => entry.Key).ToArray();
 
         var bands = SignalSpectrum.Frequencies.Count;
+        var afters = SignalSpectrum.Frequencies.Select(frequency => GetImpedancesAfter(order, outgoing, frequency)).ToArray();
+        // Being wired to Ground does not depend on frequency.
+        var returnPoints = order.Where(point => !ReferenceEquals(point, coil.Point1) && IsZero(afters[0][point])).ToHashSet();
+
         var levels = order.ToDictionary(point => point, _ => new Complex[bands]);
         var flows = new Dictionary<ElectricalConnection, (ConnectionPoint From, ConnectionPoint To, Complex[] Start, Complex[] End)>(
             ReferenceEqualityComparer.Instance);
@@ -61,66 +68,88 @@ internal static class SignalPropagation
         for (var band = 0; band < bands; band++)
         {
             var frequency = SignalSpectrum.Frequencies[band];
+            var after = afters[band];
             Complex ImpedanceOf(ElectricalConnection connection) => connection.GetImpedance(frequency) ?? Complex.Zero;
 
-            // Impedance from each point to Ground, from Ground backwards.
-            var after = new Dictionary<ConnectionPoint, Complex>();
-            foreach (var point in order.Reverse())
-            {
-                var branchImpedances = outgoing[point].Select(branch => ImpedanceOf(branch.Connection) + after[branch.To]).ToArray();
-                after[point] = branchImpedances.Length == 0 || branchImpedances.Any(IsZero)
-                    ? Complex.Zero
-                    : Complex.One / branchImpedances.Aggregate(Complex.Zero, (total, impedance) => total + Complex.One / impedance);
-            }
-
-            // Level and impedance before each point, from the Signal point forwards.
+            // Incoming branches of each point: the sum of their admittances 1 / (Z_before + Z_part)
+            // and of their levels weighted by it; branches with no impedance are kept apart.
             var incomingAdmittance = order.ToDictionary(point => point, _ => Complex.Zero);
-            var shortedBefore = new HashSet<ConnectionPoint>();
-            levels[coil.Point1][band] = sourceSign;
+            var weightedLevel = order.ToDictionary(point => point, _ => Complex.Zero);
+            var shortedLevel = order.ToDictionary(point => point, _ => (Sum: Complex.Zero, Count: 0));
             foreach (var point in order)
             {
-                var before = ReferenceEquals(point, coil.Point1) ? coil.GetImpedance(frequency) ?? Complex.Zero
-                    : shortedBefore.Contains(point) || IsZero(incomingAdmittance[point]) ? Complex.Zero
-                    : Complex.One / incomingAdmittance[point];
-                var branches = outgoing[point];
-                if (branches.Count == 0)
+                if (returnPoints.Contains(point))
                 {
                     continue;
                 }
 
-                // A fork splits by admittance; a branch with no impedance takes everything.
-                var branchImpedances = branches.Select(branch => ImpedanceOf(branch.Connection) + after[branch.To]).ToArray();
-                var shorted = branchImpedances.Count(IsZero);
-                var admittances = branchImpedances.Select(impedance => shorted > 0
-                    ? IsZero(impedance) ? 1d : 0d
-                    : 1 / impedance.Magnitude).ToArray();
-                var totalAdmittance = admittances.Sum();
-                for (var index = 0; index < branches.Count; index++)
+                Complex before;
+                if (ReferenceEquals(point, coil.Point1))
                 {
-                    var (connection, to) = branches[index];
-                    var impedance = ImpedanceOf(connection);
-                    var flow = flows[connection];
-                    flow.Start[band] = levels[point][band] * (totalAdmittance > 0 ? admittances[index] / totalAdmittance : 1d / branches.Count);
-                    flow.End[band] = flow.Start[band] * connection.GetTransfer(frequency, before);
-                    levels[to][band] += flow.End[band];
+                    before = coil.GetImpedance(frequency) ?? Complex.Zero;
+                    var total = before + after[point];
+                    levels[point][band] = IsZero(total) ? Complex.Zero : sourceSign * after[point] / total;
+                }
+                else if (shortedLevel[point].Count > 0)
+                {
+                    before = Complex.Zero;
+                    levels[point][band] = shortedLevel[point].Sum / shortedLevel[point].Count;
+                }
+                else if (!IsZero(incomingAdmittance[point]))
+                {
+                    before = Complex.One / incomingAdmittance[point];
+                    levels[point][band] = weightedLevel[point] / incomingAdmittance[point];
+                }
+                else
+                {
+                    before = Complex.Zero;
+                }
 
-                    var output = before + impedance;
+                foreach (var (connection, to) in outgoing[point])
+                {
+                    var flow = flows[connection];
+                    flow.Start[band] = levels[point][band];
+                    flow.End[band] = returnPoints.Contains(to)
+                        ? flow.Start[band]
+                        : flow.Start[band] * connection.GetTransfer(frequency, after[to]);
+
+                    var output = before + ImpedanceOf(connection);
                     if (IsZero(output))
                     {
-                        shortedBefore.Add(to);
+                        shortedLevel[to] = (shortedLevel[to].Sum + flow.End[band], shortedLevel[to].Count + 1);
                     }
                     else
                     {
                         incomingAdmittance[to] += Complex.One / output;
+                        weightedLevel[to] += flow.End[band] / output;
                     }
                 }
             }
         }
 
         static SignalSpectrum ToSpectrum(Complex[] phasors) => SignalSpectrum.FromPhasors(phasors[0], phasors[1], phasors[2]);
-        return (levels.ToDictionary(entry => entry.Key, entry => ToSpectrum(entry.Value)),
+        return (levels.Where(entry => !returnPoints.Contains(entry.Key)).ToDictionary(entry => entry.Key, entry => ToSpectrum(entry.Value)),
             flows.Select(entry => new SignalFlow(entry.Key, entry.Value.From, entry.Value.To,
-                ToSpectrum(entry.Value.Start), ToSpectrum(entry.Value.End))).ToList());
+                ToSpectrum(entry.Value.Start), ToSpectrum(entry.Value.End), returnPoints.Contains(entry.Value.From))).ToList());
+    }
+
+    /// <summary>
+    /// Impedance from each point to Ground along the loop, from Ground backwards: parts in
+    /// series add up, branches combine in parallel, and a branch with no impedance shorts the rest.
+    /// </summary>
+    private static Dictionary<ConnectionPoint, Complex> GetImpedancesAfter(ConnectionPoint[] order,
+        Dictionary<ConnectionPoint, List<(ElectricalConnection Connection, ConnectionPoint To)>> outgoing, double frequency)
+    {
+        var after = new Dictionary<ConnectionPoint, Complex>();
+        foreach (var point in order.Reverse())
+        {
+            var branchImpedances = outgoing[point]
+                .Select(branch => (branch.Connection.GetImpedance(frequency) ?? Complex.Zero) + after[branch.To]).ToArray();
+            after[point] = branchImpedances.Length == 0 || branchImpedances.Any(IsZero)
+                ? Complex.Zero
+                : Complex.One / branchImpedances.Aggregate(Complex.Zero, (total, impedance) => total + Complex.One / impedance);
+        }
+        return after;
     }
 
     private static bool IsZero(Complex value) => value.Magnitude < 1e-9;

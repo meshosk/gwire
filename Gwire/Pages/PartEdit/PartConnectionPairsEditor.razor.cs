@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Components;
 namespace Gwire.Pages.PartEdit;
 
 /// <summary>
-/// Edits the selected coil, resistor, or capacitor pair; every change is one undoable <see cref="CascadingPartEditorContext.ChangeModel"/>.
+/// Edits the selected coil, resistor, capacitor, or output pair; every change is one undoable <see cref="CascadingPartEditorContext.ChangeModel"/>.
 /// </summary>
 public partial class PartConnectionPairsEditor
 {

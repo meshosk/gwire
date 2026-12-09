@@ -38,7 +38,8 @@ Pipeline, all in `Gwire/Services`, called once per render by `CircuitSignalRende
 4. `SignalPropagation.Calculate` spreads the signal along the ranked loop (rules below)
    using each part's `GetImpedance(frequency)` for 120 Hz, 1 kHz, and 5 kHz. No system of
    equations is solved. It returns the level at every loop point and a `SignalFlow`
-   (start and end level, in spreading direction) for every loop connection.
+   (start and end level, in spreading direction, and whether it is on the return path)
+   for every loop connection.
 5. `CircuitSignalTracer` turns this into `SignalTraceResult`: per-connection signals per
    coil at both ends (`SignalConnection.Signals` at `From`, `EndSignals` at `To`, used for
    the colored ribbons) and per-point signals per coil (used by the point inspection
@@ -46,41 +47,48 @@ Pipeline, all in `Gwire/Services`, called once per render by `CircuitSignalRende
 
 ### How a coil's signal spreads (required behavior)
 
-The ribbons visualize where a coil's signal goes and how each part shapes its tone. This
-is illustrative, not exact electronics. The signal spreads point by point, in the order it
-travels around the coil's loop, and carries the impedance of the circuit before it:
+The ribbons visualize where a coil's signal goes and how each part shapes its tone. The
+signal spreads point by point, in the order it travels around the coil's loop, so it stays
+visible which part changes what. Each step divides against the impedance of the circuit
+after it, so the level of a point is the voltage the circuit leaves there (relative to the
+coil's open voltage). For loops made of series parts and branches to Ground (volume, tone,
+capacitors) this matches a full nodal calculation; only joins are approximate.
 
-1. **A coil's signal starts at its Signal point (`Point1`) at 100 % and ends at its own
-   Ground point (`Point2`).** The impedance before the Signal point is the coil's own
-   (`CoilPair.GetImpedance`, 10 kOhm). Each coil uses its own Ground, also in series wiring.
-2. **A wire or cable never changes the signal** or the impedance before it. A short to
-   ground therefore happens only at the coil's Ground point, never along a cable.
-3. **Z_after** of a point is the impedance from it to Ground along the loop, computed
+1. **Z_after** of a point is the impedance from it to Ground along the loop, computed
    backwards from Ground (0): parts in series add up, parallel branches combine as
-   parallel impedances. It is only used to split forks.
-4. **A part changes the signal only between its own two points**, by its own
-   `ElectricalConnection.GetTransfer(frequency, Z_before)`; nothing after it affects it:
-   - capacitor, resistor, other coil (`ConnectionPair.GetTransfer`):
-     |Z_before| / |Z_before + Z_part|, so a capacitor passes little bass and almost all
-     treble;
-   - linear pot segment (`Potentiometer.GetTransfer`): the share of the other segment in
-     the whole track, so A-W at 50 % passes 50 %.
-   The impedance before its output is Z_before + Z_part. The ribbon narrows along the part.
-5. **At a fork** the level splits by the admittance of the branches (part + Z_after);
-   a branch with no impedance takes everything. **At a join** incoming branches add up and
-   their impedances before combine in parallel.
-6. **Dead-end branches** (e.g. the cable to the output jack) and dangling loops are
-   ignored: only the coil's loop from Signal to Ground is drawn.
-7. Each ribbon is a bass-to-treble gradient whose width per band is the level in that
+   parallel impedances, and a branch with no impedance makes it 0.
+2. **A coil's signal starts at its Signal point (`Point1`)** at
+   Z_after / (Z_coil + Z_after) and ends at its own Ground point (`Point2`). This shows how
+   much the whole circuit loads the coil (e.g. a tone branch takes treble here). Each coil
+   uses its own Ground, also in series wiring.
+3. **A wire or cable never changes the signal.**
+4. **A part changes the signal between its own two points** by
+   `ElectricalConnection.GetTransfer(frequency, Z_after)` = Z_after(To) / (Z_part + Z_after(To)),
+   in complex numbers. Pot segments are resistors (their share of the track), so a volume
+   pot also reacts to the load after it. A branch to Ground therefore shows its effect on
+   the part **before** the point it hangs on. The ribbon narrows along the part.
+5. **At a fork** every branch starts with the full level of its point (nothing splits).
+6. **At a join** the level is the average of the incoming branches weighted by their
+   admittance 1 / (Z_before + Z_part); if a branch has no impedance, only such branches
+   count. Z_before of the join is the parallel of those branch impedances.
+7. **Return path:** points with Z_after = 0 (wired to Ground) are the way back to the
+   coil's Ground. A part that ends there keeps its input level. Connections between return
+   points carry no level: they are drawn at a fixed width (`ReturnWidth`) in the coil color,
+   and return points have no levels in the point inspection popup.
+8. **Dead-end branches** and dangling loops are ignored: only the coil's loop from Signal
+   to Ground is drawn.
+9. Each ribbon is a bass-to-treble gradient whose width per band is the level in that
    band. Anything below `MinimumVisibleLevel` (2 % of the coil's signal) is not drawn,
-   and a connection is drawn only when both of its ends are above it.
-8. The flow animation runs in the spreading direction, from Signal toward Ground.
+   and a connection is drawn only when both of its ends are above it. Parallel parts
+   between the same two points share one ribbon that ends at the level of their end point.
+   Levels can exceed 100 % near the coil's resonance; the ribbon width is capped there.
+10. The flow animation runs in the spreading direction, from Signal toward Ground.
 
 `SignalSpectrum` keeps complex phasors internally so out-of-phase coils cancel when
 combined with `Combine`; `Bass`/`Mids`/`Treble` are magnitudes.
 
-Element models used by the calculation: coils have a fixed reference impedance
-(10 kΩ), resistors are real, capacitors are `-j/(2πfC)`, potentiometer segments are
+Element models used by the calculation: every coil is a fixed typical single coil,
+6 kΩ in series with 2.5 H (`CoilPair.GetImpedance`), resistors are real, capacitors are `-j/(2πfC)`, potentiometer segments are
 resistors proportional to the wiper position, and wires/closed contacts are 0 Ω.
 
 ## When changing this area

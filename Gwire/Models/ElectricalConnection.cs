@@ -16,11 +16,17 @@ public record ElectricalConnection(ConnectionPoint From, ConnectionPoint To, Con
         ? new Complex(Resistance, 0) : Pair.GetImpedance(frequency);
 
     /// <summary>
-    /// Share of the signal this element passes between its own two points (0 to 1), given the
-    /// impedance of the circuit before it. Wires pass everything.
+    /// Share of the signal this element passes from one of its points to the other, given the
+    /// impedance from its output to Ground: Z_after / (Z + Z_after). Wires pass everything.
     /// </summary>
-    public double GetTransfer(double frequency, Complex sourceImpedance) =>
-        Potentiometer is not null ? Potentiometer.GetTransfer(this)
-        : Pair is not null ? Pair.GetTransfer(frequency, sourceImpedance)
-        : ConnectionPair.GetSeriesTransfer(new Complex(Resistance, 0), sourceImpedance);
+    public Complex GetTransfer(double frequency, Complex impedanceAfter)
+    {
+        var impedance = GetImpedance(frequency) ?? Complex.Zero;
+        if (impedance.Magnitude < 1e-9)
+        {
+            return Complex.One;
+        }
+        var total = impedance + impedanceAfter;
+        return total.Magnitude > 0 ? impedanceAfter / total : Complex.Zero;
+    }
 }

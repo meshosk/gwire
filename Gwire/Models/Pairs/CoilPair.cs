@@ -27,8 +27,11 @@ public sealed class CoilPair : ConnectionPair
 
     public CoilPolarity Polarity { get; set; } = CoilPolarity.North;
 
-    // All coils use the same reference source resistance in this illustrative model.
-    public override Complex? GetImpedance(double frequency) => new Complex(ReferenceResistance, 0);
+    // All coils share one typical single-coil pickup in this illustrative model.
+    private const double Resistance = 6_000;
+    private const double Inductance = 2.5;
+
+    public override Complex? GetImpedance(double frequency) => new Complex(Resistance, 2 * Math.PI * frequency * Inductance);
 
     public override IReadOnlyList<ConnectionPoint> GetPoints() => [Point1, Point2];
 

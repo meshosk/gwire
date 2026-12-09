@@ -12,5 +12,10 @@ public sealed record SignalConnection(
 {
     public IReadOnlySet<CoilPair> ReverseFlow { get; init; } = new HashSet<CoilPair>();
 
+    /// <summary>
+    /// Coils for which this connection is part of the way back to their Ground; it carries no level for them.
+    /// </summary>
+    public IReadOnlySet<CoilPair> Return { get; init; } = new HashSet<CoilPair>();
+
     public IReadOnlyList<CoilPair> Coils => Signals.Keys.ToArray();
 }

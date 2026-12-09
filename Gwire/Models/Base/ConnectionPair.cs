@@ -15,11 +15,9 @@ namespace Gwire.Models.Base;
 [JsonDerivedType(typeof(ResistorPair), "resistor")]
 [JsonDerivedType(typeof(CapacitorPair), "capacitor")]
 [JsonDerivedType(typeof(Potentiometer), "potentiometer")]
+[JsonDerivedType(typeof(OutputPair), "output")]
 public abstract class ConnectionPair
 {
-    // Shared visual calibration; this is not an additional element in the circuit.
-    protected const double ReferenceResistance = 10_000;
-
     [JsonIgnore]
     /// <summary>
     /// Used in the UI to display a human-readable name for the type of connection pair.
@@ -41,23 +39,6 @@ public abstract class ConnectionPair
     /// Internal connections this element creates between its own terminals.
     /// </summary>
     public abstract IEnumerable<ElectricalConnection> GetElectricalConnections();
-
-    /// <summary>
-    /// Share of the signal this pair passes between its two points (0 to 1) for the given
-    /// impedance of the circuit before it: |Z_before| / |Z_before + Z_pair|.
-    /// </summary>
-    public virtual double GetTransfer(double frequency, Complex sourceImpedance) =>
-        GetImpedance(frequency) is { } impedance ? GetSeriesTransfer(impedance, sourceImpedance) : 0;
-
-    public static double GetSeriesTransfer(Complex impedance, Complex sourceImpedance)
-    {
-        if (impedance.Magnitude < 1e-9)
-        {
-            return 1;
-        }
-        var total = (sourceImpedance + impedance).Magnitude;
-        return total > 0 ? Math.Min(1, sourceImpedance.Magnitude / total) : 0;
-    }
 
     public bool Contains(ConnectionPoint point) => GetPoints().Any(terminal => ReferenceEquals(terminal, point));
 

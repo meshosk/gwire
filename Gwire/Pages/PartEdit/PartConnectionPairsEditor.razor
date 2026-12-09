@@ -51,6 +51,11 @@
                 <input id="pair-capacitance" type="number" min="0" step="any" class="form-control mb-3"
                        @bind:get="@(capacitor.Capacitance * 1e9)" @bind:set="value => Context.ChangeModel(editor => capacitor.Capacitance = value / 1e9)" />
                 break;
+            case OutputPair output:
+                <label class="form-label" for="pair-input-impedance">Input impedance (Ω)</label>
+                <input id="pair-input-impedance" type="number" min="0" step="any" class="form-control mb-3"
+                       @bind:get="output.InputImpedance" @bind:set="value => Context.ChangeModel(editor => output.InputImpedance = value)" />
+                break;
         }
 
     </Fieldset>

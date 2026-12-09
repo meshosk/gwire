@@ -61,18 +61,6 @@ public class Potentiometer : ConnectionPair
         }
     }
 
-    /// <summary>
-    /// A linear pot divides the signal between its two segments: a segment passes the share
-    /// of the other segment in the whole track (A-W at 50 % passes 50 %).
-    /// </summary>
-    public double GetTransfer(ElectricalConnection segment)
-    {
-        var otherShare = ReferenceEquals(segment.From, A) || ReferenceEquals(segment.To, A)
-            ? Position / 100d
-            : (100 - Position) / 100d;
-        return segment.Resistance <= 0 ? 1 : otherShare;
-    }
-
     public override ConnectionPair Clone(IReadOnlyDictionary<ConnectionPoint, ConnectionPoint> clonedPoints)
     {
         var clone = (Potentiometer)MemberwiseClone();
