@@ -1,5 +1,3 @@
-@using Microsoft.AspNetCore.Components.Sections
-
 <circle @ref="element"
         cx="@Point.LocalPosition.X"
         cy="@Point.LocalPosition.Y"
@@ -14,11 +12,3 @@
         @onpointerup:stopPropagation="true"
         @onpointercancel:stopPropagation="true"
         @onclick:stopPropagation="wasDragged" />
-
-@if (showSignalBubble && SignalTrace is { } trace)
-{
-    <SectionContent SectionName="point-signal-popup">
-        <PointSignalModal Point="Point" PointSignals="trace.PointSignals"
-                          Transform="@SignalBubbleTransform" OnClose="() => showSignalBubble = false" />
-    </SectionContent>
-}

@@ -19,7 +19,6 @@ public partial class ConnectionPointRenderer : IDisposable
     private ConnectionPoint[] startConnections = [];
     private ConnectionPoint? originalConnection;
     private ConnectionPoint? connectionTarget;
-    private bool showSignalBubble;
 
     [Parameter, EditorRequired]
     public ConnectionPoint Point { get; set; } = default!;
@@ -37,28 +36,6 @@ public partial class ConnectionPointRenderer : IDisposable
     private CascadingSchemeEditorContext Context { get; set; } = default!;
 
     private string PointClass => $"connection-point{(Point.IsHighlighted ? " connection-highlight" : "")}{(IsSelected ? " cable-selected" : "")}";
-
-    private string SignalBubbleTransform
-    {
-        get
-        {
-            var position = Point.LocalPosition;
-            if (Point.Owner is CircuitPart part)
-            {
-                position = new Point(position.X + part.SchemePosition.X, position.Y + part.SchemePosition.Y);
-            }
-
-            return FormattableString.Invariant($"translate({position.X} {position.Y - 10}) scale({1 / Context.State.Zoom})");
-        }
-    }
-
-    protected override void OnParametersSet()
-    {
-        if (SignalTrace is null)
-        {
-            showSignalBubble = false;
-        }
-    }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -128,11 +105,11 @@ public partial class ConnectionPointRenderer : IDisposable
         }
     }
 
-    private void EndGesture(PointerEventArgs args)
+    private Task EndGesture(PointerEventArgs args)
     {
         if (pointerId != args.PointerId)
         {
-            return;
+            return Task.CompletedTask;
         }
 
         try
@@ -140,11 +117,7 @@ public partial class ConnectionPointRenderer : IDisposable
             MoveGesture(args);
             if (!wasDragged)
             {
-                if (SignalTrace is not null && !Context.History.IsFrozen)
-                {
-                    showSignalBubble = !showSignalBubble;
-                }
-                return;
+                return SignalTrace is not null && !Context.History.IsFrozen ? ToggleSignalPopup() : Task.CompletedTask;
             }
 
             if (Point.Owner is CircuitPart part)
@@ -166,12 +139,30 @@ public partial class ConnectionPointRenderer : IDisposable
                     Context.History.addRedoAction(action);
                 }
             }
+            return Task.CompletedTask;
         }
         finally
         {
             ResetGesture();
         }
     }
+
+    /// <summary>
+    /// Closes the signal popup open at this spot (this point or a point connected to it), or opens one for this point.
+    /// </summary>
+    private Task ToggleSignalPopup() => Context.ChangeState(state =>
+    {
+        var spot = state.OpenSignalPopups.FindIndex(open => ReferenceEquals(open, Point)
+            || Point.ConnectionPoints.Any(connected => ReferenceEquals(connected, open)));
+        if (spot >= 0)
+        {
+            state.OpenSignalPopups.RemoveAt(spot);
+        }
+        else
+        {
+            state.OpenSignalPopups.Add(Point);
+        }
+    });
 
     private void UpdateConnectionTarget()
     {

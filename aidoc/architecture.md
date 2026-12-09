@@ -34,8 +34,8 @@ When adding a service, register it in `Program.cs` the same way and inject it wi
     (`canUseApp`). The body gets a cascading `EventCallback` named `ReloadRepository`
     that pages use for the "Reload repository data" button.
   - `MessageToasts` and `ConfirmationDialog`, once, globally.
-- Other named sections: `svg-context-menu` (filled by `SvgContextMenu`, rendered inside
-  the scheme SVG) and `point-signal-popup` (filled by `CircuitSignalRenderer`).
+- Other named section: `svg-context-menu` (filled by `SvgContextMenu`, rendered inside
+  the scheme SVG).
 
 ## State that survives navigation
 

@@ -35,3 +35,12 @@
         </g>
     }
 }
+
+@if (trace is not null)
+{
+    @foreach (var point in Context.State.OpenSignalPopups.Where(point => Context.State.Circuit.Parts.Contains(point.Owner)))
+    {
+        <PointSignalModal @key="point" Point="point" PointSignals="trace.PointSignals"
+                          OnClose="() => Context.ChangeState(state => state.OpenSignalPopups.Remove(point))" />
+    }
+}

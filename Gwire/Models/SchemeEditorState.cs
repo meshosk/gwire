@@ -68,6 +68,7 @@ public sealed class SchemeEditorState
             if (value)
             {
                 showSignalMode = false;
+                OpenSignalPopups.Clear();
             }
         }
     }
@@ -85,8 +86,18 @@ public sealed class SchemeEditorState
             {
                 showSourceGroundPair = false;
             }
+            else
+            {
+                OpenSignalPopups.Clear();
+            }
         }
     }
+
+    /// <summary>
+    /// Points whose signal popup is open in signal mode, at most one per spot (a point and the points connected to it).
+    /// Cleared when signal mode is turned off.
+    /// </summary>
+    public List<ConnectionPoint> OpenSignalPopups { get; } = [];
 
     /// <summary>
     /// The name, description, and tags recorded when the scheme was created or loaded, used to detect unsaved metadata changes.

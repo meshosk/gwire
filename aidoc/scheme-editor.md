@@ -36,7 +36,7 @@ The document and view settings live in `EditorStateService.SchemeEditor`
 | `CableBendPoints` | Drag, remove, and round/sharp toggle for cable bend points. |
 | `CircuitTerminalRenderer` | Subclass of `CircuitPartRenderer` for the power source and ground terminals of a `SourceGroundPair`; dragging attaches them to points. |
 | `CircuitPathRenderer` | Highlights every connection reachable from the power source terminal. |
-| `CircuitSignalRenderer` | Signal mode: colored bass-to-treble ribbons per coil and the point signal popup (`PointSignalModal`). Geometry in `SignalPathGeometry`. |
+| `CircuitSignalRenderer` | Signal mode: colored bass-to-treble ribbons per coil and, on top of them, one point signal popup (`PointSignalModal`) for each point in `State.OpenSignalPopups`. Clicking a point (`ConnectionPointRenderer`) toggles its popup through `ChangeState`: popups are independent, each closes on its own, at most one is open per spot (a point and the points connected to it), and a popup follows its point when it moves. The list is cleared when signal mode turns off (also on a new or loaded scheme). Geometry in `SignalPathGeometry`. |
 
 The page cascades a `CascadingSchemeEditorContext` (`Gwire/Pages/CascadingSchemeEditorContext.cs`)
 to the toolbar, the details panel, the canvas and `PartTextDialog`. It exposes:
