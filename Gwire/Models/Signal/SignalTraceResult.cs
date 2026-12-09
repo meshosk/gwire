@@ -10,4 +10,4 @@ namespace Gwire.Models.Signal;
 /// </summary>
 public sealed record SignalTraceResult(
     IReadOnlyList<SignalConnection> Connections,
-    IReadOnlyDictionary<ConnectionPoint, IReadOnlyDictionary<CoilPair, SignalSpectrum>> PointSignals);
+    IReadOnlyDictionary<ConnectionPoint, IReadOnlyDictionary<CoilPair, PointSignal>> PointSignals);

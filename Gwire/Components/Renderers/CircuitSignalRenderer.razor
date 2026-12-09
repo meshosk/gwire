@@ -1,3 +1,5 @@
+@using Gwire.Models.Signal
+
 <CascadingValue Value="trace">
     @ChildContent
 </CascadingValue>
@@ -10,7 +12,7 @@
         var coil = coils[coilIndex];
         var flowClass = connection.ReverseFlow.Contains(coil) ? "signal-flow signal-flow-reversed" : "signal-flow";
         var coilOffset = (coilIndex - (coils.Count - 1) / 2f) * SignalSpacing;
-        var isReturn = connection.Return.Contains(coil);
+        var isReturn = connection.Roles[coil] == SignalRole.Return;
         var signalWidth = isReturn ? ReturnWidth : GetFlowWidth(connection, coil);
         <g aria-label="@(isReturn ? $"{coil.Name}: return to ground" : $"{coil.Name}: bass to treble")">
             @{ var flowPath = SignalPathGeometry.GetPath(connection.From, connection.To, coilOffset); }

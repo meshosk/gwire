@@ -1,4 +1,3 @@
-@using System.Globalization
 @using Gwire.Models
 @using Gwire.Models.Signal
 
@@ -11,9 +10,10 @@
                     <strong>@Point.Owner.Name · @(string.IsNullOrWhiteSpace(Point.Label) ? "Unnamed point" : Point.Label)</strong>
                     <button type="button" class="btn-close" aria-label="Close point signal" @onclick="OnClose"></button>
                 </div>
-                @if (PointSignals.TryGetValue(Point, out var signals) && signals.Count > 0)
+                @if (Signals is { Count: > 0 } signals)
                 {
-                    var combined = signals.Values.Aggregate(default(SignalSpectrum), (result, spectrum) => result.Combine(spectrum));
+                    var levels = signals.Values.Where(signal => signal.Role == SignalRole.Level).Select(signal => signal.Spectrum).ToArray();
+                    var combined = levels.Aggregate(default(SignalSpectrum), (result, spectrum) => result.Combine(spectrum));
                     <div class="table-responsive">
                         <table class="table table-sm mb-0">
                             <thead>
@@ -25,27 +25,41 @@
                                 </tr>
                             </thead>
                             <tbody>
-                                @foreach (var (coil, spectrum) in signals)
+                                @foreach (var (coil, signal) in signals)
                                 {
                                     <tr @key="coil">
                                         <th scope="row" class="fw-normal">
                                             <span class="signal-color me-1" style="background-color: @coil.Color" aria-hidden="true"></span>
                                             @coil.Point1.Owner.Name · @coil.Name
+                                            @if (signal.Role == SignalRole.Taken)
+                                            {
+                                                <div class="small text-body-secondary">Taken from output</div>
+                                            }
                                         </th>
-                                        <td class="text-end text-nowrap">@spectrum.Bass.ToString("P0", CultureInfo.GetCultureInfo("en-US"))</td>
-                                        <td class="text-end text-nowrap">@spectrum.Mids.ToString("P0", CultureInfo.GetCultureInfo("en-US"))</td>
-                                        <td class="text-end text-nowrap">@spectrum.Treble.ToString("P0", CultureInfo.GetCultureInfo("en-US"))</td>
+                                        @if (signal.Role == SignalRole.Return)
+                                        {
+                                            <td colspan="3" class="text-end text-nowrap text-body-secondary">Return to ground</td>
+                                        }
+                                        else
+                                        {
+                                            <td class="text-end text-nowrap" style="@GetDecibelStyle(signal.Spectrum.Bass)">@FormatDecibels(signal.Spectrum.Bass)</td>
+                                            <td class="text-end text-nowrap" style="@GetDecibelStyle(signal.Spectrum.Mids)">@FormatDecibels(signal.Spectrum.Mids)</td>
+                                            <td class="text-end text-nowrap" style="@GetDecibelStyle(signal.Spectrum.Treble)">@FormatDecibels(signal.Spectrum.Treble)</td>
+                                        }
                                     </tr>
                                 }
                             </tbody>
-                            <tfoot>
-                                <tr>
-                                    <th scope="row">Combined signal</th>
-                                    <td class="text-end text-nowrap">@combined.Bass.ToString("P0", CultureInfo.GetCultureInfo("en-US"))</td>
-                                    <td class="text-end text-nowrap">@combined.Mids.ToString("P0", CultureInfo.GetCultureInfo("en-US"))</td>
-                                    <td class="text-end text-nowrap">@combined.Treble.ToString("P0", CultureInfo.GetCultureInfo("en-US"))</td>
-                                </tr>
-                            </tfoot>
+                            @if (levels.Length > 0)
+                            {
+                                <tfoot>
+                                    <tr>
+                                        <th scope="row">Combined signal</th>
+                                        <td class="text-end text-nowrap" style="@GetDecibelStyle(combined.Bass)">@FormatDecibels(combined.Bass)</td>
+                                        <td class="text-end text-nowrap" style="@GetDecibelStyle(combined.Mids)">@FormatDecibels(combined.Mids)</td>
+                                        <td class="text-end text-nowrap" style="@GetDecibelStyle(combined.Treble)">@FormatDecibels(combined.Treble)</td>
+                                    </tr>
+                                </tfoot>
+                            }
                         </table>
                     </div>
                 }

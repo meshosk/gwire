@@ -19,6 +19,9 @@ public partial class CircuitSignalRenderer : IDisposable
     private const float SignalSpacing = 16;
     // The way back to a coil's Ground carries no level and is drawn at this fixed width.
     private const float ReturnWidth = 4;
+    // Ribbon widths follow decibels: a level is full at 0 dB and empty when silent; a side branch
+    // is wider the more it lowers the output, on the same scale.
+    private const double DecibelRange = -SignalSpectrum.SilentDecibels;
     // Elements whose two ends carry different levels are drawn narrowing in this many pieces.
     private const int TaperPieces = 8;
     private readonly HashSet<BaseCircuitPart> observedParts = [];
@@ -57,14 +60,14 @@ public partial class CircuitSignalRenderer : IDisposable
         StateHasChanged();
     }
 
-    private static float[] GetGradientWidths(SignalSpectrum spectrum)
+    private static float[] GetGradientWidths(SignalSpectrum spectrum, SignalRole role)
     {
         var widths = new float[GradientSteps];
         for (var step = 0; step < GradientSteps; step++)
         {
-            var level = spectrum.GetLevel((step + 0.5) / GradientSteps);
-            // A nonlinear display scale makes weak currents visible while preserving zero.
-            widths[step] = (float)(SignalWidth / GradientSteps * Math.Sqrt(Math.Min(1, level)));
+            var decibels = SignalSpectrum.ToDecibels(spectrum.GetLevel((step + 0.5) / GradientSteps));
+            var share = role == SignalRole.Taken ? -decibels / DecibelRange : 1 + decibels / DecibelRange;
+            widths[step] = (float)(SignalWidth / GradientSteps * Math.Clamp(share, 0, 1));
         }
         return widths;
     }
@@ -72,8 +75,8 @@ public partial class CircuitSignalRenderer : IDisposable
     private static IEnumerable<(string Path, float Width, int Step)> GetBands(
         SignalConnection connection, CoilPair coil, float coilOffset)
     {
-        var start = GetGradientWidths(connection.Signals[coil]);
-        var end = GetGradientWidths(connection.EndSignals[coil]);
+        var start = GetGradientWidths(connection.Signals[coil], connection.Roles[coil]);
+        var end = GetGradientWidths(connection.EndSignals[coil], connection.Roles[coil]);
         var pieces = start.Zip(end).Any(widths => MathF.Abs(widths.First - widths.Second) > 0.01f) ? TaperPieces : 1;
         for (var piece = 0; piece < pieces; piece++)
         {
@@ -99,7 +102,8 @@ public partial class CircuitSignalRenderer : IDisposable
     }
 
     private static float GetFlowWidth(SignalConnection connection, CoilPair coil) =>
-        (GetGradientWidths(connection.Signals[coil]).Sum() + GetGradientWidths(connection.EndSignals[coil]).Sum()) / 2;
+        (GetGradientWidths(connection.Signals[coil], connection.Roles[coil]).Sum()
+            + GetGradientWidths(connection.EndSignals[coil], connection.Roles[coil]).Sum()) / 2;
 
     // Keep adjacent gradient strokes joined as their widths change.
     private static string GradientStrokeWidth(float width) =>

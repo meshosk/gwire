@@ -17,6 +17,21 @@ public readonly record struct SignalSpectrum(double Bass, double Mids, double Tr
 
     public double Level => (Bass + Mids + Treble) / 3;
 
+    /// <summary>
+    /// A level relative to the coil's own signal in decibels, the scale on which the ear hears changes.
+    /// </summary>
+    public static double ToDecibels(double level) => 20 * Math.Log10(Math.Max(level, 1e-6));
+
+    /// <summary>
+    /// Below this a band is faint next to the others; it fades toward <see cref="SilentDecibels"/>.
+    /// </summary>
+    public const double FaintDecibels = -30;
+
+    /// <summary>
+    /// A band this far below the coil's own signal is masked by the others and is not heard, however loud the amplifier.
+    /// </summary>
+    public const double SilentDecibels = -40;
+
     public double this[int band] => band switch
     {
         0 => Bass,

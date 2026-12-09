@@ -37,13 +37,13 @@ Pipeline, all in `Gwire/Services`, called once per render by `CircuitSignalRende
    loop points from Signal to Ground (st-numbering).
 4. `SignalPropagation.Calculate` spreads the signal along the ranked loop (rules below)
    using each part's `GetImpedance(frequency)` for 120 Hz, 1 kHz, and 5 kHz. No system of
-   equations is solved. It returns the level at every loop point and a `SignalFlow`
-   (start and end level, in spreading direction, and whether it is on the return path)
+   equations is solved. It returns a `PointSignal` (role and spectrum) for every loop point
+   and a `SignalFlow` (start and end value in spreading direction, and its `SignalRole`)
    for every loop connection.
 5. `CircuitSignalTracer` turns this into `SignalTraceResult`: per-connection signals per
-   coil at both ends (`SignalConnection.Signals` at `From`, `EndSignals` at `To`, used for
-   the colored ribbons) and per-point signals per coil (used by the point inspection
-   popup, `PointSignalModal`).
+   coil at both ends (`SignalConnection.Signals` at `From`, `EndSignals` at `To`, and
+   `Roles`, used for the colored ribbons) and per-point `PointSignal`s per coil (used by
+   the point inspection popup, `PointSignalModal`).
 
 ### How a coil's signal spreads (required behavior)
 
@@ -73,16 +73,31 @@ capacitors) this matches a full nodal calculation; only joins are approximate.
    count. Z_before of the join is the parallel of those branch impedances.
 7. **Return path:** points with Z_after = 0 (wired to Ground) are the way back to the
    coil's Ground. A part that ends there keeps its input level. Connections between return
-   points carry no level: they are drawn at a fixed width (`ReturnWidth`) in the coil color,
-   and return points have no levels in the point inspection popup.
+   points carry no level (`SignalRole.Return`): they are drawn at a fixed width
+   (`ReturnWidth`) in the coil color, and the popup says "Return to ground".
 8. **Dead-end branches** and dangling loops are ignored: only the coil's loop from Signal
    to Ground is drawn.
-9. Each ribbon is a bass-to-treble gradient whose width per band is the level in that
-   band. Anything below `MinimumVisibleLevel` (2 % of the coil's signal) is not drawn,
-   and a connection is drawn only when both of its ends are above it. Parallel parts
-   between the same two points share one ribbon that ends at the level of their end point.
-   Levels can exceed 100 % near the coil's resonance; the ribbon width is capped there.
-10. The flow animation runs in the spreading direction, from Signal toward Ground.
+9. **Output, main path and side branches.** When the loop contains an `OutputPair`, the
+   connections on the way from the Signal point to an output's Signal point (and the output
+   itself) are the main path and keep their level (`SignalRole.Level`). Every other branch
+   hanging on a main path point is a side branch (`SignalRole.Taken`): the whole branch, up
+   to and including its point on Ground, carries how much it lowers the output, the level of
+   its main path point with the branch ÷ without it (Z_th of that point is the circuit before
+   it with the point's other branches in parallel). Inside a side branch nothing splits;
+   where side branches meet, the one that takes most wins. Without an output, everything is
+   a level as before.
+10. **Display in decibels**, the scale on which the ear hears changes
+   (`SignalSpectrum.ToDecibels`). A level ribbon is full at 0 dB and empty at
+   `SignalSpectrum.SilentDecibels` (-40 dB, masked by the other bands and not heard); a side
+   branch ribbon is wider the more it takes, on the same scale. The popup shows dB per band
+   ("Taken from output" for side branches, "Combined signal" only over levels); a value
+   turns red gradually from `FaintDecibels` (-30 dB) to fully red at -40 dB. A point that only
+   returns to Ground shows the values of the points connected to it (a cable end on a
+   capacitor pin shows what the capacitor takes). Levels below `MinimumVisibleLevel` (the silent -40 dB) are not drawn, and
+   a level connection is drawn only when both of its ends are above it. Parallel parts
+   between the same two points share one ribbon that ends at the value of their end point.
+   Levels can exceed 0 dB near the coil's resonance; the ribbon width is capped there.
+11. The flow animation runs in the spreading direction, from Signal toward Ground.
 
 `SignalSpectrum` keeps complex phasors internally so out-of-phase coils cancel when
 combined with `Combine`; `Bass`/`Mids`/`Treble` are magnitudes.
