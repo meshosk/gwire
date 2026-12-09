@@ -22,34 +22,6 @@ public partial class PointSignalModal
     public EventCallback OnClose { get; set; }
 
     /// <summary>
-    /// The signals at this spot: this point's own, except that a coil which only returns to Ground here shows what a
-    /// point connected to it carries (a cable end on a capacitor pin shows what the capacitor takes).
-    /// </summary>
-    private IReadOnlyDictionary<CoilPair, PointSignal> Signals
-    {
-        get
-        {
-            var signals = PointSignals.TryGetValue(Point, out var own) ? own.ToDictionary() : new Dictionary<CoilPair, PointSignal>();
-            foreach (var connected in Point.ConnectionPoints)
-            {
-                if (!PointSignals.TryGetValue(connected, out var others))
-                {
-                    continue;
-                }
-                foreach (var (coil, signal) in others)
-                {
-                    if (signal.Role != SignalRole.Return
-                        && (!signals.TryGetValue(coil, out var current) || current.Role == SignalRole.Return))
-                    {
-                        signals[coil] = signal;
-                    }
-                }
-            }
-            return signals;
-        }
-    }
-
-    /// <summary>
     /// Places the popup above its point in scheme coordinates and keeps its size independent of the zoom.
     /// </summary>
     private string Transform

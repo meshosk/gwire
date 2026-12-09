@@ -8,8 +8,9 @@ namespace Gwire.Services;
 
 /// <summary>
 /// One connection reached by a coil's signal, oriented in the direction the signal spreads.
-/// For <see cref="SignalRole.Level"/> Start is the level entering at From and End the level leaving at To; for
-/// <see cref="SignalRole.Taken"/> both are what the side branch takes from the output; a return connection carries no level.
+/// For <see cref="SignalRole.Level"/> Start is the level entering at From and End the level leaving at To; on a side
+/// branch (<see cref="SignalRole.Diverted"/>) and on the way back to Ground (<see cref="SignalRole.Return"/>) both are
+/// what flows through the connection.
 /// </summary>
 internal readonly record struct SignalFlow(
     ElectricalConnection Connection, ConnectionPoint From, ConnectionPoint To, SignalSpectrum Start, SignalSpectrum End,
@@ -19,6 +20,7 @@ internal readonly record struct SignalFlow(
 /// Spreads one coil's signal point by point from its Signal point (Point1) to its own
 /// Ground point (Point2) in three bands. Each step divides against the impedance from its
 /// output to Ground, so the level of a point is what the circuit after it leaves there.
+/// Points connected on one spot are one node of the calculation and share its value.
 /// </summary>
 internal static class SignalPropagation
 {
@@ -29,23 +31,46 @@ internal static class SignalPropagation
     /// branches weighted by their admittance 1 ÷ (Z_before + Z_part). Points wired to Ground
     /// (Z_after = 0) form the return path: a part that ends there keeps its input level, and
     /// connections between them carry no level. Dead ends are ignored.
-    /// When the loop contains an <see cref="OutputPair"/>, only the connections on the way from the Signal point to an
-    /// output keep their level (the main path). Every other branch hanging on a main path point is a side branch: all
-    /// of it, up to Ground, carries how much it lowers the output (the level at that point with the branch ÷ without it).
+    /// When the loop contains an <see cref="OutputPair"/>, the connections on the way from the Signal point to an
+    /// output are the main path and are spread forward only: each point sees the circuit before it as a source and only
+    /// the main path after it, so a value changes only on a part (Z_main(To) ÷ (Z_part + Z_main(To)), parallel parts
+    /// to the same spot as one impedance) and at a point where side branches hang, which take the difference between the level without them and with them. Side
+    /// branches and the way back to Ground carry what flows into them: forks split by admittance, joins add up.
     /// </summary>
     public static (IReadOnlyDictionary<ConnectionPoint, PointSignal> PointSignals, IReadOnlyList<SignalFlow> Flows) Calculate(
         CoilPair coil, SignalNetwork network, IReadOnlyList<(ConnectionPoint From, ConnectionPoint To)> paths)
     {
-        // Orient the coil's loop from Signal to Ground; every point is visited after all
-        // points that feed it.
-        var rank = SignalPathOrientation.Rank(coil.Point1, coil.Point2, paths);
+        // Points connected on one spot are one node of the calculation; each spot is represented by one of its points.
+        var spots = GetSpots(paths);
+        var source = spots[coil.Point1];
+        var ground = spots[coil.Point2];
+        if (ReferenceEquals(source, ground))
+        {
+            return (new Dictionary<ConnectionPoint, PointSignal>(), Array.Empty<SignalFlow>());
+        }
+
+        // Orient the coil's loop from Signal to Ground; every spot is visited after all
+        // spots that feed it.
+        var rank = SignalPathOrientation.Rank(source, ground, paths
+            .Select(path => (From: spots[path.From], To: spots[path.To]))
+            .Where(path => !ReferenceEquals(path.From, path.To))
+            .Distinct()
+            .ToList());
         var loopPairs = paths.ToHashSet();
         var outgoing = rank.Keys.ToDictionary(point => point, _ => new List<(ElectricalConnection Connection, ConnectionPoint To)>());
         foreach (var connection in network.Connections.Where(connection => !ReferenceEquals(connection.Pair, coil)
             && (loopPairs.Contains((connection.From, connection.To)) || loopPairs.Contains((connection.To, connection.From)))))
         {
-            var (from, to) = rank[connection.From] < rank[connection.To]
-                ? (connection.From, connection.To) : (connection.To, connection.From);
+            var (from, to) = (spots[connection.From], spots[connection.To]);
+            // A connection within one spot carries nothing.
+            if (ReferenceEquals(from, to))
+            {
+                continue;
+            }
+            if (rank[from] > rank[to])
+            {
+                (from, to) = (to, from);
+            }
             outgoing[from].Add((connection, to));
         }
         var order = rank.OrderBy(entry => entry.Value).Select(entry => entry.Key).ToArray();
@@ -53,17 +78,30 @@ internal static class SignalPropagation
         var bands = SignalSpectrum.Frequencies.Count;
         var afters = SignalSpectrum.Frequencies.Select(frequency => GetImpedancesAfter(order, outgoing, frequency)).ToArray();
         // Being wired to Ground does not depend on frequency.
-        var returnPoints = order.Where(point => !ReferenceEquals(point, coil.Point1) && IsZero(afters[0][point])).ToHashSet();
-        var mainPoints = GetMainPoints(order, outgoing, returnPoints);
+        var returnPoints = order.Where(point => !ReferenceEquals(point, source) && IsZero(afters[0][point])).ToHashSet();
+        var mainPoints = GetMainPoints(order, outgoing, returnPoints, spots);
         var sideRoots = mainPoints is null ? [] : outgoing
             .Where(entry => mainPoints.Contains(entry.Key))
             .SelectMany(entry => entry.Value
                 .Where(branch => !IsMain(branch.Connection, branch.To, mainPoints))
                 .Select(branch => (Point: entry.Key, branch.Connection)))
             .ToArray();
+        var sideRootConnections = new HashSet<ElectricalConnection>(sideRoots.Select(root => root.Connection), ReferenceEqualityComparer.Instance);
+        var sidePoints = mainPoints is null ? [] : order
+            .Where(point => !mainPoints.Contains(point) && !returnPoints.Contains(point)).ToHashSet();
+        // Impedance from each point to Ground along the main path only, without side branches.
+        var mainOutgoing = outgoing.ToDictionary(entry => entry.Key, entry => entry.Value
+            .Where(branch => !sideRootConnections.Contains(branch.Connection)).ToList());
+        var mainAfters = SignalSpectrum.Frequencies.Select(frequency => GetImpedancesAfter(order, mainOutgoing, frequency)).ToArray();
+        // Side branches and the way back to Ground carry what flows into them.
+        var carried = order.ToDictionary(point => point, _ => new Complex[bands]);
 
         var levels = order.ToDictionary(point => point, _ => new Complex[bands]);
-        var taken = sideRoots.ToDictionary(root => root.Connection, _ => new Complex[bands], ReferenceEqualityComparer.Instance);
+        var diverted = new Dictionary<ElectricalConnection, Complex[]>(ReferenceEqualityComparer.Instance);
+        foreach (var (_, root) in sideRoots)
+        {
+            diverted[root] = new Complex[bands];
+        }
         var flows = new Dictionary<ElectricalConnection, (ConnectionPoint From, ConnectionPoint To, Complex[] Start, Complex[] End)>(
             ReferenceEqualityComparer.Instance);
         foreach (var (from, branches) in outgoing)
@@ -89,11 +127,6 @@ internal static class SignalPropagation
             var incomingAdmittance = order.ToDictionary(point => point, _ => Complex.Zero);
             var weightedLevel = order.ToDictionary(point => point, _ => Complex.Zero);
             var shortedLevel = order.ToDictionary(point => point, _ => (Sum: Complex.Zero, Count: 0));
-            // Impedance of the circuit before each point as the point sees it, with the other
-            // branches of the points before it in parallel; used only for side branches.
-            var theveninAdmittance = order.ToDictionary(point => point, _ => Complex.Zero);
-            var theveninShorted = new HashSet<ConnectionPoint>();
-            var thevenin = new Dictionary<ConnectionPoint, Complex>();
             foreach (var point in order)
             {
                 if (returnPoints.Contains(point))
@@ -102,17 +135,14 @@ internal static class SignalPropagation
                 }
 
                 Complex before;
-                if (ReferenceEquals(point, coil.Point1))
+                if (ReferenceEquals(point, source))
                 {
                     before = coil.GetImpedance(frequency) ?? Complex.Zero;
-                    thevenin[point] = before;
                     var total = before + after[point];
                     levels[point][band] = IsZero(total) ? Complex.Zero : sourceSign * after[point] / total;
                 }
                 else
                 {
-                    thevenin[point] = theveninShorted.Contains(point) || IsZero(theveninAdmittance[point])
-                        ? Complex.Zero : Complex.One / theveninAdmittance[point];
                     if (shortedLevel[point].Count > 0)
                     {
                         before = Complex.Zero;
@@ -150,94 +180,189 @@ internal static class SignalPropagation
                         weightedLevel[to] += flow.End[band] / output;
                     }
 
-                    var others = Parallel(branches.Where(other => !ReferenceEquals(other.Connection, connection)).Select(BranchImpedance));
-                    var theveninOutput = (others is { } impedance ? Parallel([thevenin[point], impedance])!.Value : thevenin[point])
-                        + ImpedanceOf(connection);
-                    if (IsZero(theveninOutput))
+                }
+            }
+
+            // Main path, forward only: each point sees the circuit before it as a source (voltage and impedance) and
+            // only the main path after it. A part lowers the level by Z_main(To) ÷ (Z_part + Z_main(To)); the side
+            // branches of a point take there the difference between the level without them and with them, split by
+            // admittance, and the source passed on includes them.
+            if (mainPoints is not null)
+            {
+                var mainAfter = mainAfters[band];
+                var sources = order.ToDictionary(point => point, _ => new List<(Complex Voltage, Complex Impedance)>());
+                sources[source].Add((sourceSign, coil.GetImpedance(frequency) ?? Complex.Zero));
+                foreach (var point in order.Where(mainPoints.Contains))
+                {
+                    var (voltage, impedance) = CombineSources(sources[point]);
+                    var sides = outgoing[point].Where(branch => sideRootConnections.Contains(branch.Connection)).ToArray();
+                    var sideImpedances = sides.Select(BranchImpedance).ToArray();
+                    var sideImpedance = Parallel(sideImpedances);
+                    var load = sideImpedance is { } side ? Parallel([mainAfter[point], side])!.Value : mainAfter[point];
+                    var without = Divide(voltage, impedance, mainAfter[point]);
+                    levels[point][band] = Divide(voltage, impedance, load);
+                    var shares = GetShares(sideImpedances);
+                    for (var index = 0; index < sides.Length; index++)
                     {
-                        theveninShorted.Add(to);
+                        diverted[sides[index].Connection][band] = (without - levels[point][band]) * shares[index];
                     }
-                    else
+
+                    var (passedVoltage, passedImpedance) = sideImpedance is { } sideLoad
+                        ? (Divide(voltage, impedance, sideLoad), Parallel([impedance, sideLoad])!.Value)
+                        : (voltage, impedance);
+                    // Parallel parts to the same spot act as one impedance.
+                    foreach (var group in mainOutgoing[point].GroupBy(branch => branch.To))
                     {
-                        theveninAdmittance[to] += Complex.One / theveninOutput;
+                        var to = group.Key;
+                        var groupImpedance = Parallel(group.Select(branch => ImpedanceOf(branch.Connection)))!.Value;
+                        var end = returnPoints.Contains(to)
+                            ? levels[point][band]
+                            : levels[point][band] * ElectricalConnection.GetTransfer(groupImpedance, mainAfter[to]);
+                        foreach (var (connection, _) in group)
+                        {
+                            var flow = flows[connection];
+                            flow.Start[band] = levels[point][band];
+                            flow.End[band] = end;
+                        }
+                        sources[to].Add((passedVoltage, passedImpedance + groupImpedance));
                     }
                 }
             }
 
-            // A side branch lowers its point from Z_without ÷ (Z_th + Z_without) to Z_after ÷ (Z_th + Z_after),
-            // and the output after that point by the same ratio.
-            foreach (var (point, connection) in sideRoots)
+            // Side branches and the way back to Ground carry what flows into them, like currents: a branch from the
+            // main path carries what it diverts, a part that ends on Ground its level; a fork splits by admittance,
+            // a join adds up.
+            var inflow = order.ToDictionary(point => point, _ => Complex.Zero);
+            foreach (var point in order)
             {
-                var without = Parallel(outgoing[point].Where(other => !ReferenceEquals(other.Connection, connection)).Select(BranchImpedance));
-                var source = thevenin[point];
-                var denominator = (source + after[point]) * (without ?? Complex.Zero);
-                taken[connection][band] = without is null || IsZero(without.Value) ? Complex.One
-                    : IsZero(denominator) ? Complex.Zero
-                    : after[point] * (source + without.Value) / denominator;
+                var branches = outgoing[point];
+                if (returnPoints.Contains(point) || sidePoints.Contains(point))
+                {
+                    carried[point][band] = inflow[point];
+                    var shares = GetShares(branches.Select(BranchImpedance).ToArray());
+                    for (var index = 0; index < branches.Count; index++)
+                    {
+                        var (connection, to) = branches[index];
+                        var flow = flows[connection];
+                        flow.Start[band] = flow.End[band] = inflow[point] * shares[index];
+                        inflow[to] += flow.End[band];
+                    }
+                    continue;
+                }
+                foreach (var (connection, to) in branches)
+                {
+                    var flow = flows[connection];
+                    if (sideRootConnections.Contains(connection))
+                    {
+                        flow.Start[band] = flow.End[band] = diverted[connection][band];
+                        inflow[to] += flow.End[band];
+                    }
+                    else if (returnPoints.Contains(to))
+                    {
+                        inflow[to] += flow.End[band];
+                    }
+                }
             }
         }
 
         static SignalSpectrum ToSpectrum(Complex[] phasors) => SignalSpectrum.FromPhasors(phasors[0], phasors[1], phasors[2]);
 
-        // Every connection and point of a side branch, up to Ground, carries what the branch takes; where
-        // branches meet, the one that takes most.
-        var sideFlows = new Dictionary<ElectricalConnection, SignalSpectrum>(ReferenceEqualityComparer.Instance);
-        var sidePoints = new Dictionary<ConnectionPoint, SignalSpectrum>();
-        foreach (var (_, root) in sideRoots)
-        {
-            var spectrum = ToSpectrum(taken[root]);
-            var pending = new Stack<(ElectricalConnection Connection, ConnectionPoint To)>();
-            pending.Push((root, flows[root].To));
-            while (pending.TryPop(out var branch))
-            {
-                if (sideFlows.TryGetValue(branch.Connection, out var existing) && existing.Level <= spectrum.Level)
-                {
-                    continue;
-                }
-                sideFlows[branch.Connection] = spectrum;
-                if (!sidePoints.TryGetValue(branch.To, out var pointSpectrum) || spectrum.Level < pointSpectrum.Level)
-                {
-                    sidePoints[branch.To] = spectrum;
-                }
-                if (!returnPoints.Contains(branch.To))
-                {
-                    foreach (var next in outgoing[branch.To])
-                    {
-                        pending.Push(next);
-                    }
-                }
-            }
-        }
-
-        var pointSignals = new Dictionary<ConnectionPoint, PointSignal>();
-        foreach (var point in order)
-        {
-            pointSignals[point] = sidePoints.TryGetValue(point, out var sideSpectrum)
-                ? new PointSignal(SignalRole.Taken, sideSpectrum)
-                : returnPoints.Contains(point) ? new PointSignal(SignalRole.Return, default)
-                : new PointSignal(SignalRole.Level, ToSpectrum(levels[point]));
-        }
-        return (pointSignals, flows.Select(entry =>
+        var spotSignals = order.ToDictionary(point => point, point =>
+            sidePoints.Contains(point) ? new PointSignal(SignalRole.Diverted, ToSpectrum(carried[point]))
+            : returnPoints.Contains(point) ? new PointSignal(SignalRole.Return, ToSpectrum(carried[point]))
+            : new PointSignal(SignalRole.Level, ToSpectrum(levels[point])));
+        return (spots.ToDictionary(entry => entry.Key, entry => spotSignals[entry.Value]), flows.Select(entry =>
         {
             var (from, to, start, end) = entry.Value;
-            return returnPoints.Contains(from)
-                ? new SignalFlow(entry.Key, from, to, default, default, SignalRole.Return)
-                : sideFlows.TryGetValue(entry.Key, out var sideSpectrum)
-                ? new SignalFlow(entry.Key, from, to, sideSpectrum, sideSpectrum, SignalRole.Taken)
-                : new SignalFlow(entry.Key, from, to, ToSpectrum(start), ToSpectrum(end), SignalRole.Level);
+            var role = returnPoints.Contains(from) ? SignalRole.Return
+                : sidePoints.Contains(from) || sideRootConnections.Contains(entry.Key) ? SignalRole.Diverted
+                : SignalRole.Level;
+            // Drawn between the connection's own points, in the direction of its spots.
+            var connection = entry.Key;
+            var (pointFrom, pointTo) = ReferenceEquals(spots[connection.From], from)
+                ? (connection.From, connection.To) : (connection.To, connection.From);
+            return new SignalFlow(connection, pointFrom, pointTo, ToSpectrum(start), ToSpectrum(end), role);
         }).ToList());
     }
 
     /// <summary>
-    /// Points on the way from the Signal point to the Signal point of an <see cref="OutputPair"/> in the loop, or null
+    /// The voltage a source gives across a load.
+    /// </summary>
+    private static Complex Divide(Complex voltage, Complex sourceImpedance, Complex load) =>
+        IsZero(sourceImpedance + load) ? Complex.Zero : voltage * load / (sourceImpedance + load);
+
+    /// <summary>
+    /// Sources joined in one point, combined into one (Millman); sources with no impedance decide alone.
+    /// </summary>
+    private static (Complex Voltage, Complex Impedance) CombineSources(List<(Complex Voltage, Complex Impedance)> sources)
+    {
+        var shorted = sources.Where(source => IsZero(source.Impedance)).ToArray();
+        if (shorted.Length > 0)
+        {
+            return (shorted.Aggregate(Complex.Zero, (sum, source) => sum + source.Voltage) / shorted.Length, Complex.Zero);
+        }
+        if (sources.Count == 0)
+        {
+            return (Complex.Zero, Complex.Zero);
+        }
+        var admittance = sources.Aggregate(Complex.Zero, (sum, source) => sum + Complex.One / source.Impedance);
+        var current = sources.Aggregate(Complex.Zero, (sum, source) => sum + source.Voltage / source.Impedance);
+        return (current / admittance, Complex.One / admittance);
+    }
+
+    /// <summary>
+    /// How a fork splits what flows into it: by the admittance of its branches; branches with no impedance share
+    /// everything equally.
+    /// </summary>
+    private static Complex[] GetShares(Complex[] impedances)
+    {
+        var shorted = impedances.Count(IsZero);
+        if (shorted > 0)
+        {
+            return impedances.Select(impedance => IsZero(impedance) ? new Complex(1d / shorted, 0) : Complex.Zero).ToArray();
+        }
+        var total = impedances.Aggregate(Complex.Zero, (sum, impedance) => sum + Complex.One / impedance);
+        return IsZero(total)
+            ? impedances.Select(_ => new Complex(1d / impedances.Length, 0)).ToArray()
+            : impedances.Select(impedance => Complex.One / impedance / total).ToArray();
+    }
+
+    /// <summary>
+    /// Each loop point mapped to the point that represents its spot: the point and the points connected on it.
+    /// </summary>
+    private static Dictionary<ConnectionPoint, ConnectionPoint> GetSpots(
+        IReadOnlyList<(ConnectionPoint From, ConnectionPoint To)> paths)
+    {
+        var points = paths.SelectMany(path => new[] { path.From, path.To }).ToHashSet();
+        var spots = new Dictionary<ConnectionPoint, ConnectionPoint>();
+        foreach (var point in points.Where(point => !spots.ContainsKey(point)))
+        {
+            spots[point] = point;
+            var pending = new Stack<ConnectionPoint>([point]);
+            while (pending.TryPop(out var current))
+            {
+                foreach (var connected in current.ConnectionPoints.Where(points.Contains))
+                {
+                    if (spots.TryAdd(connected, point))
+                    {
+                        pending.Push(connected);
+                    }
+                }
+            }
+        }
+        return spots;
+    }
+
+    /// <summary>
+    /// Spots on the way from the Signal spot to the Signal spot of an <see cref="OutputPair"/> in the loop, or null
     /// when the loop has no output.
     /// </summary>
     private static HashSet<ConnectionPoint>? GetMainPoints(ConnectionPoint[] order,
         Dictionary<ConnectionPoint, List<(ElectricalConnection Connection, ConnectionPoint To)>> outgoing,
-        HashSet<ConnectionPoint> returnPoints)
+        HashSet<ConnectionPoint> returnPoints, Dictionary<ConnectionPoint, ConnectionPoint> spots)
     {
         var outputs = outgoing.Values.SelectMany(branches => branches)
-            .Select(branch => branch.Connection.Pair).OfType<OutputPair>().Select(output => output.Point1).ToHashSet();
+            .Select(branch => branch.Connection.Pair).OfType<OutputPair>().Select(output => spots[output.Point1]).ToHashSet();
         if (outputs.Count == 0)
         {
             return null;

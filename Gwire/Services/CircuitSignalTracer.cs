@@ -50,7 +50,8 @@ public static class CircuitSignalTracer
                 if (flow.Role != SignalRole.Level || IsVisible(flow.Start) && IsVisible(flow.End))
                 {
                     AddConnection(connections, reverseFlow, roles, flow, coil,
-                        points.TryGetValue(flow.To, out var toSignal) && toSignal.Role == flow.Role ? toSignal.Spectrum : null);
+                        flow.Role == SignalRole.Level && points.TryGetValue(flow.To, out var toSignal)
+                            && toSignal.Role == SignalRole.Level ? toSignal.Spectrum : null);
                 }
             }
         }
@@ -92,11 +93,17 @@ public static class CircuitSignalTracer
             reverseFlow[key].Add(coil);
             (start, end) = (end, start);
         }
-        // Parallel parts between the same two points share one ribbon. Each of them starts at the
-        // same level, so the ribbon ends at the level of the point they join.
+        // Parallel parts between the same two points share one ribbon. On a level each of them starts at the
+        // same level, so the ribbon ends at the level of the point they join; on a side branch and on the way
+        // back to Ground they carry shares of what flows, so the ribbon carries their sum.
         if (signals.Start.ContainsKey(coil))
         {
-            if (toLevel is { } level)
+            if (flow.Role != SignalRole.Level)
+            {
+                signals.Start[coil] = signals.Start[coil].Combine(start);
+                signals.End[coil] = signals.End[coil].Combine(end);
+            }
+            else if (toLevel is { } level)
             {
                 if (reversed)
                 {

@@ -13,8 +13,8 @@ public sealed record SignalConnection(
     public IReadOnlySet<CoilPair> ReverseFlow { get; init; } = new HashSet<CoilPair>();
 
     /// <summary>
-    /// What each coil's signal means on this connection: a level, what a side branch takes from the output, or the way
-    /// back to Ground (no level).
+    /// What each coil's signal means on this connection: a level, what a side branch diverts from the output, or what
+    /// flows back to Ground.
     /// </summary>
     public IReadOnlyDictionary<CoilPair, SignalRole> Roles { get; init; } = new Dictionary<CoilPair, SignalRole>();
 

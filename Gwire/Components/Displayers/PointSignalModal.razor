@@ -10,7 +10,7 @@
                     <strong>@Point.Owner.Name · @(string.IsNullOrWhiteSpace(Point.Label) ? "Unnamed point" : Point.Label)</strong>
                     <button type="button" class="btn-close" aria-label="Close point signal" @onclick="OnClose"></button>
                 </div>
-                @if (Signals is { Count: > 0 } signals)
+                @if (PointSignals.TryGetValue(Point, out var signals) && signals.Count > 0)
                 {
                     var levels = signals.Values.Where(signal => signal.Role == SignalRole.Level).Select(signal => signal.Spectrum).ToArray();
                     var combined = levels.Aggregate(default(SignalSpectrum), (result, spectrum) => result.Combine(spectrum));
@@ -31,21 +31,14 @@
                                         <th scope="row" class="fw-normal">
                                             <span class="signal-color me-1" style="background-color: @coil.Color" aria-hidden="true"></span>
                                             @coil.Point1.Owner.Name · @coil.Name
-                                            @if (signal.Role == SignalRole.Taken)
+                                            @if (signal.Role != SignalRole.Level)
                                             {
-                                                <div class="small text-body-secondary">Taken from output</div>
+                                                <div class="small text-body-secondary">@(signal.Role == SignalRole.Diverted ? "Diverted from output" : "Return to ground")</div>
                                             }
                                         </th>
-                                        @if (signal.Role == SignalRole.Return)
-                                        {
-                                            <td colspan="3" class="text-end text-nowrap text-body-secondary">Return to ground</td>
-                                        }
-                                        else
-                                        {
-                                            <td class="text-end text-nowrap" style="@GetDecibelStyle(signal.Spectrum.Bass)">@FormatDecibels(signal.Spectrum.Bass)</td>
-                                            <td class="text-end text-nowrap" style="@GetDecibelStyle(signal.Spectrum.Mids)">@FormatDecibels(signal.Spectrum.Mids)</td>
-                                            <td class="text-end text-nowrap" style="@GetDecibelStyle(signal.Spectrum.Treble)">@FormatDecibels(signal.Spectrum.Treble)</td>
-                                        }
+                                        <td class="text-end text-nowrap" style="@GetDecibelStyle(signal.Spectrum.Bass)">@FormatDecibels(signal.Spectrum.Bass)</td>
+                                        <td class="text-end text-nowrap" style="@GetDecibelStyle(signal.Spectrum.Mids)">@FormatDecibels(signal.Spectrum.Mids)</td>
+                                        <td class="text-end text-nowrap" style="@GetDecibelStyle(signal.Spectrum.Treble)">@FormatDecibels(signal.Spectrum.Treble)</td>
                                     </tr>
                                 }
                             </tbody>

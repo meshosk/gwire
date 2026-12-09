@@ -19,9 +19,14 @@ public record ElectricalConnection(ConnectionPoint From, ConnectionPoint To, Con
     /// Share of the signal this element passes from one of its points to the other, given the
     /// impedance from its output to Ground: Z_after / (Z + Z_after). Wires pass everything.
     /// </summary>
-    public Complex GetTransfer(double frequency, Complex impedanceAfter)
+    public Complex GetTransfer(double frequency, Complex impedanceAfter) =>
+        GetTransfer(GetImpedance(frequency) ?? Complex.Zero, impedanceAfter);
+
+    /// <summary>
+    /// Share of the signal an impedance passes, given the impedance after it: Z_after / (Z + Z_after).
+    /// </summary>
+    public static Complex GetTransfer(Complex impedance, Complex impedanceAfter)
     {
-        var impedance = GetImpedance(frequency) ?? Complex.Zero;
         if (impedance.Magnitude < 1e-9)
         {
             return Complex.One;

@@ -34,10 +34,14 @@ Pipeline, all in `Gwire/Services`, called once per render by `CircuitSignalRende
 3. `SignalPathFinder.FindConnections(coil, network)` finds every connection on a simple
    path between the coil's Signal point and its Ground point (the coil's loop). No path
    means the coil is not heard and is skipped. `SignalPathOrientation.Rank` orders the
-   loop points from Signal to Ground (st-numbering).
+   loop from Signal to Ground (st-numbering).
 4. `SignalPropagation.Calculate` spreads the signal along the ranked loop (rules below)
    using each part's `GetImpedance(frequency)` for 120 Hz, 1 kHz, and 5 kHz. No system of
-   equations is solved. It returns a `PointSignal` (role and spectrum) for every loop point
+   equations is solved. Points connected on one spot (a point and its `ConnectionPoints`)
+   are one node of the calculation: ranking, forks and joins work on spots, connections
+   within one spot carry nothing, and every point of a spot gets the spot's value. Otherwise
+   the 0 Ω links between the points of a spot would form loops that split branches wrongly
+   and could turn a cable backwards. It returns a `PointSignal` (role and spectrum) for every loop point
    and a `SignalFlow` (start and end value in spreading direction, and its `SignalRole`)
    for every loop connection.
 5. `CircuitSignalTracer` turns this into `SignalTraceResult`: per-connection signals per
@@ -72,30 +76,40 @@ capacitors) this matches a full nodal calculation; only joins are approximate.
    admittance 1 / (Z_before + Z_part); if a branch has no impedance, only such branches
    count. Z_before of the join is the parallel of those branch impedances.
 7. **Return path:** points with Z_after = 0 (wired to Ground) are the way back to the
-   coil's Ground. A part that ends there keeps its input level. Connections between return
-   points carry no level (`SignalRole.Return`): they are drawn at a fixed width
-   (`ReturnWidth`) in the coil color, and the popup says "Return to ground".
+   coil's Ground. A part that ends there keeps its input level. The return path
+   (`SignalRole.Return`) carries what flows into it (rule 9) and is drawn with that ribbon
+   over a solid line of at least `ReturnWidth` in the coil color, so the wiring stays
+   visible; the popup labels it "Return to ground".
 8. **Dead-end branches** and dangling loops are ignored: only the coil's loop from Signal
    to Ground is drawn.
 9. **Output, main path and side branches.** When the loop contains an `OutputPair`, the
    connections on the way from the Signal point to an output's Signal point (and the output
-   itself) are the main path and keep their level (`SignalRole.Level`). Every other branch
-   hanging on a main path point is a side branch (`SignalRole.Taken`): the whole branch, up
-   to and including its point on Ground, carries how much it lowers the output, the level of
-   its main path point with the branch ÷ without it (Z_th of that point is the circuit before
-   it with the point's other branches in parallel). Inside a side branch nothing splits;
-   where side branches meet, the one that takes most wins. Without an output, everything is
-   a level as before.
+   itself) are the main path (`SignalRole.Level`). Every other branch hanging on a main path
+   point is a side branch (`SignalRole.Diverted`). The main path is spread **forward only**,
+   so a value changes only where something changes it, never because of what comes later
+   (rules 2, 4 and 6 above apply only without an output):
+   - each main point sees the circuit before it as a source (voltage and impedance, starting
+     with the coil) and only the main path after it (Z_main, side branches left out);
+   - a part lowers the level by Z_main(To) / (Z_part + Z_main(To)); parallel parts to the
+     same spot act as one impedance (also for the source passed on);
+   - at a point with side branches, the level drops from "without them" to "with them"; the
+     side branches take that difference (split by admittance), and the source passed on
+     includes them. A tone capacitor at the output shows its effect at the point it hangs on;
+   - joined routes combine their sources (Millman). The output gets the real level.
+   Side branches and the return path carry what flows into them, like
+   currents: a side branch starts with what it diverts, a level part that ends on Ground
+   adds its level, a fork splits by admittance (branches with no impedance share equally)
+   and a join adds up (phasors). Without an output, everything off the return path is a
+   level as before.
 10. **Display in decibels**, the scale on which the ear hears changes
    (`SignalSpectrum.ToDecibels`). A level ribbon is full at 0 dB and empty at
    `SignalSpectrum.SilentDecibels` (-40 dB, masked by the other bands and not heard); a side
-   branch ribbon is wider the more it takes, on the same scale. The popup shows dB per band
-   ("Taken from output" for side branches, "Combined signal" only over levels); a value
-   turns red gradually from `FaintDecibels` (-30 dB) to fully red at -40 dB. A point that only
-   returns to Ground shows the values of the points connected to it (a cable end on a
-   capacitor pin shows what the capacitor takes). Levels below `MinimumVisibleLevel` (the silent -40 dB) are not drawn, and
+   branch ribbon uses the same scale for what it diverts. The popup shows dB per band
+   ("Diverted from output" for side branches, "Combined signal" only over levels); a value
+   turns red gradually from `FaintDecibels` (-30 dB) to fully red at -40 dB. Levels below `MinimumVisibleLevel` (the silent -40 dB) are not drawn, and
    a level connection is drawn only when both of its ends are above it. Parallel parts
-   between the same two points share one ribbon that ends at the value of their end point.
+   between the same two points share one ribbon: on a level it ends at the level of their end
+   point, on a side branch or the return path it carries the sum of their flows.
    Levels can exceed 0 dB near the coil's resonance; the ribbon width is capped there.
 11. The flow animation runs in the spreading direction, from Signal toward Ground.
 
