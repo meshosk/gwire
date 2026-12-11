@@ -12,6 +12,11 @@
 - Do not restore intentionally removed code, and do not rename or revert the user's names and edits.
 - Before editing, read the current files and note their state; when reverting, undo only your own changes. Before finishing, check that every changed behavior was authorized.
 
+## Gwire MCP server
+
+- `.mcp.json` registers the `gwire` MCP server (`http://127.0.0.1:5190/mcp`). Its tools search the parts catalog and build and test schemes in the running app.
+- The tools work only while the user runs the server (VS Code task **Gwire: MCP server**) and the robot button in the app is on; otherwise they report that the app is not connected. See [aidoc/mcp-bridge.md](aidoc/mcp-bridge.md).
+
 ## Building
 
 - Do not build on your own; ask first. When approved, verify with `dotnet build gwire.slnx --no-restore`.

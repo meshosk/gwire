@@ -1,5 +1,6 @@
 ﻿@inherits LayoutComponentBase
 @using Microsoft.AspNetCore.Components.Sections
+@using Gwire.Services
 
 <div class="app-shell" inert="@(showRepositoryLoading ? string.Empty : null)">
     <header class="app-toolbar border-bottom bg-body-tertiary px-2 py-2" aria-label="Main toolbar">
@@ -11,6 +12,12 @@
                 <i class="fa-solid fa-microchip" aria-hidden="true"></i>
             </NavLink>
         </nav>
+        <div class="ai-bridge border-end pe-2">
+            <button type="button" class="btn btn-sm @AiBridgeButtonClass" @onclick="AiBridge.ToggleAsync"
+                    aria-pressed="@(AiBridge.Status == AiBridgeStatus.Off ? "false" : "true")" title="@AiBridgeTitle" aria-label="@AiBridgeTitle">
+                <i class="fa-solid fa-robot" aria-hidden="true"></i>
+            </button>
+        </div>
         <div class="editor-toolbar-content">
             <SectionOutlet SectionName="editor-toolbar" />
         </div>

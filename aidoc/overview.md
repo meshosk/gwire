@@ -10,12 +10,13 @@ Live app: https://meshosk.github.io/gwire/ (deployed from `main`).
 
 ## Solution
 
-`gwire.slnx` contains two projects:
+`gwire.slnx` contains three projects:
 
 | Project | What it is |
 | --- | --- |
 | `Gwire/Gwire.csproj` | The app. Blazor WebAssembly (`Microsoft.NET.Sdk.BlazorWebAssembly`), `net10.0`, nullable and implicit usings enabled, service worker for offline use. |
 | `Server/Server.csproj` | A tiny ASP.NET Core host that serves the client files for Visual Studio debugging. It has no API. Do not add server logic here; the deployed app is static. |
+| `Gwire.Mcp/Gwire.Mcp.csproj` | Local MCP server for AI clients (HTTP at `/mcp`) with a WebSocket the app connects to through the AI bridge button. Not deployed. See [mcp-bridge.md](mcp-bridge.md). |
 
 `Desktop/` is an Electron wrapper (not part of the solution) that bundles the published
 client. See [build-and-deploy.md](build-and-deploy.md).
@@ -34,7 +35,7 @@ client. See [build-and-deploy.md](build-and-deploy.md).
 | `Components/Tabs/` | `BootstrapTabs` / `BootstrapTab` wrapper used by the part editor. |
 | `Components/` (root) | `PartSvgBackground` (part editor canvas: grid, artwork, crop rectangle), `SvgBackground` (part artwork), `Fieldset` (collapsible fieldset used by the part editor sidebar), `TagPicker` (tag selection with suggestions, used by both editors). |
 | `Models/` | Domain model and editor state. `Models/Base/` holds the abstract part, points, states, and the abstract `ConnectionPair`. `Models/Pairs/` holds its subclasses (including `Potentiometer`), coil enums, and `SourceGroundPair`. `Models/Signal/` holds the signal spectrum and trace result types. See [domain-model.md](domain-model.md). |
-| `Services/` | Injectable services (catalog, messages, confirmation, undo/redo, editor state, PDF export) and the static signal-calculation classes. |
+| `Services/` | Injectable services (catalog, messages, confirmation, undo/redo, editor state, PDF export, AI bridge in `Services/AiBridge/`) and the static signal-calculation classes. |
 | `UndoRedo/` | `IUndoableAction`, history ids, and one class per undoable scheme action. |
 | `Serialization/` | JSON import/export for parts and schemes. |
 | `Extensions/` | Small LINQ helpers. |

@@ -27,6 +27,9 @@ public partial class SchemeEditor : ComponentBase, IAsyncDisposable
     [Inject]
     private IJSRuntime JS { get; set; } = default!;
 
+    [Inject]
+    private AiBridgeService AiBridge { get; set; } = default!;
+
     [CascadingParameter(Name = "ReloadRepository")]
     public EventCallback ReloadRepository { get; set; }
 
@@ -54,6 +57,7 @@ public partial class SchemeEditor : ComponentBase, IAsyncDisposable
             GwireParts.CreatePartSearchOptions("Add part"), EventCallback.Factory.Create(this, StateHasChanged));
         editorContext.History.Changed += HandleHistoryChanged;
         GwireParts.Changed += HandleRepositoryChanged;
+        AiBridge.CommandExecuted += StateHasChanged;
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -150,6 +154,7 @@ public partial class SchemeEditor : ComponentBase, IAsyncDisposable
     {
         editorContext.History.Changed -= HandleHistoryChanged;
         GwireParts.Changed -= HandleRepositoryChanged;
+        AiBridge.CommandExecuted -= StateHasChanged;
         if (shortcutReference is not null)
         {
             await JS.InvokeVoidAsync("gwire.disableSchemePan", editorContext.EditorElement);

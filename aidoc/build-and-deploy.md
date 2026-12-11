@@ -25,6 +25,8 @@ prior restore. There is no test project, so the build is the only automated chec
   `Gwire` project is enough otherwise.
 - The service worker is not registered on localhost, so caching does not interfere with
   development.
+- AI clients: start the VS Code task **Gwire: MCP server**, Claude Code connects through `.mcp.json`,
+  then turn on the robot button in the app header. See [mcp-bridge.md](mcp-bridge.md#running).
 
 ## GitHub Pages
 

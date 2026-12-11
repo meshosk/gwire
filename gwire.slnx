@@ -8,5 +8,6 @@
   </Folder>
   <Project Path="Server/Server.csproj" Id="fb3b01dc-3b4d-4f13-93c5-ddb962cbe50a" />
   <Project Path="Gwire/Gwire.csproj" />
+  <Project Path="Gwire.Mcp/Gwire.Mcp.csproj" />
 
 </Solution>

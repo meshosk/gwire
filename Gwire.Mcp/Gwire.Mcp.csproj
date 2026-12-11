@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="ModelContextProtocol.AspNetCore" Version="2.4.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The part definition of create_part is shared with the app, so both read the same shape. -->
+    <Compile Include="..\Gwire\Services\AiBridge\AiPartDefinition.cs" Link="AiPartDefinition.cs" />
+  </ItemGroup>
+
+</Project>

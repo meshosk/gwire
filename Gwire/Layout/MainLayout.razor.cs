@@ -5,7 +5,7 @@ using System.Text.Json;
 
 namespace Gwire.Layout;
 
-public partial class MainLayout
+public partial class MainLayout : IDisposable
 {
     private bool canUseApp;
     private bool showRepositoryLoading = true;
@@ -16,6 +16,25 @@ public partial class MainLayout
 
     [Inject]
     private ILogger<MainLayout> Logger { get; set; } = default!;
+
+    [Inject]
+    private AiBridgeService AiBridge { get; set; } = default!;
+
+    private string AiBridgeButtonClass => AiBridge.Status switch
+    {
+        AiBridgeStatus.Connected => "btn-success",
+        AiBridgeStatus.Connecting => "btn-outline-warning",
+        _ => "btn-outline-secondary"
+    };
+
+    private string AiBridgeTitle => AiBridge.Status switch
+    {
+        AiBridgeStatus.Connected => "AI bridge: connected to the Gwire MCP server (click to disconnect)",
+        AiBridgeStatus.Connecting => "AI bridge: waiting for the Gwire MCP server (click to stop)",
+        _ => "AI bridge: off (click to connect to the Gwire MCP server)"
+    };
+
+    protected override void OnInitialized() => AiBridge.Changed += StateHasChanged;
 
     private async Task LoadRepositoryAsync()
     {
@@ -52,4 +71,6 @@ public partial class MainLayout
         canUseApp = true;
         showRepositoryLoading = false;
     }
+
+    public void Dispose() => AiBridge.Changed -= StateHasChanged;
 }

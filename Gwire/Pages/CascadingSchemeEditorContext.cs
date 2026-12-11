@@ -1,5 +1,6 @@
 using Gwire.Components.Dialogs.SearchDialog;
 using Gwire.Models;
+using Gwire.Models.Pairs;
 using Gwire.Services;
 using Gwire.UndoRedo;
 using Gwire.UndoRedo.Actions;
@@ -35,6 +36,12 @@ public class CascadingSchemeEditorContext(SchemeEditorState state, UndoRedoServi
     /// <summary>Whether the "Add part" search dialog is shown.</summary>
     public bool PartSearchIsShown { get; set; }
 
+    /// <summary>Whether the history has entries or the scheme name, description, or tags differ from when the scheme was set.</summary>
+    public bool HasUnsavedChanges => History.HasEntries
+        || State.Circuit.Name != State.UnchangedSchemeDetails.Name
+        || State.Circuit.Description != State.UnchangedSchemeDetails.Description
+        || !State.Circuit.Tags.SequenceEqual(State.UnchangedSchemeDetails.Tags);
+
     /// <summary>
     /// Applies the action and records it as one undoable change. Does nothing while the history is frozen.
     /// </summary>
@@ -58,6 +65,26 @@ public class CascadingSchemeEditorContext(SchemeEditorState state, UndoRedoServi
     {
         change(State);
         return changed.InvokeAsync();
+    }
+
+    /// <summary>
+    /// Replaces the scheme (new, imported, opened from the repository, or created by the AI bridge), clears the history,
+    /// and resets the measurement pair, the analysis overlays, and the selection.
+    /// </summary>
+    public Task SetCircuit(Circuit circuit, string? repositorySchemeFile)
+    {
+        History.Clear();
+        return ChangeState(state =>
+        {
+            state.Circuit = circuit;
+            state.RepositorySchemeFile = repositorySchemeFile;
+            state.UnchangedSchemeDetails = (circuit.Name, circuit.Description, circuit.Tags.ToArray());
+            state.SourceGroundPairs.Clear();
+            state.SourceGroundPairs.Add(new SourceGroundPair());
+            state.ShowSourceGroundPair = false;
+            state.ShowSignalMode = false;
+            state.SelectedPart = null;
+        });
     }
 
     /// <summary>Adds a cable (toolbar, canvas context menu).</summary>

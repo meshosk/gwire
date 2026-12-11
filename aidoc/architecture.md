@@ -1,7 +1,9 @@
 # Architecture
 
 Gwire is a single-page Blazor WebAssembly app. All logic runs in the browser. The only
-network traffic is reading the parts catalog (and chosen schemes) from GitHub raw files.
+network traffic is reading the parts catalog (and chosen schemes) from GitHub raw files, and,
+when the user turns on the AI bridge, a WebSocket to the local Gwire MCP server
+([mcp-bridge.md](mcp-bridge.md)).
 
 ## Startup
 
@@ -17,6 +19,8 @@ WebAssembly, scoped means one instance for the whole app session):
 | `UndoRedoService` | Independent undo/redo histories keyed by `HistoryIds`. See [undo-redo.md](undo-redo.md). |
 | `EditorStateService` | Holds `SchemeEditorState` and `PartEditorState` so both editors keep their document, selection, zoom, etc. when the user navigates between pages. |
 | `SchemePdfExporter` | Calls `gwire.exportSchemePdf` in JavaScript. |
+| `AiBridgeCommands` | Executes the AI bridge tools on the catalog and the scheme through the existing actions. See [mcp-bridge.md](mcp-bridge.md). |
+| `AiBridgeService` | Connects to the local Gwire MCP server while the header's robot button is on and passes each request to `AiBridgeCommands`. |
 
 When adding a service, register it in `Program.cs` the same way and inject it with
 `[Inject]` in the component's code-behind.

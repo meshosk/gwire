@@ -22,11 +22,13 @@ Working rules for agents (scope, approval, building, style) are in
 | JavaScript interop | add or change scripts in `wwwroot/js`, keyboard shortcuts, or `[JSInvokable]` callbacks | [js-interop.md](js-interop.md) |
 | Vendored libraries | add or update Bootstrap, Font Awesome, Material Design Icons, or jsPDF | [vendored-libraries.md](vendored-libraries.md) |
 | Build, run, and deploy | need to build, debug, publish to GitHub Pages, or package the desktop app | [build-and-deploy.md](build-and-deploy.md) |
+| AI bridge and MCP server | change the `Gwire.Mcp` server, the AI bridge button, or the tools an AI client can call | [mcp-bridge.md](mcp-bridge.md) |
 
 ## Quick facts
 
 - .NET 10 Blazor WebAssembly client only (`Gwire/`). There is no backend API; the
-  `Server/` project is just a local static host for debugging.
+  `Server/` project is just a local static host for debugging. `Gwire.Mcp/` is a separate local
+  MCP server for AI clients that the app connects to over a WebSocket ([mcp-bridge.md](mcp-bridge.md)).
 - UI: Bootstrap 5.3.3, Font Awesome Free 7.3.1, and Material Design Icons 7.4.47 (`lib/mdi`, only the woff2 font, used for electronic symbols), all vendored in `Gwire/wwwroot/lib`.
 - Diagrams are rendered as SVG by Razor components; a few browser features use small
   JavaScript files in `Gwire/wwwroot/js` under the `window.gwire` namespace.

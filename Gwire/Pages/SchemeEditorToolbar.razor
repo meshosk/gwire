@@ -57,7 +57,7 @@
             </button>
         </div>
         <button type="button" class="btn btn-sm btn-outline-primary ms-auto" @onclick="ShowShareLink"
-                disabled="@(State.RepositorySchemeFile is null || HasUnsavedChanges || Context.History.IsFrozen)" title="Generate share link" aria-label="Generate share link">
+                disabled="@(State.RepositorySchemeFile is null || Context.HasUnsavedChanges || Context.History.IsFrozen)" title="Generate share link" aria-label="Generate share link">
             <i class="fa-solid fa-share-nodes" aria-hidden="true"></i>
         </button>
         <a class="btn btn-sm btn-outline-primary ms-2" href="https://github.com/meshosk/gwire/wiki/"

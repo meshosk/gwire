@@ -1,6 +1,5 @@
 using Gwire.Components.Dialogs.SearchDialog;
 using Gwire.Models;
-using Gwire.Models.Pairs;
 using Gwire.Serialization;
 using Gwire.Services;
 using Microsoft.AspNetCore.Components;
@@ -53,11 +52,6 @@ public partial class SchemeEditorToolbar : IAsyncDisposable
 
     private int ZoomPercentage => (int)MathF.Round(State.Zoom * 100);
 
-    private bool HasUnsavedChanges => Context.History.HasEntries
-        || State.Circuit.Name != State.UnchangedSchemeDetails.Name
-        || State.Circuit.Description != State.UnchangedSchemeDetails.Description
-        || !State.Circuit.Tags.SequenceEqual(State.UnchangedSchemeDetails.Tags);
-
     private readonly CancellationTokenSource disposeCancellation = new();
 
     private string? shareLink;
@@ -89,7 +83,7 @@ public partial class SchemeEditorToolbar : IAsyncDisposable
 
     private void HandleRepositoryChanged() => StateHasChanged();
 
-    private async Task<bool> ConfirmDiscardChangesAsync() => !HasUnsavedChanges ||
+    private async Task<bool> ConfirmDiscardChangesAsync() => !Context.HasUnsavedChanges ||
         await ConfirmationService.ShowAsync("Unsaved changes",
             "This scheme has unsaved changes. Do you want to discard them and continue?") == ConfirmationResult.YES;
 
@@ -113,23 +107,7 @@ public partial class SchemeEditorToolbar : IAsyncDisposable
             return;
         }
 
-        await SetCircuit(new Circuit(), null);
-    }
-
-    private Task SetCircuit(Circuit circuit, string? repositorySchemeFile)
-    {
-        Context.History.Clear();
-        return Context.ChangeState(state =>
-        {
-            state.Circuit = circuit;
-            state.RepositorySchemeFile = repositorySchemeFile;
-            state.UnchangedSchemeDetails = (circuit.Name, circuit.Description, circuit.Tags.ToArray());
-            state.SourceGroundPairs.Clear();
-            state.SourceGroundPairs.Add(new SourceGroundPair());
-            state.ShowSourceGroundPair = false;
-            state.ShowSignalMode = false;
-            state.SelectedPart = null;
-        });
+        await Context.SetCircuit(new Circuit(), null);
     }
 
     private Task ImportSchemeAsync(InputFileChangeEventArgs eventArgs) =>
@@ -170,7 +148,7 @@ public partial class SchemeEditorToolbar : IAsyncDisposable
             return;
         }
 
-        await SetCircuit(circuit, repositorySchemeFile);
+        await Context.SetCircuit(circuit, repositorySchemeFile);
         await JS.InvokeVoidAsync("gwire.fitSchemeContent", Context.EditorElement);
         MessageService.Show("Scheme imported", "Scheme imported successfully.", MessageType.Success);
     }

@@ -21,8 +21,9 @@ Route `/scheme-editor`. Files in `Gwire/Pages/`, plus the renderers in `Gwire/Co
 - The selected item is drawn last (`OrderBy(ReferenceEquals(part, SelectedPart))`) so it
   is on top.
 - Before replacing the current scheme (new, import, open from catalog) the page calls
-  `ConfirmDiscardChangesAsync()`, which asks only when there are history entries or
-  changed details.
+  `ConfirmDiscardChangesAsync()`, which asks only when `CascadingSchemeEditorContext.HasUnsavedChanges`
+  (history entries or changed details). The scheme is then replaced with
+  `CascadingSchemeEditorContext.SetCircuit`, which the AI bridge's `new_scheme` uses too.
 
 The document and view settings live in `EditorStateService.SchemeEditor`
 (`SchemeEditorState`), not in page fields. See [architecture.md](architecture.md#state-that-survives-navigation).
