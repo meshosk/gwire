@@ -37,6 +37,12 @@
                         <option value="@polarity">@polarity</option>
                     }
                 </select>
+                <label class="form-label" for="coil-resistance">Resistance (kΩ)</label>
+                <input id="coil-resistance" type="number" min="0" step="any" class="form-control mb-3"
+                       @bind:get="@(coil.Resistance / 1e3)" @bind:set="value => Context.ChangeModel(editor => coil.Resistance = value * 1e3)" />
+                <label class="form-label" for="coil-inductance">Inductance (H)</label>
+                <input id="coil-inductance" type="number" min="0" step="any" class="form-control mb-3"
+                       @bind:get="coil.Inductance" @bind:set="value => Context.ChangeModel(editor => coil.Inductance = value)" />
                 <label class="form-label" for="coil-color">Signal color</label>
                 <input id="coil-color" type="color" class="form-control form-control-color mb-3" @bind:get="coil.Color"
                        @bind:set="value => Context.ChangeModel(editor => coil.Color = value)" />

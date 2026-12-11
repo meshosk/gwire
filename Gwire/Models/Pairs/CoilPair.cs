@@ -27,11 +27,19 @@ public sealed class CoilPair : ConnectionPair
 
     public CoilPolarity Polarity { get; set; } = CoilPolarity.North;
 
-    // All coils share one typical single-coil pickup in this illustrative model.
-    private const double Resistance = 6_000;
-    private const double Inductance = 2.5;
+    /// <summary>
+    /// DC resistance of the winding in ohms; defaults to a typical single coil.
+    /// </summary>
+    public double Resistance { get; set; } = 6_000;
 
-    public override Complex? GetImpedance(double frequency) => new Complex(Resistance, 2 * Math.PI * frequency * Inductance);
+    /// <summary>
+    /// Inductance of the winding in henries; defaults to a typical single coil.
+    /// </summary>
+    public double Inductance { get; set; } = 2.5;
+
+    public override Complex? GetImpedance(double frequency) =>
+        double.IsFinite(Resistance) && Resistance >= 0 && double.IsFinite(Inductance) && Inductance >= 0
+            ? new Complex(Resistance, 2 * Math.PI * frequency * Inductance) : null;
 
     public override IReadOnlyList<ConnectionPoint> GetPoints() => [Point1, Point2];
 
