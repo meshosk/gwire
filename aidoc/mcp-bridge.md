@@ -46,7 +46,7 @@ Files in `Gwire/Services/AiBridge/` (namespace `Gwire.Services`). `AiBridgeServi
 the command classes (`CommonCommands`, `PartCommands`, `SchemeCommands`) itself and passes them the services they
 need, so they are not registered.
 
-- The robot button (`Components/AiBridgeButton`, in both editor toolbars before Help and Support) turns `AiBridgeService` on or off. While on, it tries
+- The robot button (`Components/AiBridgeButton`, first in both editor toolbars, before New scheme / New part) turns `AiBridgeService` on or off. While on, it tries
   to connect every second and reconnects after a lost connection; the button shows
   `AiBridgeConnectionStatus` (off / connecting / connected). Each failed attempt logs a WebSocket error in the
   browser console; that is expected while the server is not running.

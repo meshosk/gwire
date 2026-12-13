@@ -2,6 +2,7 @@
 
 <div class="scheme-editor-toolbar" aria-label="Scheme editor toolbar">
     <div class="scheme-editor-toolbar-actions d-flex flex-wrap align-items-center">
+        <AiBridgeButton Class="me-2" />
         <button type="button" class="btn btn-sm btn-outline-primary me-2" @onclick="NewScheme" disabled="@Context.History.IsFrozen" title="New scheme" aria-label="New scheme">
             <i class="fa-solid fa-file-circle-plus" aria-hidden="true"></i>
         </button>
@@ -60,7 +61,6 @@
                 disabled="@(State.RepositorySchemeFile is null || Context.HasUnsavedChanges || Context.History.IsFrozen)" title="Generate share link" aria-label="Generate share link">
             <i class="fa-solid fa-share-nodes" aria-hidden="true"></i>
         </button>
-        <AiBridgeButton Class="ms-2" />
         <a class="btn btn-sm btn-outline-primary ms-2" href="https://github.com/meshosk/gwire/wiki/"
            target="_blank" rel="noopener noreferrer" title="Help" aria-label="Help (opens in a new tab)">
             <i class="fa-solid fa-circle-question" aria-hidden="true"></i>
