@@ -61,6 +61,12 @@ public class Potentiometer : ConnectionPair
         }
     }
 
+    public override void CopyValuesFrom(ConnectionPair source)
+    {
+        var values = (Potentiometer)source;
+        Resistance = values.Resistance;
+    }
+
     public override ConnectionPair Clone(IReadOnlyDictionary<ConnectionPoint, ConnectionPoint> clonedPoints)
     {
         var clone = (Potentiometer)MemberwiseClone();

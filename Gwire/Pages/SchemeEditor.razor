@@ -40,6 +40,7 @@
                                     OnDelete="() => DeletePart(part)"
                                     OnDuplicate="() => DuplicatePart(part)"
                                     OnEditText="value => editedTextPart = value"
+                                    OnEditValues="value => editedValuesPart = value"
                                                      @bind-IsSelected:get="ReferenceEquals(part, State.SelectedPart)"
                                                      @bind-IsSelected:set="value => SetPartSelection(part, value)" />
                             }
@@ -80,6 +81,7 @@
     </SvgContextMenu>
 
     <PartTextDialog @bind-Part="editedTextPart" />
+    <PartValuesDialog @bind-Part="editedValuesPart" />
 
     <SearchDialog Options="editorContext.PartSearchOptions" @bind-Visible="editorContext.PartSearchIsShown" />
 </CascadingValue>

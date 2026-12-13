@@ -43,6 +43,7 @@ public partial class SchemeEditor : ComponentBase, IAsyncDisposable
     private SchemeEditorState State => EditorStateService.SchemeEditor;
 
     private CircuitPart? editedTextPart;
+    private CircuitPart? editedValuesPart;
 
     /// <summary>
     /// Cascaded to the toolbar, the details panel, the renderers and the dialogs. Its <see cref="CascadingSchemeEditorContext.ChangeState"/>

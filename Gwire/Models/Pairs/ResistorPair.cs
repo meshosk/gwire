@@ -35,6 +35,12 @@ public sealed class ResistorPair : ConnectionPair
         }
     }
 
+    public override void CopyValuesFrom(ConnectionPair source)
+    {
+        var values = (ResistorPair)source;
+        Resistance = values.Resistance;
+    }
+
     public override ConnectionPair Clone(IReadOnlyDictionary<ConnectionPoint, ConnectionPoint> clonedPoints)
     {
         var clone = (ResistorPair)MemberwiseClone();

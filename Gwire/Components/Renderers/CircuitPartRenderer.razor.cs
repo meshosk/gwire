@@ -46,6 +46,9 @@ public partial class CircuitPartRenderer : ComponentBase, IDisposable
     [Parameter]
     public EventCallback<CircuitPart> OnEditText { get; set; }
 
+    [Parameter]
+    public EventCallback<CircuitPart> OnEditValues { get; set; }
+
     protected virtual bool UsesPointRenderer => true;
 
     protected virtual Point PartPosition => CircuitPart.SchemePosition;

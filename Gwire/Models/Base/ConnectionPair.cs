@@ -46,4 +46,14 @@ public abstract class ConnectionPair
     /// Clones the element and maps its terminals to the cloned points of the part.
     /// </summary>
     public abstract ConnectionPair Clone(IReadOnlyDictionary<ConnectionPoint, ConnectionPoint> clonedPoints);
+
+    /// <summary>
+    /// A copy that keeps this pair's own points; it holds the pair's values, for example as a draft or for undo.
+    /// </summary>
+    public ConnectionPair CopyWithSamePoints() => Clone(GetPoints().ToDictionary(point => point, point => point));
+
+    /// <summary>
+    /// Copies the values a scheme can change (resistance, capacitance, …) from a pair of the same type.
+    /// </summary>
+    public abstract void CopyValuesFrom(ConnectionPair source);
 }

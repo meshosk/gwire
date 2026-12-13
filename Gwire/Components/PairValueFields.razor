@@ -1,0 +1,33 @@
+@using Gwire.Models.Pairs
+
+@switch (Pair)
+{
+    case CoilPair coil:
+        <label class="form-label" for="@($"{idPrefix}-resistance")">Resistance (kΩ)</label>
+        <input id="@($"{idPrefix}-resistance")" type="number" min="0" step="any" class="form-control mb-3"
+               @bind:get="@(coil.Resistance / 1e3)" @bind:set="value => OnChange.InvokeAsync(() => coil.Resistance = value * 1e3)" />
+        <label class="form-label" for="@($"{idPrefix}-inductance")">Inductance (H)</label>
+        <input id="@($"{idPrefix}-inductance")" type="number" min="0" step="any" class="form-control mb-3"
+               @bind:get="coil.Inductance" @bind:set="value => OnChange.InvokeAsync(() => coil.Inductance = value)" />
+        break;
+    case ResistorPair resistor:
+        <label class="form-label" for="@($"{idPrefix}-resistance")">Resistance (kΩ)</label>
+        <input id="@($"{idPrefix}-resistance")" type="number" min="0" step="any" class="form-control mb-3"
+               @bind:get="@(resistor.Resistance / 1e3)" @bind:set="value => OnChange.InvokeAsync(() => resistor.Resistance = value * 1e3)" />
+        break;
+    case CapacitorPair capacitor:
+        <label class="form-label" for="@($"{idPrefix}-capacitance")">Capacitance (nF)</label>
+        <input id="@($"{idPrefix}-capacitance")" type="number" min="0" step="any" class="form-control mb-3"
+               @bind:get="@(capacitor.Capacitance * 1e9)" @bind:set="value => OnChange.InvokeAsync(() => capacitor.Capacitance = value / 1e9)" />
+        break;
+    case OutputPair output:
+        <label class="form-label" for="@($"{idPrefix}-input-impedance")">Input impedance (kΩ)</label>
+        <input id="@($"{idPrefix}-input-impedance")" type="number" min="0" step="any" class="form-control mb-3"
+               @bind:get="@(output.InputImpedance / 1e3)" @bind:set="value => OnChange.InvokeAsync(() => output.InputImpedance = value * 1e3)" />
+        break;
+    case Potentiometer potentiometer:
+        <label class="form-label" for="@($"{idPrefix}-resistance")">Total resistance (kΩ)</label>
+        <input id="@($"{idPrefix}-resistance")" type="number" class="form-control mb-3" min="0.001" step="any" required
+               @bind:get="@(potentiometer.Resistance / 1000)" @bind:set="value => OnChange.InvokeAsync(() => potentiometer.Resistance = value * 1000)" />
+        break;
+}

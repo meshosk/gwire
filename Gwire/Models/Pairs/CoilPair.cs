@@ -51,6 +51,13 @@ public sealed class CoilPair : ConnectionPair
         }
     }
 
+    public override void CopyValuesFrom(ConnectionPair source)
+    {
+        var values = (CoilPair)source;
+        Resistance = values.Resistance;
+        Inductance = values.Inductance;
+    }
+
     public override ConnectionPair Clone(IReadOnlyDictionary<ConnectionPoint, ConnectionPoint> clonedPoints)
     {
         var clone = (CoilPair)MemberwiseClone();

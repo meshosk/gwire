@@ -12,6 +12,7 @@ Route `/part-editor`. Files in `Gwire/Pages/PartEdit/`:
 | `PartPointsTab` | Points tab: point list, selected point detail and Delete, then the two editors below. |
 | `PartConnectionPairsEditor` | List, edit and delete coils, resistors, capacitors and outputs between two points. |
 | `PartPotentiometersEditor` | List, edit and delete potentiometers (A/W/B points, resistance). |
+| `PairValueFields` (`Components/`) | The value inputs of one pair (resistance, capacitance, inductance, input impedance, pot resistance) with their labels and units, used by both editors above and by the scheme's `PartValuesDialog`. Each input passes its change as an `Action` to `OnChange`; the part editor runs it with `ChangeModel`. |
 | `PartStateGroupComponent`, `PartStateComponent`, `PartPointGroupComponent` | Edit state groups, their states, and the connection groups (shorted points) of a state. |
 
 The edited part and all editor selections live in `EditorStateService.PartEditor`

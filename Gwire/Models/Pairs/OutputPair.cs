@@ -39,6 +39,12 @@ public class OutputPair : ConnectionPair
         }
     }
 
+    public override void CopyValuesFrom(ConnectionPair source)
+    {
+        var values = (OutputPair)source;
+        InputImpedance = values.InputImpedance;
+    }
+
     public override ConnectionPair Clone(IReadOnlyDictionary<ConnectionPoint, ConnectionPoint> clonedPoints)
     {
         var clone = (OutputPair)MemberwiseClone();

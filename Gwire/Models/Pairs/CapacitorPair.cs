@@ -42,6 +42,12 @@ public sealed class CapacitorPair : ConnectionPair
         }
     }
 
+    public override void CopyValuesFrom(ConnectionPair source)
+    {
+        var values = (CapacitorPair)source;
+        Capacitance = values.Capacitance;
+    }
+
     public override ConnectionPair Clone(IReadOnlyDictionary<ConnectionPoint, ConnectionPoint> clonedPoints)
     {
         var clone = (CapacitorPair)MemberwiseClone();

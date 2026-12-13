@@ -48,7 +48,7 @@
     }
 </g>
 
-@if (OnDelete.HasDelegate || OnDuplicate.HasDelegate || CircuitPart.ConnectionPairs.OfType<Potentiometer>().Any() || CircuitPart.ConnectionPairs.OfType<CoilPair>().Any() || CircuitPart.StateGroups.Any(group => group.States.Count > 1) || (CircuitPart.CustomTextValue is not null && OnEditText.HasDelegate))
+@if (OnDelete.HasDelegate || OnDuplicate.HasDelegate || CircuitPart.ConnectionPairs.OfType<Potentiometer>().Any() || CircuitPart.ConnectionPairs.OfType<CoilPair>().Any() || CircuitPart.StateGroups.Any(group => group.States.Count > 1) || (CircuitPart.CustomTextValue is not null && OnEditText.HasDelegate) || (CircuitPart.ConnectionPairs.Count > 0 && OnEditValues.HasDelegate))
 {
     <SvgContextMenu Target="@("#" + elementReferenceId)">
         @foreach (var potentiometer in CircuitPart.ConnectionPairs.OfType<Potentiometer>())
@@ -85,6 +85,12 @@
         {
             <SvgContextMenuItem OnClick="() => OnEditText.InvokeAsync(CircuitPart)" Disabled="@Context.History.IsFrozen">
                 Edit text…
+            </SvgContextMenuItem>
+        }
+        @if (CircuitPart.ConnectionPairs.Count > 0 && OnEditValues.HasDelegate)
+        {
+            <SvgContextMenuItem OnClick="() => OnEditValues.InvokeAsync(CircuitPart)" Disabled="@Context.History.IsFrozen">
+                Edit values…
             </SvgContextMenuItem>
         }
         @if (OnDuplicate.HasDelegate)

@@ -18,50 +18,29 @@
             }
         </div>
 
-        @switch (selectedPair)
+        <PairValueFields Pair="selectedPair" OnChange="change => Context.ChangeModel(editor => change())" />
+
+        @if (selectedPair is CoilPair coil)
         {
-            case CoilPair coil:
-                <label class="form-label" for="coil-winding">Winding</label>
-                <select id="coil-winding" class="form-select mb-3" @bind:get="coil.Winding"
-                        @bind:set="value => Context.ChangeModel(editor => coil.Winding = value)">
-                    @foreach (var winding in Enum.GetValues<CoilWindingDirection>())
-                    {
-                        <option value="@winding">@winding</option>
-                    }
-                </select>
-                <label class="form-label" for="coil-polarity">Polarity</label>
-                <select id="coil-polarity" class="form-select mb-3" @bind:get="coil.Polarity"
-                        @bind:set="value => Context.ChangeModel(editor => coil.Polarity = value)">
-                    @foreach (var polarity in Enum.GetValues<CoilPolarity>())
-                    {
-                        <option value="@polarity">@polarity</option>
-                    }
-                </select>
-                <label class="form-label" for="coil-resistance">Resistance (kΩ)</label>
-                <input id="coil-resistance" type="number" min="0" step="any" class="form-control mb-3"
-                       @bind:get="@(coil.Resistance / 1e3)" @bind:set="value => Context.ChangeModel(editor => coil.Resistance = value * 1e3)" />
-                <label class="form-label" for="coil-inductance">Inductance (H)</label>
-                <input id="coil-inductance" type="number" min="0" step="any" class="form-control mb-3"
-                       @bind:get="coil.Inductance" @bind:set="value => Context.ChangeModel(editor => coil.Inductance = value)" />
-                <label class="form-label" for="coil-color">Signal color</label>
-                <input id="coil-color" type="color" class="form-control form-control-color mb-3" @bind:get="coil.Color"
-                       @bind:set="value => Context.ChangeModel(editor => coil.Color = value)" />
-                break;
-            case ResistorPair resistor:
-                <label class="form-label" for="pair-resistance">Resistance (Ω)</label>
-                <input id="pair-resistance" type="number" min="0" step="any" class="form-control mb-3"
-                       @bind:get="resistor.Resistance" @bind:set="value => Context.ChangeModel(editor => resistor.Resistance = value)" />
-                break;
-            case CapacitorPair capacitor:
-                <label class="form-label" for="pair-capacitance">Capacitance (nF)</label>
-                <input id="pair-capacitance" type="number" min="0" step="any" class="form-control mb-3"
-                       @bind:get="@(capacitor.Capacitance * 1e9)" @bind:set="value => Context.ChangeModel(editor => capacitor.Capacitance = value / 1e9)" />
-                break;
-            case OutputPair output:
-                <label class="form-label" for="pair-input-impedance">Input impedance (Ω)</label>
-                <input id="pair-input-impedance" type="number" min="0" step="any" class="form-control mb-3"
-                       @bind:get="output.InputImpedance" @bind:set="value => Context.ChangeModel(editor => output.InputImpedance = value)" />
-                break;
+            <label class="form-label" for="coil-winding">Winding</label>
+            <select id="coil-winding" class="form-select mb-3" @bind:get="coil.Winding"
+                    @bind:set="value => Context.ChangeModel(editor => coil.Winding = value)">
+                @foreach (var winding in Enum.GetValues<CoilWindingDirection>())
+                {
+                    <option value="@winding">@winding</option>
+                }
+            </select>
+            <label class="form-label" for="coil-polarity">Polarity</label>
+            <select id="coil-polarity" class="form-select mb-3" @bind:get="coil.Polarity"
+                    @bind:set="value => Context.ChangeModel(editor => coil.Polarity = value)">
+                @foreach (var polarity in Enum.GetValues<CoilPolarity>())
+                {
+                    <option value="@polarity">@polarity</option>
+                }
+            </select>
+            <label class="form-label" for="coil-color">Signal color</label>
+            <input id="coil-color" type="color" class="form-control form-control-color mb-3" @bind:get="coil.Color"
+                   @bind:set="value => Context.ChangeModel(editor => coil.Color = value)" />
         }
 
     </Fieldset>
