@@ -35,7 +35,7 @@ public class AiPartDefinition
     [Description("Independently switchable groups of states, for example the positions of a switch or of each pole of a push-pull pot. Leave empty for parts without switching.")]
     public List<AiStateGroupDefinition> StateGroups { get; set; } = [];
 
-    [Description("Optional artwork: a complete <svg> element with a viewBox, drawn over the part area.")]
+    [Description("Optional artwork: a complete <svg> element with a viewBox, drawn over the part area. Prefer svgFile of create_part for an existing file. When generating, keep it compact (paths, few attributes, rounded numbers), mark every pin with a circle id=\"pin-<label>\" (opacity 0) at its solder point, and use the viewBox size as width and height so pin positions match.")]
     public string? SvgMarkup { get; set; }
 
     [Description("X offset of the artwork inside the part area.")]

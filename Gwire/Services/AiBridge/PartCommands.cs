@@ -1,14 +1,16 @@
 using Gwire.Models;
 using Gwire.Models.Base;
 using Gwire.Models.Pairs;
+using Gwire.Serialization;
 using Gwire.Services.AiBridge.Models;
+using System.Text;
 using System.Text.Json;
 
 namespace Gwire.Services.AiBridge;
 
 /// <summary>
 /// AI bridge commands for the parts catalog in <see cref="GwirePartsService"/>: search_parts, get_part, create_part,
-/// and export_part.
+/// export_part, import_part (load_part_from_catalog on the MCP server), and set_part_svg.
 /// </summary>
 public class PartCommands : AiCommandsBase
 {
@@ -22,6 +24,8 @@ public class PartCommands : AiCommandsBase
         Command("create_part", args => CreatePart(args.GetProperty("definition").Deserialize<AiPartDefinition>(JsonOptions)
             ?? throw new AiBridgeException("Missing argument 'definition'.")));
         AsyncCommand("export_part", args => ExportPartAsync(RequiredInt(args, "catalogIndex")));
+        AsyncCommand("import_part", args => ImportPartAsync(RequiredString(args, "content")));
+        Command("set_part_svg", args => SetPartSvg(RequiredInt(args, "catalogIndex"), RequiredString(args, "svgMarkup")));
     }
 
     /// <summary>
@@ -145,6 +149,30 @@ public class PartCommands : AiCommandsBase
     {
         var part = FindCatalogPart(catalogIndex);
         return ExportAsync(part, part.Name, "part");
+    }
+
+    /// <summary>
+    /// set_part_svg: replaces the artwork of a catalog part and saves it like "Save locally"; the rest of the part stays.
+    /// </summary>
+    private object SetPartSvg(int catalogIndex, string svgMarkup)
+    {
+        var part = FindCatalogPart(catalogIndex).Clone();
+        part.SvgMarkup = svgMarkup;
+        PartsService.SavePart(part);
+        return new { };
+    }
+
+    /// <summary>
+    /// import_part: reads part JSON like the part editor's import and saves it to the catalog like "Save locally", so it
+    /// replaces a part with the same Id. Returns its catalogIndex.
+    /// </summary>
+    /// <exception cref="InvalidDataException">The JSON is not a valid part.</exception>
+    private async Task<object> ImportPartAsync(string content)
+    {
+        await using var stream = new MemoryStream(Encoding.UTF8.GetBytes(content));
+        var part = await ObjectJsonSerializer.ImportAsync<CircuitPart>(stream);
+        PartsService.SavePart(part);
+        return new { catalogIndex = PartsService.Parts.FindIndex(saved => saved.Id == part.Id) };
     }
 
     /// <summary>

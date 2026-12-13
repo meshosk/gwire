@@ -3,9 +3,12 @@ using Gwire.Models.Base;
 using Gwire.Models.Pairs;
 using Gwire.Models.Signal;
 using Gwire.Pages;
+using Gwire.Services.AiBridge.Models;
 using Gwire.UndoRedo;
 using Gwire.UndoRedo.Actions;
+using Gwire.Serialization;
 using Microsoft.AspNetCore.Components;
+using System.Text;
 using System.Text.Json;
 
 namespace Gwire.Services.AiBridge;
@@ -55,6 +58,9 @@ public class SchemeCommands : AiCommandsBase
         Command("move_part", args => MovePart(RequiredInt(args, "index"), RequiredFloat(args, "x"), RequiredFloat(args, "y")));
         Command("remove_part", args => RemovePart(RequiredInt(args, "index")));
         Command("remove_cable", args => RemoveCable(RequiredInt(args, "index")));
+        Command("get_cable_route", args => GetCableRoute(RequiredInt(args, "index")));
+        Command("set_cable_route", args => SetCableRoute(RequiredInt(args, "index"),
+            GetArgument(args, "bendPoints")?.Deserialize<List<AiBendPoint>>(JsonOptions) ?? []));
         Command("connect", args => Connect(RequiredInt(args, "fromIndex"), RequiredString(args, "fromPin"),
             RequiredInt(args, "toIndex"), RequiredString(args, "toPin"), OptionalString(args, "color")));
         Command("set_part_state", args => SetPartState(RequiredInt(args, "index"), OptionalString(args, "stateGroup"),
@@ -63,6 +69,7 @@ public class SchemeCommands : AiCommandsBase
             RequiredInt(args, "position")));
         Command("set_part_value", args => SetPartValue(RequiredInt(args, "index"), OptionalString(args, "value") ?? string.Empty));
         AsyncCommand("export_scheme", _ => ExportSchemeAsync());
+        AsyncCommand("import_scheme", args => ImportSchemeAsync(RequiredString(args, "content")));
         Command("trace_path", args => TracePath(RequiredInt(args, "fromIndex"), RequiredString(args, "fromPin"),
             RequiredInt(args, "toIndex"), RequiredString(args, "toPin")));
         Command("get_signal", _ => GetSignal());
@@ -71,8 +78,8 @@ public class SchemeCommands : AiCommandsBase
     }
 
     /// <summary>
-    /// get_scheme: the scheme details, its parts (center, value, states, potentiometers, pin connections), and its
-    /// cables.
+    /// get_scheme: the scheme currently open in the scheme editor, as it is at the moment of the call (including unsaved
+    /// changes): its details, its parts (center, value, states, potentiometers, pin connections), and its cables.
     /// </summary>
     private object DescribeScheme() => new
     {
@@ -109,6 +116,7 @@ public class SchemeCommands : AiCommandsBase
                 entry.index,
                 name = entry.element.Name,
                 color = ((CablePart)entry.element).Color,
+                bends = ((CablePart)entry.element).BendPoints.Count,
                 ends = entry.element.Points.Select(point => point.ConnectionPoints.Select(DescribePin))
             })
     };
@@ -120,15 +128,7 @@ public class SchemeCommands : AiCommandsBase
     private async Task<object> NewSchemeAsync(string? name, string? description, List<string>? tags)
     {
         ValidateTags(tags);
-        EnsureNotFrozen();
-        if (Scheme.HasUnsavedChanges && await confirmation.ShowAsync("Unsaved changes",
-                "The AI wants to start a new scheme. This scheme has unsaved changes. Do you want to discard them?")
-            != ConfirmationResult.YES)
-        {
-            throw new AiBridgeException("The user kept the current scheme, which has unsaved changes.");
-        }
-
-        EnsureNotFrozen();
+        await ConfirmReplaceSchemeAsync("start a new scheme");
         await Scheme.SetCircuit(new Circuit
         {
             Name = name ?? string.Empty,
@@ -150,6 +150,39 @@ public class SchemeCommands : AiCommandsBase
             state.Circuit.Tags = tags ?? state.Circuit.Tags;
         });
         return new { };
+    }
+
+    /// <summary>
+    /// import_scheme: reads scheme JSON like the scheme editor's import and opens it; asks the user first when the
+    /// scheme has unsaved changes.
+    /// </summary>
+    /// <exception cref="InvalidDataException">The JSON is not a valid scheme.</exception>
+    /// <exception cref="AiBridgeException">The user kept the scheme or the editor is busy.</exception>
+    private async Task<object> ImportSchemeAsync(string content)
+    {
+        await using var stream = new MemoryStream(Encoding.UTF8.GetBytes(content));
+        var circuit = await ObjectJsonSerializer.ImportAsync<Circuit>(stream);
+        await ConfirmReplaceSchemeAsync("open a scheme from the catalog repository");
+        await Scheme.SetCircuit(circuit, null);
+        return new { };
+    }
+
+    /// <summary>
+    /// Checks that the open scheme may be replaced: the editor is not busy, and the user agrees to discard unsaved
+    /// changes.
+    /// </summary>
+    /// <param name="action">What the AI wants to do, for the confirmation text.</param>
+    /// <exception cref="AiBridgeException">The user kept the scheme or the editor is busy.</exception>
+    private async Task ConfirmReplaceSchemeAsync(string action)
+    {
+        EnsureNotFrozen();
+        if (Scheme.HasUnsavedChanges && await confirmation.ShowAsync("Unsaved changes",
+                $"The AI wants to {action}. This scheme has unsaved changes. Do you want to discard them?")
+            != ConfirmationResult.YES)
+        {
+            throw new AiBridgeException("The user kept the current scheme, which has unsaved changes.");
+        }
+        EnsureNotFrozen();
     }
 
     /// <summary>
@@ -182,6 +215,31 @@ public class SchemeCommands : AiCommandsBase
     /// remove_cable: removes a cable.
     /// </summary>
     private object RemoveCable(int index) => RemoveElement(GetCable(index));
+
+    /// <summary>
+    /// get_cable_route: the route of one cable in scheme coordinates: the positions of its two ends and its bend
+    /// points with their corner style.
+    /// </summary>
+    private object GetCableRoute(int index)
+    {
+        var cable = GetCable(index);
+        return new
+        {
+            ends = cable.Points.Select(point => new { x = point.LocalPosition.X, y = point.LocalPosition.Y }),
+            bendPoints = cable.BendPoints.Select(bend => new AiBendPoint { X = bend.X, Y = bend.Y, Rounded = bend.IsRounded })
+        };
+    }
+
+    /// <summary>
+    /// set_cable_route: replaces all bend points of a cable (an empty list makes it straight) as one history entry.
+    /// </summary>
+    private object SetCableRoute(int index, List<AiBendPoint> bendPoints)
+    {
+        var cable = GetCable(index);
+        Execute(new ChangeCableRouteAction(cable, cable.BendPoints,
+            bendPoints.Select(bend => new CableBendPoint(bend.X, bend.Y, bend.Rounded))));
+        return new { };
+    }
 
     /// <summary>
     /// Removes a part or cable from the scheme.

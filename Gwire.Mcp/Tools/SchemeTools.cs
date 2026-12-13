@@ -1,3 +1,4 @@
+using Gwire.Services.AiBridge.Models;
 using ModelContextProtocol.Server;
 using System.ComponentModel;
 
@@ -16,7 +17,7 @@ public class SchemeTools(GwireAppConnection app)
     private const string SignalNote = " The levels are illustrative (how Gwire visualizes tone), not an electrical simulation.";
 
     [McpServerTool(Name = "get_scheme", ReadOnly = true),
-     Description("Returns the scheme open in the scheme editor: name, description, tags, parts (index, name, center, value, state groups with the active state, potentiometer positions, pins and what is connected to them) and cables (index, color, what each end is connected to).")]
+     Description("Returns the scheme currently open in the app's scheme editor, as it is at the moment of the call (including unsaved changes), as a JSON object: name, description, tags, parts (index, name, center, value, state groups with the active state, potentiometer positions, pins and what is connected to them) and cables (index, name, color, number of bends, what each end is connected to). It does not read a saved file or the catalog.")]
     public Task<string> GetScheme(CancellationToken cancellationToken) =>
         app.CallAsync("get_scheme", new { }, cancellationToken);
 
@@ -62,6 +63,19 @@ public class SchemeTools(GwireAppConnection app)
     [McpServerTool(Name = "remove_cable"), Description("Removes a cable from the scheme.")]
     public Task<string> RemoveCable([Description(ElementIndex)] int index, CancellationToken cancellationToken) =>
         app.CallAsync("remove_cable", new { index }, cancellationToken);
+
+    [McpServerTool(Name = "get_cable_route", ReadOnly = true),
+     Description("Returns the route of one cable of the scheme currently open in the scheme editor: the positions of its two ends and its bend points (x, y, rounded), in scheme coordinates. get_scheme gives only the number of bends.")]
+    public Task<string> GetCableRoute([Description(ElementIndex)] int index, CancellationToken cancellationToken) =>
+        app.CallAsync("get_cable_route", new { index }, cancellationToken);
+
+    [McpServerTool(Name = "set_cable_route"),
+     Description("Replaces all bend points of a cable of the scheme currently open in the scheme editor, in order from the first end to the second; adds, moves, and removes bends and sets their corner style. An empty list makes the cable straight. One undo step.")]
+    public Task<string> SetCableRoute(
+        [Description(ElementIndex)] int index,
+        [Description("The bend points in order from the first end to the second.")] List<AiBendPoint> bendPoints,
+        CancellationToken cancellationToken) =>
+        app.CallAsync("set_cable_route", new { index, bendPoints }, cancellationToken);
 
     [McpServerTool(Name = "connect"),
      Description("Wires two pins of parts in the scheme with a new cable. Returns the cable's element index.")]

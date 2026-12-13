@@ -27,6 +27,14 @@ AI client ──HTTP (MCP) http://127.0.0.1:5190/mcp──> Gwire.Mcp ──ws:/
 - `CommonTools` (tools for both schemes and parts), `PartTools` (catalog parts), and `SchemeTools` (the open
   scheme, including testing), in `Tools/` (namespace `Gwire.Mcp.Tools`): one `[McpServerTool]` per tool; each only forwards its arguments to the app.
   Errors from the app become MCP tool errors (`McpException`).
+- `CatalogTools` is registered only when `CatalogPath` in
+  `Gwire.Mcp/appsettings.json` (local and git-ignored, copied from `example.appsettings.json`; read from the server's
+  directory; relative to the working directory) is a
+  directory with `index.json`, the local clone of the catalog repository. It saves the app's export into
+  `parts/` or `schemes/` there, named like `build_indexes.py` renames files, and overwrites only with `overwrite`.
+  `rebuild_catalog_indexes` runs that script in a one-off Docker container of the repository's `docker-manager`. The load tools
+  read a file there and send its JSON to the app commands `import_part` (JSON import + `SavePart`) and
+  `import_scheme` (JSON import + `SetCircuit`, after the unsaved-changes confirmation).
 - `AiPartDefinition.cs` is linked from `Gwire/Services/AiBridge/Models/` (namespace `Gwire.Services.AiBridge.Models`), so the `create_part` schema and the
   app read the same shape. Keep that file free of Gwire types.
 
@@ -80,9 +88,10 @@ need, so they are not registered.
 | Area | Class | Tools |
 | --- | --- | --- |
 | Common | `CommonTools` | `list_tags`, `move_file_to` |
-| Catalog | `PartTools` | `search_parts`, `get_part`, `create_part`, `export_part` |
-| Scheme | `SchemeTools` | `get_scheme`, `new_scheme`, `set_scheme_details`, `add_part`, `move_part`, `remove_part`, `remove_cable`, `connect`, `set_part_state`, `set_pot_position`, `set_part_value`, `export_scheme` |
+| Catalog | `PartTools` | `search_parts`, `get_part`, `create_part`, `set_part_svg`, `get_svg_info`, `export_part` |
+| Scheme | `SchemeTools` | `get_scheme`, `new_scheme`, `set_scheme_details`, `add_part`, `move_part`, `remove_part`, `remove_cable`, `get_cable_route`, `set_cable_route`, `connect`, `set_part_state`, `set_pot_position`, `set_part_value`, `export_scheme` |
 | Testing | `SchemeTools` | `trace_path`, `get_signal`, `get_point_signal`, `check_scheme` |
+| Catalog repository (optional) | `CatalogTools` | `if_tag_exists`, `find_in_tags`, `list_catalog_tags`, `add_catalog_tags`, `remove_catalog_tags`, `rename_catalog_tag`, `list_catalog_svgs`, `rebuild_catalog_indexes`, `list_catalog_files`, `load_part_from_catalog`, `load_scheme_from_catalog`, `save_part_to_catalog`, `save_scheme_to_catalog` |
 
 Exports: `export_scheme` and `export_part` do not return the JSON. The app answers `{ fileName, content }`
 (`ObjectJsonSerializer.CreateFileName`, the same name as a download), and `CommonTools.SaveExportAsync` saves it in
@@ -91,6 +100,12 @@ missing) and returns the path. An existing name gets the suffix `_1`, `_2`, … 
 overwritten. `move_file_to` moves or renames a `.json` file (source and destination must end with `.json`; relative
 paths are resolved against the runtime directory; `File.Move`, so an existing destination or missing directory is
 an error).
+
+SVG files: `svgFile` (`create_part`, `set_part_svg`, `get_svg_info`) is an absolute path or a path relative to
+`<catalog>/source`; `PartTools` reads it, so the SVG goes to the app without passing through the AI. `get_svg_info`
+(`Gwire.Mcp/SvgInfo.cs`) reads pin positions from pin marks: a `circle`, `ellipse`, or `rect` with
+`id="pin-<label>"`, or a group with that id containing one such shape, with all transforms applied. The full
+convention is in `Gwire.Mcp/README.md` (SVG pin marks).
 
 To add a tool: add a method to the matching tool class (`CommonTools`, `PartTools`, or `SchemeTools`), a method and its `Command`/`AsyncCommand` registration in the matching command class, and a row here.
 

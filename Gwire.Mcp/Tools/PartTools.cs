@@ -1,4 +1,5 @@
 using Gwire.Services.AiBridge.Models;
+using ModelContextProtocol;
 using ModelContextProtocol.Server;
 using System.ComponentModel;
 
@@ -6,11 +7,14 @@ namespace Gwire.Mcp.Tools;
 
 /// <summary>
 /// MCP tools for catalog parts. Each one forwards its arguments to the connected Gwire app, which executes it on its
-/// own state (PartCommands in the app).
+/// own state (PartCommands in the app). SVG files (svgFile) are read here, so their content does not pass through the
+/// AI.
 /// </summary>
 [McpServerToolType]
-public class PartTools(GwireAppConnection app)
+public class PartTools(GwireAppConnection app, IConfiguration configuration)
 {
+    private const string SvgFile = "Path of an .svg file: absolute, or relative to <catalog>/source (as list_catalog_svgs returns it; needs the local catalog repository).";
+
     [McpServerTool(Name = "search_parts", ReadOnly = true),
      Description("Searches the parts catalog (repository parts and parts created in this session). Returns catalogIndex, name, description, tags, and pins of each match.")]
     public Task<string> SearchParts(
@@ -26,11 +30,77 @@ public class PartTools(GwireAppConnection app)
 
     [McpServerTool(Name = "create_part"),
      Description("Creates a new part from a definition and saves it in the app's catalog for this session, so add_part can use it at once. Use it when a needed part does not exist. Returns the new catalogIndex. The part is lost when the app is reloaded unless it is exported (export_part).")]
-    public Task<string> CreatePart(AiPartDefinition definition, CancellationToken cancellationToken) =>
-        app.CallAsync("create_part", new { definition }, cancellationToken);
+    public async Task<string> CreatePart(
+        AiPartDefinition definition,
+        [Description(SvgFile + " Used as svgMarkup, which must then be empty.")] string? svgFile,
+        CancellationToken cancellationToken)
+    {
+        if (svgFile is not null)
+        {
+            if (!string.IsNullOrEmpty(definition.SvgMarkup))
+            {
+                throw new McpException("Give either svgMarkup or svgFile, not both.");
+            }
+            definition.SvgMarkup = await ReadSvgAsync(svgFile, cancellationToken);
+        }
+        return await app.CallAsync("create_part", new { definition }, cancellationToken);
+    }
+
+    [McpServerTool(Name = "set_part_svg"),
+     Description("Replaces only the artwork (SVG) of a catalog part, like changing it in the part editor and saving locally; pins, elements, and states stay. Give either svgMarkup or svgFile.")]
+    public async Task<string> SetPartSvg(
+        [Description(CommonTools.CatalogIndex)] int catalogIndex,
+        [Description("A complete <svg> element with a viewBox.")] string? svgMarkup,
+        [Description(SvgFile)] string? svgFile,
+        CancellationToken cancellationToken)
+    {
+        if ((svgMarkup is null) == (svgFile is null))
+        {
+            throw new McpException("Give either svgMarkup or svgFile.");
+        }
+        svgMarkup ??= await ReadSvgAsync(svgFile!, cancellationToken);
+        return await app.CallAsync("set_part_svg", new { catalogIndex, svgMarkup }, cancellationToken);
+    }
+
+    [McpServerTool(Name = "get_svg_info", ReadOnly = true),
+     Description("Reads an .svg file without returning its content: viewBox, title, and pins (label, x, y) from its pin marks: a circle, ellipse, or rect with id \"pin-<label>\", or a group with that id containing one such shape; positions include all transforms, and hidden marks count. Set the part's width and height to the viewBox size so pin positions can be used as they are. Without marks it returns a message and candidate points (small circles and rects), which are only guesses. warnings list broken marks.")]
+    public async Task<object> GetSvgInfo([Description(SvgFile)] string svgFile, CancellationToken cancellationToken)
+    {
+        var svgMarkup = await ReadSvgAsync(svgFile, cancellationToken);
+        try
+        {
+            return SvgInfo.Read(svgMarkup);
+        }
+        catch (System.Xml.XmlException exception)
+        {
+            throw new McpException($"'{svgFile}' is not valid SVG: {exception.Message}");
+        }
+    }
 
     [McpServerTool(Name = "export_part"),
      Description("Saves a catalog part as Gwire part JSON (the *.part.json file format) in the export_part directory next to the server and returns the file path. Use move_file_to to move or rename it.")]
     public async Task<string> ExportPart([Description(CommonTools.CatalogIndex)] int catalogIndex, CancellationToken cancellationToken) =>
         await CommonTools.SaveExportAsync(await app.CallAsync("export_part", new { catalogIndex }, cancellationToken), "part", cancellationToken);
+
+    /// <summary>
+    /// Reads an .svg file: an absolute path, or a path relative to the source directory of the local catalog
+    /// repository.
+    /// </summary>
+    /// <exception cref="McpException">The path is relative without a catalog repository, or the file is not an
+    /// existing .svg file.</exception>
+    private async Task<string> ReadSvgAsync(string svgFile, CancellationToken cancellationToken)
+    {
+        var path = svgFile;
+        if (!Path.IsPathRooted(path))
+        {
+            var catalog = CatalogTools.FindCatalog(configuration)
+                ?? throw new McpException($"'{svgFile}' is relative, but no local catalog repository is set (CatalogPath). Use an absolute path.");
+            path = Path.GetFullPath(path, Path.Combine(catalog, "source"));
+        }
+        if (!path.EndsWith(".svg", StringComparison.OrdinalIgnoreCase) || !File.Exists(path))
+        {
+            throw new McpException($"'{path}' is not an existing .svg file.");
+        }
+        return await File.ReadAllTextAsync(path, cancellationToken);
+    }
 }

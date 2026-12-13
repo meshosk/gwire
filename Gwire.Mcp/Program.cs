@@ -8,13 +8,17 @@ using System.Text.Json;
 // and executes the tools.
 var builder = WebApplication.CreateBuilder(args);
 
+// appsettings.json is copied next to the server, so it is read whatever the working directory is.
+builder.Configuration.AddJsonFile(Path.Combine(AppContext.BaseDirectory, "appsettings.json"), optional: true);
+var catalogPath = CatalogTools.FindCatalog(builder.Configuration);
+
 var port = builder.Configuration.GetValue("Port", GwireAppConnection.DefaultPort);
 builder.WebHost.UseUrls($"http://127.0.0.1:{port}");
 
 // Open MCP client streams must not keep the server running for the default 30 seconds after Ctrl+C.
 builder.Services.Configure<HostOptions>(options => options.ShutdownTimeout = TimeSpan.FromSeconds(2));
 builder.Services.AddSingleton<GwireAppConnection>();
-builder.Services.AddMcpServer()
+var mcpServer = builder.Services.AddMcpServer()
     .WithHttpTransport()
     // Logs every tool call as "[app:model][command] parameters". The MCP client sends only its app name and version
     // (ClientInfo), never the AI model, so the model is "unknown".
@@ -41,8 +45,21 @@ builder.Services.AddMcpServer()
     .WithTools<CommonTools>()
     .WithTools<PartTools>()
     .WithTools<SchemeTools>();
+if (catalogPath is not null)
+{
+    // The catalog tools exist only with a local catalog repository.
+    mcpServer.WithTools<CatalogTools>();
+}
 
 var app = builder.Build();
+if (catalogPath is not null)
+{
+    app.Logger.LogInformation("Catalog tools are on for {CatalogPath}.", catalogPath);
+}
+else
+{
+    app.Logger.LogInformation("Catalog tools are off: CatalogPath in appsettings.json is not a directory with index.json.");
+}
 app.UseWebSockets();
 app.MapMcp("/mcp");
 app.Map("/gwire", (HttpContext context, GwireAppConnection connection) => connection.AcceptAsync(context));
