@@ -1,0 +1,485 @@
+using Gwire.Models;
+using Gwire.Models.Base;
+using Gwire.Models.Pairs;
+using Gwire.Models.Signal;
+using Gwire.Pages;
+using Gwire.UndoRedo;
+using Gwire.UndoRedo.Actions;
+using Microsoft.AspNetCore.Components;
+using System.Text.Json;
+
+namespace Gwire.Services.AiBridge;
+
+/// <summary>
+/// AI bridge commands for the scheme in <see cref="EditorStateService.SchemeEditor"/>: building it and testing it.
+/// Scheme changes are applied with the existing undoable actions and recorded in the scheme editor history, so the user
+/// can undo them and the page re-renders through <see cref="UndoRedoService.UndoRedoHistoryWrapper.Changed"/>.
+/// Scheme elements are addressed by their index in <see cref="Circuit.Parts"/> (as get_scheme returns it), because
+/// copies of the same catalog part share one <see cref="CircuitPart.Id"/>. Pins are addressed by label, or by
+/// "#index" in the part's points when the label is empty or not unique.
+/// </summary>
+public class SchemeCommands : AiCommandsBase
+{
+    /// <summary>
+    /// The scheme editor's context over the same state and history the page uses; created here because the page may
+    /// not be open. It has no page to re-render; <see cref="AiBridgeService.CommandExecuted"/> does that.
+    /// </summary>
+    private CascadingSchemeEditorContext Scheme => scheme ??= new CascadingSchemeEditorContext(editorState.SchemeEditor,
+        undoRedo.getHistory(HistoryIds.SchemeEditor), PartsService.CreatePartSearchOptions("Add part"), EventCallback.Empty);
+
+    private Circuit Circuit => editorState.SchemeEditor.Circuit;
+
+    private readonly EditorStateService editorState;
+
+    private readonly UndoRedoService undoRedo;
+
+    private readonly ConfirmationService confirmation;
+
+    private CascadingSchemeEditorContext? scheme;
+
+    /// <summary>
+    /// Registers the scheme and testing tools.
+    /// </summary>
+    public SchemeCommands(EditorStateService editorState, UndoRedoService undoRedo, GwirePartsService parts,
+        ConfirmationService confirmation) : base(parts)
+    {
+        this.editorState = editorState;
+        this.undoRedo = undoRedo;
+        this.confirmation = confirmation;
+        Command("get_scheme", _ => DescribeScheme());
+        AsyncCommand("new_scheme", args => NewSchemeAsync(OptionalString(args, "name"), OptionalString(args, "description"),
+            OptionalStrings(args, "tags")));
+        AsyncCommand("set_scheme_details", args => SetSchemeDetailsAsync(OptionalString(args, "name"), OptionalString(args, "description"),
+            OptionalStrings(args, "tags")));
+        Command("add_part", args => AddPart(RequiredInt(args, "catalogIndex"), RequiredFloat(args, "x"), RequiredFloat(args, "y")));
+        Command("move_part", args => MovePart(RequiredInt(args, "index"), RequiredFloat(args, "x"), RequiredFloat(args, "y")));
+        Command("remove_part", args => RemovePart(RequiredInt(args, "index")));
+        Command("remove_cable", args => RemoveCable(RequiredInt(args, "index")));
+        Command("connect", args => Connect(RequiredInt(args, "fromIndex"), RequiredString(args, "fromPin"),
+            RequiredInt(args, "toIndex"), RequiredString(args, "toPin"), OptionalString(args, "color")));
+        Command("set_part_state", args => SetPartState(RequiredInt(args, "index"), OptionalString(args, "stateGroup"),
+            RequiredString(args, "state")));
+        Command("set_pot_position", args => SetPotentiometerPosition(RequiredInt(args, "index"), OptionalString(args, "potentiometer"),
+            RequiredInt(args, "position")));
+        Command("set_part_value", args => SetPartValue(RequiredInt(args, "index"), OptionalString(args, "value") ?? string.Empty));
+        AsyncCommand("export_scheme", _ => ExportSchemeAsync());
+        Command("trace_path", args => TracePath(RequiredInt(args, "fromIndex"), RequiredString(args, "fromPin"),
+            RequiredInt(args, "toIndex"), RequiredString(args, "toPin")));
+        Command("get_signal", _ => GetSignal());
+        Command("get_point_signal", args => GetPointSignal(RequiredInt(args, "index"), RequiredString(args, "pin")));
+        Command("check_scheme", _ => CheckScheme());
+    }
+
+    /// <summary>
+    /// get_scheme: the scheme details, its parts (center, value, states, potentiometers, pin connections), and its
+    /// cables.
+    /// </summary>
+    private object DescribeScheme() => new
+    {
+        name = Circuit.Name,
+        description = Circuit.Description,
+        tags = Circuit.Tags,
+        parts = Circuit.Parts.Select((element, index) => (element, index))
+            .Where(entry => entry.element is CircuitPart)
+            .Select(entry => (part: (CircuitPart)entry.element, entry.index))
+            .Select(entry => new
+            {
+                entry.index,
+                name = entry.part.Name,
+                center = GetCenter(entry.part),
+                value = entry.part.CustomTextValue,
+                stateGroups = entry.part.StateGroups.Where(group => group.States.Count > 0).Select(group => new
+                {
+                    label = group.Label,
+                    states = group.States.Select(state => state.Label),
+                    active = group.ActiveState?.Label
+                }),
+                potentiometers = entry.part.ConnectionPairs.OfType<Potentiometer>()
+                    .Select(potentiometer => new { name = potentiometer.Name, potentiometer.Position }),
+                pins = entry.part.Points.Select(point => new
+                {
+                    pin = PinName(point),
+                    connectedTo = point.ConnectionPoints.Select(DescribePin)
+                })
+            }),
+        cables = Circuit.Parts.Select((element, index) => (element, index))
+            .Where(entry => entry.element is CablePart)
+            .Select(entry => new
+            {
+                entry.index,
+                name = entry.element.Name,
+                color = ((CablePart)entry.element).Color,
+                ends = entry.element.Points.Select(point => point.ConnectionPoints.Select(DescribePin))
+            })
+    };
+
+    /// <summary>
+    /// new_scheme: replaces the scheme with a new empty one; asks the user first when the scheme has unsaved changes.
+    /// </summary>
+    /// <exception cref="AiBridgeException">The user kept the scheme, a tag is unknown, or the editor is busy.</exception>
+    private async Task<object> NewSchemeAsync(string? name, string? description, List<string>? tags)
+    {
+        ValidateTags(tags);
+        EnsureNotFrozen();
+        if (Scheme.HasUnsavedChanges && await confirmation.ShowAsync("Unsaved changes",
+                "The AI wants to start a new scheme. This scheme has unsaved changes. Do you want to discard them?")
+            != ConfirmationResult.YES)
+        {
+            throw new AiBridgeException("The user kept the current scheme, which has unsaved changes.");
+        }
+
+        EnsureNotFrozen();
+        await Scheme.SetCircuit(new Circuit
+        {
+            Name = name ?? string.Empty,
+            Description = description ?? string.Empty,
+            Tags = tags ?? []
+        }, null);
+        return new { };
+    }
+
+    /// <summary>Like the details panel, not recorded in the history.</summary>
+    private async Task<object> SetSchemeDetailsAsync(string? name, string? description, List<string>? tags)
+    {
+        ValidateTags(tags);
+        EnsureNotFrozen();
+        await Scheme.ChangeState(state =>
+        {
+            state.Circuit.Name = name ?? state.Circuit.Name;
+            state.Circuit.Description = description ?? state.Circuit.Description;
+            state.Circuit.Tags = tags ?? state.Circuit.Tags;
+        });
+        return new { };
+    }
+
+    /// <summary>
+    /// add_part: places a copy of a catalog part with its center at x, y and returns its element index.
+    /// </summary>
+    private object AddPart(int catalogIndex, float x, float y)
+    {
+        var catalogPart = FindCatalogPart(catalogIndex);
+        Execute(AddPartAction.CreatePart(Circuit, editorState.SchemeEditor, catalogPart, new Point(x, y)));
+        return new { index = Circuit.Parts.Count - 1 };
+    }
+
+    /// <summary>
+    /// move_part: moves a part so its center is at x, y.
+    /// </summary>
+    private object MovePart(int index, float x, float y)
+    {
+        var part = GetCircuitPart(index);
+        var after = new Point(x - part.SvgLocalPosition.X - part.Width / 2f, y - part.SvgLocalPosition.Y - part.Height / 2f);
+        Execute(new MovePartAction(part, part.SchemePosition.Copy(), after));
+        return new { };
+    }
+
+    /// <summary>
+    /// remove_part: removes a part; its cables stay with loose ends.
+    /// </summary>
+    private object RemovePart(int index) => RemoveElement(GetCircuitPart(index));
+
+    /// <summary>
+    /// remove_cable: removes a cable.
+    /// </summary>
+    private object RemoveCable(int index) => RemoveElement(GetCable(index));
+
+    /// <summary>
+    /// Removes a part or cable from the scheme.
+    /// </summary>
+    private object RemoveElement(BaseCircuitPart element)
+    {
+        Execute(new RemovePartAction(Circuit, editorState.SchemeEditor, element));
+        return new { };
+    }
+
+    /// <summary>
+    /// Adds a cable and connects its ends to the two pins, as if the user added a cable and dragged both ends: up to
+    /// four history entries (add, two ends, color).
+    /// </summary>
+    private object Connect(int fromIndex, string fromPin, int toIndex, string toPin, string? color)
+    {
+        var from = GetPin(GetCircuitPart(fromIndex), fromPin);
+        var to = GetPin(GetCircuitPart(toIndex), toPin);
+        if (ReferenceEquals(from, to))
+        {
+            throw new AiBridgeException("A cable needs two different pins.");
+        }
+        if (color is not null)
+        {
+            ValidateColor(color);
+        }
+        EnsureNotFrozen();
+
+        var start = GetSchemePosition(from);
+        var end = GetSchemePosition(to);
+        Execute(AddPartAction.CreateCable(Circuit, editorState.SchemeEditor, new Point((start.X + end.X) / 2, (start.Y + end.Y) / 2)));
+        var cable = (CablePart)Circuit.Parts[^1];
+        ConnectCableEnd(cable.Points[0], from);
+        ConnectCableEnd(cable.Points[1], to);
+        if (color is not null)
+        {
+            Execute(new ChangeCableColorAction(cable, cable.Color, color));
+        }
+        return new { index = Circuit.Parts.Count - 1 };
+    }
+
+    /// <summary>Connects a cable end like dropping it on a pin: the change is applied, then recorded.</summary>
+    private void ConnectCableEnd(ConnectionPoint end, ConnectionPoint pin)
+    {
+        var before = end.LocalPosition.Copy();
+        var beforeConnections = end.ConnectionPoints.ToArray();
+        end.Connect(pin);
+        Scheme.History.addRedoAction(new MoveCablePointAction(end, before, beforeConnections));
+    }
+
+    /// <summary>
+    /// set_part_state: switches a part to a state of one of its state groups.
+    /// </summary>
+    private object SetPartState(int index, string? stateGroup, string state)
+    {
+        var part = GetCircuitPart(index);
+        var groups = part.StateGroups.Where(group => group.States.Count > 0).ToList();
+        var group = stateGroup is null
+            ? groups.Count == 1 ? groups[0] : throw new AiBridgeException("The part has more than one state group; name the stateGroup.")
+            : groups.FirstOrDefault(candidate => candidate.Label == stateGroup)
+            ?? throw new AiBridgeException($"The part has no state group '{stateGroup}'.");
+        var after = group.States.FirstOrDefault(candidate => candidate.Label == state)
+            ?? throw new AiBridgeException($"The state group '{group.Label}' has no state '{state}'.");
+        Execute(new ChangePartStateAction(part, group, after));
+        return new { };
+    }
+
+    /// <summary>
+    /// set_pot_position: turns a potentiometer of a part to a position.
+    /// </summary>
+    private object SetPotentiometerPosition(int index, string? name, int position)
+    {
+        var part = GetCircuitPart(index);
+        var potentiometers = part.ConnectionPairs.OfType<Potentiometer>().ToList();
+        var potentiometer = name is null
+            ? potentiometers.Count == 1 ? potentiometers[0] : throw new AiBridgeException("Name the potentiometer; the part has none or more than one.")
+            : potentiometers.FirstOrDefault(candidate => candidate.Name == name)
+            ?? throw new AiBridgeException($"The part has no potentiometer '{name}'.");
+        Execute(new ChangePotentiometerPositionAction(part, potentiometer, ValidatePosition(position)));
+        return new { };
+    }
+
+    /// <summary>
+    /// set_part_value: sets the value text shown on a part.
+    /// </summary>
+    private object SetPartValue(int index, string value)
+    {
+        Execute(new ChangePartValueAction(GetCircuitPart(index), value));
+        return new { };
+    }
+
+    /// <summary>
+    /// export_scheme: the file name and JSON content of the scheme.
+    /// </summary>
+    private Task<object> ExportSchemeAsync() => ExportAsync(Circuit, Circuit.Name, "scheme");
+
+    /// <summary>
+    /// trace_path: whether and how two pins are connected, as a list of pins.
+    /// </summary>
+    private object TracePath(int fromIndex, string fromPin, int toIndex, string toPin)
+    {
+        var path = GetPin(GetElement(fromIndex), fromPin).FindPathTo(GetPin(GetElement(toIndex), toPin));
+        return new { connected = path.Count > 0, path = path.Select(DescribePin) };
+    }
+
+    /// <summary>
+    /// get_signal: whether each coil is heard, and the signal at each output.
+    /// </summary>
+    private object GetSignal()
+    {
+        var trace = CircuitSignalTracer.TraceWithPoints(Circuit);
+        var circuitParts = Circuit.Parts.Select((element, index) => (element, index))
+            .Where(entry => entry.element is CircuitPart)
+            .Select(entry => (part: (CircuitPart)entry.element, entry.index))
+            .ToList();
+        return new
+        {
+            note = "Illustrative levels in dB relative to each coil's own signal, not an electrical simulation.",
+            coils = circuitParts.SelectMany(entry => entry.part.ConnectionPairs.OfType<CoilPair>().Select(coil => new
+            {
+                entry.index,
+                part = entry.part.Name,
+                coil = coil.Name,
+                heard = trace.PointSignals.Values.Any(signals => signals.ContainsKey(coil))
+            })),
+            outputs = circuitParts.SelectMany(entry => entry.part.ConnectionPairs.OfType<OutputPair>().Select(output => new
+            {
+                entry.index,
+                part = entry.part.Name,
+                output = output.Name,
+                pin = PinName(output.Point1),
+                signal = DescribeSpotSignal(trace, output.Point1)
+            }))
+        };
+    }
+
+    /// <summary>
+    /// get_point_signal: the coil signals at one pin.
+    /// </summary>
+    private object GetPointSignal(int index, string pin)
+    {
+        var point = GetPin(GetElement(index), pin);
+        return new
+        {
+            note = "Illustrative levels in dB relative to each coil's own signal, not an electrical simulation.",
+            signal = DescribeSpotSignal(CircuitSignalTracer.TraceWithPoints(Circuit), point)
+        };
+    }
+
+    /// <summary>
+    /// The coil signals at a spot (the point and the points connected to it, one node in the calculation), as the point
+    /// signal popup shows them; the combined signal sums only levels.
+    /// </summary>
+    private object DescribeSpotSignal(SignalTraceResult trace, ConnectionPoint point)
+    {
+        var signals = point.ConnectionPoints.Prepend(point)
+            .Select(spotPoint => trace.PointSignals.GetValueOrDefault(spotPoint))
+            .FirstOrDefault(found => found is not null);
+        if (signals is null)
+        {
+            return new { reached = false };
+        }
+
+        var levels = signals.Values.Where(signal => signal.Role == SignalRole.Level).Select(signal => signal.Spectrum).ToList();
+        return new
+        {
+            reached = true,
+            combined = levels.Count == 0 ? null : DescribeSpectrum(levels.Aggregate(default(SignalSpectrum), (total, level) => total.Combine(level))),
+            coils = signals.Select(entry => new
+            {
+                index = Circuit.Parts.FindIndex(element => element is CircuitPart part && part.ConnectionPairs.Contains(entry.Key)),
+                coil = entry.Key.Name,
+                role = entry.Value.Role.ToString(),
+                spectrum = DescribeSpectrum(entry.Value.Spectrum)
+            })
+        };
+    }
+
+    /// <summary>
+    /// The bass, mids, and treble levels of a spectrum in dB.
+    /// </summary>
+    private static object DescribeSpectrum(SignalSpectrum spectrum) => new
+    {
+        bassDb = Math.Round(SignalSpectrum.ToDecibels(spectrum.Bass), 1),
+        midsDb = Math.Round(SignalSpectrum.ToDecibels(spectrum.Mids), 1),
+        trebleDb = Math.Round(SignalSpectrum.ToDecibels(spectrum.Treble), 1)
+    };
+
+    /// <summary>
+    /// check_scheme: cable ends and part pins with nothing connected.
+    /// </summary>
+    private object CheckScheme() => new
+    {
+        unconnectedCableEnds = Circuit.Parts.OfType<CablePart>()
+            .SelectMany(cable => cable.Points.Where(point => point.ConnectionPoints.Count == 0))
+            .Select(DescribePin),
+        unconnectedPins = Circuit.Parts.OfType<CircuitPart>()
+            .SelectMany(part => part.Points.Where(point => point.ConnectionPoints.Count == 0))
+            .Select(DescribePin)
+    };
+
+    /// <summary>
+    /// Executes and records an undoable action.
+    /// </summary>
+    /// <exception cref="AiBridgeException">The editor is busy.</exception>
+    private void Execute(IUndoableAction action)
+    {
+        if (!Scheme.ExecuteAction(action))
+        {
+            throw BusyException();
+        }
+    }
+
+    /// <summary>
+    /// Checks that the scheme history accepts changes.
+    /// </summary>
+    /// <exception cref="AiBridgeException">The editor is busy.</exception>
+    private void EnsureNotFrozen()
+    {
+        if (Scheme.History.IsFrozen)
+        {
+            throw BusyException();
+        }
+    }
+
+    /// <summary>
+    /// The error for a busy scheme editor.
+    /// </summary>
+    private static AiBridgeException BusyException() =>
+        new("The scheme editor is busy (the user is dragging, exporting, or loading). Try again.");
+
+    /// <summary>
+    /// Returns the scheme element (part or cable) with the given index.
+    /// </summary>
+    /// <exception cref="AiBridgeException">No element has the index.</exception>
+    private BaseCircuitPart GetElement(int index) => index >= 0 && index < Circuit.Parts.Count
+        ? Circuit.Parts[index]
+        : throw new AiBridgeException($"The scheme has no element with index {index}. Use get_scheme.");
+
+    /// <summary>
+    /// Returns the part with the given element index.
+    /// </summary>
+    /// <exception cref="AiBridgeException">The element does not exist or is a cable.</exception>
+    private CircuitPart GetCircuitPart(int index) => GetElement(index) as CircuitPart
+        ?? throw new AiBridgeException($"The element {index} is a cable, not a part.");
+
+    /// <summary>
+    /// Returns the cable with the given element index.
+    /// </summary>
+    /// <exception cref="AiBridgeException">The element does not exist or is a part.</exception>
+    private CablePart GetCable(int index) => GetElement(index) as CablePart
+        ?? throw new AiBridgeException($"The element {index} is a part, not a cable.");
+
+    /// <summary>
+    /// Returns the pin of an element by label or "#index".
+    /// </summary>
+    /// <exception cref="AiBridgeException">The pin does not exist or the label is not unique.</exception>
+    private static ConnectionPoint GetPin(BaseCircuitPart element, string pin)
+    {
+        if (pin.StartsWith('#') && int.TryParse(pin.AsSpan(1), out var pinIndex))
+        {
+            return pinIndex >= 0 && pinIndex < element.Points.Count
+                ? element.Points[pinIndex]
+                : throw new AiBridgeException($"'{element.Name}' has no pin {pin}.");
+        }
+
+        var matches = element.Points.Where(point => point.Label == pin).ToList();
+        return matches.Count switch
+        {
+            1 => matches[0],
+            0 => throw new AiBridgeException($"'{element.Name}' has no pin '{pin}'. Pins: {string.Join(", ", element.Points.Select(PinName))}."),
+            _ => throw new AiBridgeException($"'{element.Name}' has more than one pin '{pin}'; use \"#index\".")
+        };
+    }
+
+    /// <summary>
+    /// Describes a pin as element index, element name, and pin name.
+    /// </summary>
+    private object DescribePin(ConnectionPoint point) => new
+    {
+        index = Circuit.Parts.IndexOf(point.Owner),
+        element = point.Owner.Name,
+        pin = PinName(point)
+    };
+
+    /// <summary>
+    /// The center of a part in scheme coordinates.
+    /// </summary>
+    private static object GetCenter(CircuitPart part) => new
+    {
+        x = part.SchemePosition.X + part.SvgLocalPosition.X + part.Width / 2f,
+        y = part.SchemePosition.Y + part.SvgLocalPosition.Y + part.Height / 2f
+    };
+
+    /// <summary>
+    /// The position of a pin in scheme coordinates.
+    /// </summary>
+    private static Point GetSchemePosition(ConnectionPoint point) => point.Owner is CircuitPart part
+        ? new Point(part.SchemePosition.X + point.LocalPosition.X, part.SchemePosition.Y + point.LocalPosition.Y)
+        : point.LocalPosition.Copy();
+}

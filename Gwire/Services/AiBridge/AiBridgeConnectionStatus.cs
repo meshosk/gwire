@@ -1,9 +1,9 @@
-namespace Gwire.Services;
+namespace Gwire.Services.AiBridge;
 
 /// <summary>
 /// The connection state of <see cref="AiBridgeService"/>.
 /// </summary>
-public enum AiBridgeStatus
+public enum AiBridgeConnectionStatus
 {
     /// <summary>Turned off by the user.</summary>
     Off,

@@ -1,47 +1,19 @@
-using Gwire.Services;
 using ModelContextProtocol.Server;
 using System.ComponentModel;
 
-namespace Gwire.Mcp;
+namespace Gwire.Mcp.Tools;
 
 /// <summary>
-/// The MCP tools. Each one forwards its arguments to the connected Gwire app, which executes it on its own state
-/// (AiBridgeCommands in the app), so changes appear in the editor and can be undone there.
+/// MCP tools for the scheme open in the scheme editor: building it and testing it. Each one forwards its arguments to
+/// the connected Gwire app, which executes it on its own state (SchemeCommands in the app), so changes appear in the
+/// editor and can be undone there.
 /// </summary>
 [McpServerToolType]
-public class GwireTools(GwireAppConnection app)
+public class SchemeTools(GwireAppConnection app)
 {
     private const string ElementIndex = "Index of the element in the scheme, as get_scheme returns it. Indices shift after an element is removed.";
-    private const string CatalogIndex = "Index of the part in the catalog, as search_parts or create_part returns it.";
     private const string Pin = "Pin label, or \"#index\" for the pin index when the label is empty or not unique.";
     private const string SignalNote = " The levels are illustrative (how Gwire visualizes tone), not an electrical simulation.";
-
-    [McpServerTool(Name = "list_tags", ReadOnly = true), Description("Lists the tags that parts and schemes may use.")]
-    public Task<string> ListTags(CancellationToken cancellationToken) =>
-        app.CallAsync("list_tags", new { }, cancellationToken);
-
-    [McpServerTool(Name = "search_parts", ReadOnly = true),
-     Description("Searches the parts catalog (repository parts and parts created in this session). Returns catalogIndex, name, description, tags, and pins of each match.")]
-    public Task<string> SearchParts(
-        [Description("Words that must all appear in the name or description. Empty lists all parts.")] string? text,
-        [Description("Tags the part must all have.")] string[]? tags,
-        CancellationToken cancellationToken) =>
-        app.CallAsync("search_parts", new { text, tags }, cancellationToken);
-
-    [McpServerTool(Name = "get_part", ReadOnly = true),
-     Description("Returns the full definition of a catalog part: pins, elements (coils, resistors, capacitors, outputs, potentiometers), and state groups with the pins each state connects.")]
-    public Task<string> GetPart([Description(CatalogIndex)] int catalogIndex, CancellationToken cancellationToken) =>
-        app.CallAsync("get_part", new { catalogIndex }, cancellationToken);
-
-    [McpServerTool(Name = "create_part"),
-     Description("Creates a new part from a definition and saves it in the app's catalog for this session, so add_part can use it at once. Use it when a needed part does not exist. Returns the new catalogIndex. The part is lost when the app is reloaded unless it is exported (export_part).")]
-    public Task<string> CreatePart(AiPartDefinition definition, CancellationToken cancellationToken) =>
-        app.CallAsync("create_part", new { definition }, cancellationToken);
-
-    [McpServerTool(Name = "export_part", ReadOnly = true),
-     Description("Returns a catalog part as Gwire part JSON (the *.part.json file format).")]
-    public Task<string> ExportPart([Description(CatalogIndex)] int catalogIndex, CancellationToken cancellationToken) =>
-        app.CallAsync("export_part", new { catalogIndex }, cancellationToken);
 
     [McpServerTool(Name = "get_scheme", ReadOnly = true),
      Description("Returns the scheme open in the scheme editor: name, description, tags, parts (index, name, center, value, state groups with the active state, potentiometer positions, pins and what is connected to them) and cables (index, color, what each end is connected to).")]
@@ -69,7 +41,7 @@ public class GwireTools(GwireAppConnection app)
     [McpServerTool(Name = "add_part"),
      Description("Places a copy of a catalog part in the scheme with its center at x, y (scheme units; parts are typically a few hundred units big). Returns the element index.")]
     public Task<string> AddPart(
-        [Description(CatalogIndex)] int catalogIndex,
+        [Description(CommonTools.CatalogIndex)] int catalogIndex,
         [Description("X of the part center.")] float x,
         [Description("Y of the part center.")] float y,
         CancellationToken cancellationToken) =>
@@ -126,10 +98,10 @@ public class GwireTools(GwireAppConnection app)
         CancellationToken cancellationToken) =>
         app.CallAsync("set_part_value", new { index, value }, cancellationToken);
 
-    [McpServerTool(Name = "export_scheme", ReadOnly = true),
-     Description("Returns the scheme as Gwire scheme JSON (the *.scheme.json file format).")]
-    public Task<string> ExportScheme(CancellationToken cancellationToken) =>
-        app.CallAsync("export_scheme", new { }, cancellationToken);
+    [McpServerTool(Name = "export_scheme"),
+     Description("Saves the scheme as Gwire scheme JSON (the *.scheme.json file format) in the export_scheme directory next to the server and returns the file path. Use move_file_to to move or rename it.")]
+    public async Task<string> ExportScheme(CancellationToken cancellationToken) =>
+        await CommonTools.SaveExportAsync(await app.CallAsync("export_scheme", new { }, cancellationToken), "scheme", cancellationToken);
 
     [McpServerTool(Name = "trace_path", ReadOnly = true),
      Description("Finds whether and how two pins are connected through cables, closed switch contacts in the active states, and elements, like the measurement pair in the app. Returns the path as a list of pins.")]

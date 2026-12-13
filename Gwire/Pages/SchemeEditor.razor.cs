@@ -1,6 +1,7 @@
 using Gwire.Models;
 using Gwire.Models.Base;
 using Gwire.Services;
+using Gwire.Services.AiBridge;
 using Gwire.UndoRedo;
 using Gwire.UndoRedo.Actions;
 using Microsoft.AspNetCore.Components;
