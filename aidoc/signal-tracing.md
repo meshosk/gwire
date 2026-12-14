@@ -64,7 +64,10 @@ capacitors) this matches a full nodal calculation; only joins are approximate.
 2. **A coil's signal starts at its Signal point (`Point1`)** at
    Z_after / (Z_coil + Z_after) and ends at its own Ground point (`Point2`). This shows how
    much the whole circuit loads the coil (e.g. a tone branch takes treble here). Each coil
-   uses its own Ground, also in series wiring.
+   uses its own Ground, also in series wiring. A coil that faces an output backwards (its
+   loop from `Point1` reaches the output's Ground before the output's Signal, e.g. the second
+   coil of a humbucker in series) is spread the other way, from `Point2` to `Point1`, with the
+   opposite sign, so the output gets the coil's real voltage and phase.
 3. **A wire or cable never changes the signal.**
 4. **A part changes the signal between its own two points** by
    `ElectricalConnection.GetTransfer(frequency, Z_after)` = Z_after(To) / (Z_part + Z_after(To)),

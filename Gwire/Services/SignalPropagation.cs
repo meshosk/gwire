@@ -36,14 +36,20 @@ internal static class SignalPropagation
     /// the main path after it, so a value changes only on a part (Z_main(To) ÷ (Z_part + Z_main(To)), parallel parts
     /// to the same spot as one impedance) and at a point where side branches hang, which take the difference between the level without them and with them. Side
     /// branches and the way back to Ground carry what flows into them: forks split by admittance, joins add up.
+    /// A coil that faces an output backwards (the loop from its Point1 reaches the output's Ground before its Signal) is
+    /// spread from its Point2 to its Point1 with the opposite sign, so the output gets its voltage, not a reversed one.
     /// </summary>
     public static (IReadOnlyDictionary<ConnectionPoint, PointSignal> PointSignals, IReadOnlyList<SignalFlow> Flows) Calculate(
-        CoilPair coil, SignalNetwork network, IReadOnlyList<(ConnectionPoint From, ConnectionPoint To)> paths)
+        CoilPair coil, SignalNetwork network, IReadOnlyList<(ConnectionPoint From, ConnectionPoint To)> paths) =>
+        Calculate(coil, network, paths, false);
+
+    private static (IReadOnlyDictionary<ConnectionPoint, PointSignal> PointSignals, IReadOnlyList<SignalFlow> Flows) Calculate(
+        CoilPair coil, SignalNetwork network, IReadOnlyList<(ConnectionPoint From, ConnectionPoint To)> paths, bool swapped)
     {
         // Points connected on one spot are one node of the calculation; each spot is represented by one of its points.
         var spots = GetSpots(paths);
-        var source = spots[coil.Point1];
-        var ground = spots[coil.Point2];
+        var source = spots[swapped ? coil.Point2 : coil.Point1];
+        var ground = spots[swapped ? coil.Point1 : coil.Point2];
         if (ReferenceEquals(source, ground))
         {
             return (new Dictionary<ConnectionPoint, PointSignal>(), Array.Empty<SignalFlow>());
@@ -72,6 +78,11 @@ internal static class SignalPropagation
                 (from, to) = (to, from);
             }
             outgoing[from].Add((connection, to));
+        }
+        if (!swapped && outgoing.Values.SelectMany(branches => branches).Select(branch => branch.Connection.Pair)
+            .OfType<OutputPair>().Any(output => rank[spots[output.Point2]] < rank[spots[output.Point1]]))
+        {
+            return Calculate(coil, network, paths, true);
         }
         var order = rank.OrderBy(entry => entry.Value).Select(entry => entry.Key).ToArray();
 
@@ -113,7 +124,7 @@ internal static class SignalPropagation
         }
 
         var reversed = (coil.Winding == CoilWindingDirection.CW) ^ (coil.Polarity == CoilPolarity.South);
-        var sourceSign = reversed ? -1 : 1;
+        var sourceSign = reversed ^ swapped ? -1 : 1;
         for (var band = 0; band < bands; band++)
         {
             var frequency = SignalSpectrum.Frequencies[band];
