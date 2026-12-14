@@ -62,6 +62,10 @@
                             <CircuitPathRenderer />
                         }
                     </CircuitSignalRenderer>
+                    @if (State.ShowCableNumbers)
+                    {
+                        <CableNumbersRenderer />
+                    }
                     <SectionOutlet SectionName="svg-context-menu" />
                 </svg>
             </div>

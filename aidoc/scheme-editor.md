@@ -14,7 +14,10 @@ Route `/scheme-editor`. Files in `Gwire/Pages/`, plus the renderers in `Gwire/Co
 - Toolbar (rendered into the layout's `editor-toolbar` section): new scheme, open scheme
   from the catalog, import/export JSON, export PDF, reload catalog, pan mode toggle,
   undo/redo, zoom controls, details panel (name, description, tags), add cable, add part,
-  measurement pair toggle, signal mode toggle, help and sponsor links.
+  measurement pair toggle, signal mode toggle, cable numbers toggle (`ShowCableNumbers`: each cable shows its
+  index in `Circuit.Parts`, the number the MCP tools use, in a label outlined in the cable color at the middle of
+  its longest straight piece, `CablePart.GetLabelPosition`; drawn by `CableNumbersRenderer` after everything else
+  on the canvas, so on top of the signal ribbons, and outside the PDF content), help and sponsor links.
 - Canvas: one `<svg class="scheme-editor-canvas">` with a grid background. Parts and cables
   are drawn inside `<g data-pdf-content>`; only that group is exported to PDF.
 - Right-click on the background opens `SvgContextMenu` (add part, add cable, measurement pair).

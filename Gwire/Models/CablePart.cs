@@ -15,6 +15,20 @@ public sealed class CablePart : BaseCircuitPart
     public List<CableBendPoint> BendPoints { get; set; } = [];
 
     /// <summary>
+    /// Where to draw the cable number: the middle of the longest straight piece of the route (ends and bend points).
+    /// </summary>
+    public Point GetLabelPosition()
+    {
+        var route = BendPoints.Select(bend => bend.Position)
+            .Prepend(Points[0].LocalPosition)
+            .Append(Points[1].LocalPosition)
+            .ToArray();
+        var (start, end) = route.Zip(route.Skip(1))
+            .MaxBy(segment => MathF.Pow(segment.Second.X - segment.First.X, 2) + MathF.Pow(segment.Second.Y - segment.First.Y, 2));
+        return new Point((start.X + end.X) / 2f, (start.Y + end.Y) / 2f);
+    }
+
+    /// <summary>
     /// Finds the insertion index and projected position on the nearest cable segment.
     /// Returns null when the position is outside the cable or overlaps a point handle.
     /// </summary>

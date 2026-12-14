@@ -57,6 +57,11 @@ public sealed class SchemeEditorState
     public bool ShowDetails { get; set; }
 
     /// <summary>
+    /// Whether each cable shows its element number (its index in <see cref="Circuit.Parts"/>, as the MCP tools use it).
+    /// </summary>
+    public bool ShowCableNumbers { get; set; }
+
+    /// <summary>
     /// Whether source and ground terminals are displayed on the canvas.
     /// </summary>
     public bool ShowSourceGroundPair

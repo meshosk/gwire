@@ -104,6 +104,13 @@
                 aria-label="@(State.ShowSignalMode ? "Hide signal mode" : "Show signal mode")">
             <i class="fa-solid fa-wave-square" aria-hidden="true"></i>
         </button>
+        <button type="button" class="btn btn-sm btn-outline-primary @(State.ShowCableNumbers ? "active" : null)"
+                @onclick="() => Context.ChangeState(state => state.ShowCableNumbers = !state.ShowCableNumbers)"
+                aria-pressed="@(State.ShowCableNumbers ? "true" : "false")"
+                title="@(State.ShowCableNumbers ? "Hide cable numbers" : "Show cable numbers")"
+                aria-label="@(State.ShowCableNumbers ? "Hide cable numbers" : "Show cable numbers")">
+            <i class="fa-solid fa-hashtag" aria-hidden="true"></i>
+        </button>
     </div>
 </div>
 
