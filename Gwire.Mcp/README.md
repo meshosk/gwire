@@ -79,6 +79,7 @@ Scheme elements are addressed by their index in the scheme (as `get_scheme` retu
 | `search_parts` | `text`, `tags` | Searches the catalog (repository parts and parts created in this session). |
 | `get_part` | `catalogIndex` | Full part definition: pins, elements (coils, resistors, capacitors, outputs, potentiometers), and state groups. |
 | `create_part` | `definition`, `svgFile` | Creates a part and saves it in the app's catalog for this session. Returns the new `catalogIndex`. `svgFile` (optional, instead of `svgMarkup`) is read by the server. |
+| `update_part` | `catalogIndex`, `definition`, `svgFile` | Replaces a catalog part with a part built from the definition; it keeps its Id, and without new artwork also its artwork with position and rotation. Then `repo_save_part` with `overwrite` updates its repo file. |
 | `set_part_svg` | `catalogIndex`, `svgMarkup` or `svgFile` | Replaces only the artwork of a catalog part. |
 | `get_svg_info` | `svgFile` | viewBox, title, and pin positions from the pin marks of an SVG file, without its content (see [SVG pin marks](#svg-pin-marks)). |
 | `export_part` | `catalogIndex` | Saves the part as `*.part.json` in `export_part/` next to the server and returns the path. |
@@ -93,9 +94,11 @@ Scheme elements are addressed by their index in the scheme (as `get_scheme` retu
 | `add_part` | `catalogIndex`, `x`, `y` | Places a catalog part with its center at x, y. Returns the element index. |
 | `move_part` | `index`, `x`, `y` | Moves a part; connected cable ends follow. |
 | `remove_element` | `index` | Removes a part or a cable; cables attached to a removed part stay with loose ends. |
+| `replace_part` | `index`, `catalogIndex` | Replaces a scheme part with a copy of a catalog part at the same index and center (one undo step). Keeps the scheme's value text, values of pairs with the same type and name, pot positions, and matching active states. Disconnects its cables (their ends stay) and returns which cable end was on which old pin. |
 | `get_cable_route` | `index` | The ends and bend points (`x`, `y`, `rounded`) of one cable, in scheme coordinates. |
 | `set_cable_route` | `index`, `bendPoints` | Replaces all bend points of a cable (empty list: straight); one undo step. |
 | `connect` | `fromIndex`, `fromPin`, `toIndex`, `toPin`, `color` | Wires two pins with a new cable. Returns the cable's element index. |
+| `attach_cable` | `index`, `end`, `partIndex`, `pin` | Moves one end (`start` or `end`) of an existing cable onto a pin and connects it; the cable keeps its route and color. One undo step. |
 | `set_part_state` | `index`, `stateGroup`, `state` | Switches a part (switch position, push-pull) to a state. |
 | `set_pot_position` | `index`, `potentiometer`, `position` | Turns a potentiometer to 0, 25, 50, 75, or 100 %. |
 | `set_part_value` | `index`, `value` | Sets the value text shown on a part, for example "500k". |

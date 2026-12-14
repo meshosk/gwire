@@ -85,6 +85,24 @@ public class SchemeTools(GwireAppConnection app)
         CancellationToken cancellationToken) =>
         app.CallAsync("connect", new { fromIndex, fromPin, toIndex, toPin, color }, cancellationToken);
 
+    [McpServerTool(Name = "replace_part"),
+     Description("Replaces a part of the scheme with a copy of a catalog part (for example its current version) at the same element index and center, as one undo step. The new part keeps the scheme's value text, the values of elements with the same type and name, the positions of potentiometers with the same name, and the active states whose group and state labels it also has. All cables of the old part are disconnected and their ends stay where they were. Returns disconnected (which old pin each cable end, as cable index and end start or end, or another part's pin was on), oldStates, keptStates, and the new part's pins. Then reconnect each cable end with attach_cable.")]
+    public Task<string> ReplacePart(
+        [Description(ElementIndex)] int index,
+        [Description(CommonTools.CatalogIndex)] int catalogIndex,
+        CancellationToken cancellationToken) =>
+        app.CallAsync("replace_part", new { index, catalogIndex }, cancellationToken);
+
+    [McpServerTool(Name = "attach_cable"),
+     Description("Moves one end of an existing cable onto a pin of a part and connects it there, like dragging the end onto the pin; the end is first disconnected from where it was. The cable keeps its route and color. One undo step.")]
+    public Task<string> AttachCable(
+        [Description("Element index of the cable.")] int index,
+        [Description("Which end of the cable: start or end (as replace_part returns it; the first and second end in get_scheme).")] string end,
+        [Description("Element index of the part.")] int partIndex,
+        [Description(Pin)] string pin,
+        CancellationToken cancellationToken) =>
+        app.CallAsync("attach_cable", new { index, end, partIndex, pin }, cancellationToken);
+
     [McpServerTool(Name = "set_part_state"),
      Description("Switches a part (switch position, push-pull) to a state of one of its state groups.")]
     public Task<string> SetPartState(

@@ -60,6 +60,9 @@ public class SchemeCommands : AiCommandsBase
         Command("get_cable_route", args => GetCableRoute(RequiredInt(args, "index")));
         Command("set_cable_route", args => SetCableRoute(RequiredInt(args, "index"),
             GetArgument(args, "bendPoints")?.Deserialize<List<AiBendPoint>>(JsonOptions) ?? []));
+        Command("replace_part", args => ReplacePart(RequiredInt(args, "index"), RequiredInt(args, "catalogIndex")));
+        Command("attach_cable", args => AttachCable(RequiredInt(args, "index"), RequiredString(args, "end"),
+            RequiredInt(args, "partIndex"), RequiredString(args, "pin")));
         Command("connect", args => Connect(RequiredInt(args, "fromIndex"), RequiredString(args, "fromPin"),
             RequiredInt(args, "toIndex"), RequiredString(args, "toPin"), OptionalString(args, "color")));
         Command("set_part_state", args => SetPartState(RequiredInt(args, "index"), OptionalString(args, "stateGroup"),
@@ -269,6 +272,90 @@ public class SchemeCommands : AiCommandsBase
             Execute(new ChangeCableColorAction(cable, cable.Color, color));
         }
         return new { index = Circuit.Parts.Count - 1 };
+    }
+
+    /// <summary>
+    /// replace_part: replaces a scheme part with a copy of a catalog part at the same element index and center. The new
+    /// part keeps the scheme's value text, the values of pairs with the same type and name, the positions of
+    /// potentiometers with the same name, and the active states whose group and state labels it also has. Its cables
+    /// are disconnected and their ends stay where they were; returns which end was on which old pin.
+    /// </summary>
+    private object ReplacePart(int index, int catalogIndex)
+    {
+        var oldPart = GetCircuitPart(index);
+        var newPart = FindCatalogPart(catalogIndex).Clone();
+        newPart.ResetStates();
+        newPart.SchemePosition = new Point(
+            oldPart.SchemePosition.X + oldPart.SvgLocalPosition.X + oldPart.Width / 2f - newPart.SvgLocalPosition.X - newPart.Width / 2f,
+            oldPart.SchemePosition.Y + oldPart.SvgLocalPosition.Y + oldPart.Height / 2f - newPart.SvgLocalPosition.Y - newPart.Height / 2f);
+        newPart.CustomTextValue = oldPart.CustomTextValue;
+        foreach (var pair in newPart.ConnectionPairs)
+        {
+            var oldPair = oldPart.ConnectionPairs.FirstOrDefault(candidate => candidate.GetType() == pair.GetType() && candidate.Name == pair.Name);
+            if (oldPair is not null)
+            {
+                pair.CopyValuesFrom(oldPair);
+                if (pair is Potentiometer potentiometer)
+                {
+                    potentiometer.Position = ((Potentiometer)oldPair).Position;
+                }
+            }
+        }
+        var keptStates = new List<string>();
+        foreach (var group in newPart.StateGroups)
+        {
+            var activeLabel = oldPart.StateGroups.FirstOrDefault(candidate => candidate.Label == group.Label)?.ActiveState?.Label;
+            if (group.States.FirstOrDefault(state => state.Label == activeLabel) is { } state)
+            {
+                group.ActiveState = state;
+                keptStates.Add($"{group.Label}: {state.Label}");
+            }
+        }
+
+        var connections = oldPart.Points.SelectMany(point => point.ConnectionPoints.Select(connected => new
+        {
+            oldPin = PinName(point),
+            cable = connected.Owner is CablePart ? Circuit.Parts.IndexOf(connected.Owner) : (int?)null,
+            end = connected.Owner is CablePart cable ? (ReferenceEquals(cable.Points[0], connected) ? "start" : "end") : null,
+            connectedTo = connected.Owner is CablePart ? null : DescribePin(connected)
+        })).ToList();
+        var oldStates = oldPart.StateGroups.Where(group => group.ActiveState is not null)
+            .Select(group => $"{group.Label}: {group.ActiveState!.Label}").ToList();
+        Execute(new ReplacePartAction(Circuit, editorState.SchemeEditor, oldPart, newPart));
+        return new
+        {
+            index,
+            disconnected = connections,
+            oldStates,
+            keptStates,
+            pins = newPart.Points.Select(PinName)
+        };
+    }
+
+    /// <summary>
+    /// attach_cable: moves one end of an existing cable onto a pin and connects it there, like dragging the end onto the
+    /// pin; the cable keeps its route and color.
+    /// </summary>
+    private object AttachCable(int index, string end, int partIndex, string pin)
+    {
+        var cable = GetCable(index);
+        var cableEnd = end switch
+        {
+            "start" => cable.Points[0],
+            "end" => cable.Points[1],
+            _ => throw new AiBridgeException("The end must be \"start\" or \"end\".")
+        };
+        var target = GetPin(GetCircuitPart(partIndex), pin);
+        EnsureNotFrozen();
+        var before = cableEnd.LocalPosition.Copy();
+        var beforeConnections = cableEnd.ConnectionPoints.ToArray();
+        foreach (var connected in beforeConnections)
+        {
+            cableEnd.Disconnect(connected);
+        }
+        cableEnd.Connect(target);
+        Scheme.History.addRedoAction(new MoveCablePointAction(cableEnd, before, beforeConnections));
+        return new { };
     }
 
     /// <summary>Connects a cable end like dropping it on a pin: the change is applied, then recorded.</summary>
