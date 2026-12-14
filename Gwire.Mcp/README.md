@@ -111,11 +111,9 @@ Scheme elements are addressed by their index in the scheme (as `get_scheme` retu
 
 | Tool | Parameters | What it does |
 | --- | --- | --- |
-| `repo_tag_exists` | `tag` | Tells whether the tag is in `<repo>/tags.json` (lowercase comparison). |
 | `repo_find_tags` | `text` | Returns the tags in `<repo>/tags.json` that contain the text, or all tags without text (lowercase). |
 | `repo_add_tags` | `tags` | Adds new tags (lowercase) to `tags.json`; existing ones are skipped. |
 | `repo_remove_tags` | `tags` | Removes tags from `tags.json`; fails with the list of files while a part or scheme still uses them. |
-| `repo_rename_tag` | `from`, `to` | Renames a tag in `tags.json`, the parts, the schemes, and `schemes-index.json`; merges with an existing tag. |
 | `repo_rebuild_indexes` | | Runs `docker-manager/build_indexes.py` once in Docker (image `gwire-catalog-manager`, built from `docker-manager`): renames the files and rewrites `parts-index.json` and `schemes-index.json`. Needs Docker. |
 | `repo_list_files` | `kind`, `filter` | Lists only these files: `parts` (`parts/*.part.json`), `schemes` (`schemes/*.scheme.json`), and `svgs` (`*.svg` under `source/`, recursive, relative to it); `kind` picks one, `filter` is a lowercase substring. |
 | `repo_load_part` | `file` | Loads `<repo>/parts/<file>` into the app's catalog (replaces a part with the same Id) and returns its `catalogIndex`. |
