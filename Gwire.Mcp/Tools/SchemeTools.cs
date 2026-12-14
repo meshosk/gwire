@@ -56,13 +56,10 @@ public class SchemeTools(GwireAppConnection app)
         CancellationToken cancellationToken) =>
         app.CallAsync("move_part", new { index, x, y }, cancellationToken);
 
-    [McpServerTool(Name = "remove_part"), Description("Removes a part from the scheme; cables attached to it stay with loose ends.")]
-    public Task<string> RemovePart([Description(ElementIndex)] int index, CancellationToken cancellationToken) =>
-        app.CallAsync("remove_part", new { index }, cancellationToken);
-
-    [McpServerTool(Name = "remove_cable"), Description("Removes a cable from the scheme.")]
-    public Task<string> RemoveCable([Description(ElementIndex)] int index, CancellationToken cancellationToken) =>
-        app.CallAsync("remove_cable", new { index }, cancellationToken);
+    [McpServerTool(Name = "remove_element"),
+     Description("Removes a part or a cable from the scheme currently open in the scheme editor; cables attached to a removed part stay with loose ends.")]
+    public Task<string> RemoveElement([Description(ElementIndex)] int index, CancellationToken cancellationToken) =>
+        app.CallAsync("remove_element", new { index }, cancellationToken);
 
     [McpServerTool(Name = "get_cable_route", ReadOnly = true),
      Description("Returns the route of one cable of the scheme currently open in the scheme editor: the positions of its two ends and its bend points (x, y, rounded), in scheme coordinates. get_scheme gives only the number of bends.")]
@@ -113,7 +110,7 @@ public class SchemeTools(GwireAppConnection app)
         app.CallAsync("set_part_value", new { index, value }, cancellationToken);
 
     [McpServerTool(Name = "export_scheme"),
-     Description("Saves the scheme as Gwire scheme JSON (the *.scheme.json file format) in the export_scheme directory next to the server and returns the file path. Use move_file_to to move or rename it.")]
+     Description("Saves the scheme as Gwire scheme JSON (the *.scheme.json file format) in the export_scheme directory next to the server and returns the file path. Use move_file_to to move or rename it. To save into the repo, use repo_save_scheme instead (available only when a repo is set).")]
     public async Task<string> ExportScheme(CancellationToken cancellationToken) =>
         await CommonTools.SaveExportAsync(await app.CallAsync("export_scheme", new { }, cancellationToken), "scheme", cancellationToken);
 

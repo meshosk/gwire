@@ -132,4 +132,17 @@ public class CascadingPartEditorContext(PartEditorState state, UndoRedoService.U
             group.ConnectedPints.Add(point);
         }
     });
+
+    /// <summary>
+    /// "Show value" in the pairs and potentiometers editors: shows or hides the pair's value text; a shown text starts
+    /// in the middle between the pair's points.
+    /// </summary>
+    public Task SetPairValueShown(ConnectionPair pair, bool shown) => ChangeModel(editor =>
+    {
+        pair.ShowValue = shown;
+        if (shown)
+        {
+            pair.ValuePosition = pair.GetDefaultValuePosition();
+        }
+    });
 }

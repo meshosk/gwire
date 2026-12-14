@@ -12,9 +12,9 @@ namespace Gwire.Mcp.Tools;
 [McpServerToolType]
 public class CommonTools(GwireAppConnection app)
 {
-    public const string CatalogIndex = "Index of the part in the catalog, as search_parts or create_part returns it.";
+    public const string CatalogIndex = "Index of the part in the catalog (the parts loaded in the app), as search_parts or create_part returns it.";
 
-    [McpServerTool(Name = "list_tags", ReadOnly = true), Description("Lists the tags that parts and schemes may use.")]
+    [McpServerTool(Name = "list_tags", ReadOnly = true), Description("Lists the catalog tags (loaded in the app), the only tags parts and schemes may use. Tags changed in the repo (repo_add_tags, ...) appear here only after the repo is pushed and the app reloads the catalog.")]
     public Task<string> ListTags(CancellationToken cancellationToken) =>
         app.CallAsync("list_tags", new { }, cancellationToken);
 

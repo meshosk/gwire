@@ -37,4 +37,13 @@ public class AiElementDefinition
 
     [Description("Potentiometer wiper position: 0, 25, 50, 75, or 100 (default 100).")]
     public int? Position { get; set; }
+
+    [Description("Show the element's values with units (for example \"47 nF\" or \"6 kΩ, 2.5 H\") as one text on the part. Default false.")]
+    public bool ShowValue { get; set; }
+
+    [Description("X of the center of the value text. Default: in the middle between the element's pins.")]
+    public float? ValueX { get; set; }
+
+    [Description("Y of the center of the value text. Default: in the middle between the element's pins.")]
+    public float? ValueY { get; set; }
 }

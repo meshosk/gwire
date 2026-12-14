@@ -10,7 +10,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 // appsettings.json is copied next to the server, so it is read whatever the working directory is.
 builder.Configuration.AddJsonFile(Path.Combine(AppContext.BaseDirectory, "appsettings.json"), optional: true);
-var catalogPath = CatalogTools.FindCatalog(builder.Configuration);
+var repoPath = RepoTools.FindRepo(builder.Configuration);
 
 var port = builder.Configuration.GetValue("Port", GwireAppConnection.DefaultPort);
 builder.WebHost.UseUrls($"http://127.0.0.1:{port}");
@@ -45,20 +45,20 @@ var mcpServer = builder.Services.AddMcpServer()
     .WithTools<CommonTools>()
     .WithTools<PartTools>()
     .WithTools<SchemeTools>();
-if (catalogPath is not null)
+if (repoPath is not null)
 {
-    // The catalog tools exist only with a local catalog repository.
-    mcpServer.WithTools<CatalogTools>();
+    // The repo tools exist only with a repo (local clone of the parts repository).
+    mcpServer.WithTools<RepoTools>();
 }
 
 var app = builder.Build();
-if (catalogPath is not null)
+if (repoPath is not null)
 {
-    app.Logger.LogInformation("Catalog tools are on for {CatalogPath}.", catalogPath);
+    app.Logger.LogInformation("Repo tools are on for {RepoPath}.", repoPath);
 }
 else
 {
-    app.Logger.LogInformation("Catalog tools are off: CatalogPath in appsettings.json is not a directory with index.json.");
+    app.Logger.LogInformation("Repo tools are off: RepoPath in appsettings.json is not a directory with index.json.");
 }
 app.UseWebSockets();
 app.MapMcp("/mcp");

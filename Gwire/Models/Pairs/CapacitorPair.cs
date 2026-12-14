@@ -42,6 +42,8 @@ public sealed class CapacitorPair : ConnectionPair
         }
     }
 
+    public override string GetValueText() => FormatValue(Capacitance, "F");
+
     public override void CopyValuesFrom(ConnectionPair source)
     {
         var values = (CapacitorPair)source;

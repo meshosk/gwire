@@ -51,6 +51,8 @@ public sealed class CoilPair : ConnectionPair
         }
     }
 
+    public override string GetValueText() => $"{FormatValue(Resistance, "Ω")}, {FormatValue(Inductance, "H")}";
+
     public override void CopyValuesFrom(ConnectionPair source)
     {
         var values = (CoilPair)source;

@@ -6,7 +6,7 @@ Route `/part-editor`. Files in `Gwire/Pages/PartEdit/`:
 | --- | --- |
 | `PartEditor.razor` / `.razor.cs` / `.razor.css` | Page: creates the context, lays out toolbar, sidebar tabs and canvas, Ctrl+Z/Y and Delete shortcuts. |
 | `PartEditorToolbar` | Toolbar (in the layout's `editor-toolbar` section, with its own `CascadingValue` of the context): file and catalog actions, undo/redo, adding points and pairs. |
-| `PartEditorCanvas` | Canvas: connection lines, points and value text over `PartSvgBackground`, point and value-text dragging. |
+| `PartEditorCanvas` | Canvas: connection lines, points, the part's text and the pairs' value texts over `PartSvgBackground`; dragging points and texts. |
 | `CascadingPartEditorContext` | The editor model, cascaded from the page to the toolbar, the sidebar and the canvas: `Model`, `ChangeModel`, `Select`, `History`, `SetEditedPart`, and the shared edit methods. |
 | `PartPropertiesTab` | Part tab: name, description, value text, size, tags, SVG background. |
 | `PartPointsTab` | Points tab: point list, selected point detail and Delete, then the two editors below. |
@@ -39,9 +39,10 @@ Two columns:
     while the States tab is open, clicking a point on the canvas toggles its membership.
     Selecting a state does not change the part's saved `ActiveState`.
 - **Canvas**: SVG preview of the part with its artwork (`PartSvgBackground`), draggable
-  points, and the draggable value text. Connection groups of the state being edited are drawn with colors from
+  points, and the draggable texts: the part's `CustomTextValue` and the value text of each pair with
+  `ShowValue`. A text has no handle point; it is dragged by itself and its position is its center. Connection groups of the state being edited are drawn with colors from
   `ConnectionGroup.GetLineColor(index)`.
-  A drag (point, value text, crop rectangle move or resize) changes only a preview kept in the
+  A drag (point, text, crop rectangle move or resize) changes only a preview kept in the
   component; the model changes once, on pointer up, with one `ChangeModel`. Pointer cancel drops the
   preview. A point click without a drag (under 2 px) selects it and, in the States tab, toggles its
   membership. If undo or redo replaced the part, or Delete removed the point, during the drag, the drag
@@ -80,4 +81,5 @@ Where edit logic lives: write it where the change is made (the component or page
 makes it). As soon as the same logic is needed in two places, move it into one method of
 `CascadingPartEditorContext` and call that method from both. Current shared methods:
 `DeleteSelectedPoint` (Delete key, Delete button), `TogglePointInGroup` (canvas click, "Selected point
-to group" button), `SelectState` (States tab, `SetEditedPart`).
+to group" button), `SelectState` (States tab, `SetEditedPart`), `SetPairValueShown` ("Show value" in the pairs
+and potentiometers editors; a shown text starts between the pair's points).

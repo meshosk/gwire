@@ -36,13 +36,13 @@ Command line (`--Name value`) or environment variables:
 | `--Port` | `5190` | Port of the MCP endpoint and the app WebSocket. The app's port is fixed in `AiBridgeService.ServerUri`; change both together. |
 | `--AllowedOrigins:0=<origin>` ... | GitHub Pages, `http://localhost:5188`, `https://localhost:7097`, `gwire://app` | Origins of the app that may connect. |
 
-### Local catalog repository
+### Repo
 
 `appsettings.json` is a local setting and is not in git: copy `example.appsettings.json` to `appsettings.json` and set
-`CatalogPath`, the local clone of [gwire-parts-catalog](https://github.com/meshosk/gwire-parts-catalog). The file is
+`RepoPath`, the local clone of [gwire-parts-catalog](https://github.com/meshosk/gwire-parts-catalog). The file is
 copied next to the server on build. A relative path such as `../gwire-parts-catalog` is relative to the working
 directory (the repository root for the VS Code task). When the directory has `index.json`, the server
-adds the catalog tools below and logs "Catalog tools are on"; otherwise they do not exist.
+adds the repo tools below (`repo_*`, class `RepoTools`) and logs "Repo tools are on"; otherwise they do not exist.
 
 ### Console log
 
@@ -51,6 +51,13 @@ Every tool call is logged as `[app:model][command] parameters`, for example
 the AI model, so it is `unknown`. Failed calls are logged again as warnings with the error.
 
 ## Tools
+
+Terms used by the tools:
+
+- **catalog**: the parts and schemes currently loaded in the app (from the parts repository on GitHub, plus parts
+  created or saved locally in this session). `catalogIndex` and `list_tags` refer to it.
+- **repo**: the local clone of the parts repository (`RepoPath`), which the app reads only after it is pushed and
+  the catalog is reloaded. The `repo_*` tools work on it.
 
 Scheme elements are addressed by their index in the scheme (as `get_scheme` returns it), catalog parts by their
 `catalogIndex` (as `search_parts` returns it), and pins by label or `#index`.
@@ -82,8 +89,7 @@ Scheme elements are addressed by their index in the scheme (as `get_scheme` retu
 | `set_scheme_details` | `name`, `description`, `tags` | Changes the scheme name, description, or tags. |
 | `add_part` | `catalogIndex`, `x`, `y` | Places a catalog part with its center at x, y. Returns the element index. |
 | `move_part` | `index`, `x`, `y` | Moves a part; connected cable ends follow. |
-| `remove_part` | `index` | Removes a part; its cables stay with loose ends. |
-| `remove_cable` | `index` | Removes a cable. |
+| `remove_element` | `index` | Removes a part or a cable; cables attached to a removed part stay with loose ends. |
 | `get_cable_route` | `index` | The ends and bend points (`x`, `y`, `rounded`) of one cable, in scheme coordinates. |
 | `set_cable_route` | `index`, `bendPoints` | Replaces all bend points of a cable (empty list: straight); one undo step. |
 | `connect` | `fromIndex`, `fromPin`, `toIndex`, `toPin`, `color` | Wires two pins with a new cable. Returns the cable's element index. |
@@ -101,23 +107,21 @@ Scheme elements are addressed by their index in the scheme (as `get_scheme` retu
 | `get_point_signal` | `index`, `pin` | The coil signals at one pin, like the point popup in signal mode. |
 | `check_scheme` | | Lists unconnected cable ends and part pins. |
 
-### Catalog (only with a local catalog repository)
+### Repo (only when a repo is set)
 
 | Tool | Parameters | What it does |
 | --- | --- | --- |
-| `if_tag_exists` | `tag` | Tells whether the tag is in `<repo>/tags.json` (lowercase comparison). |
-| `find_in_tags` | `text` | Returns the tags in `<repo>/tags.json` that contain the text (lowercase). |
-| `list_catalog_tags` | | Lists the tags in `<repo>/tags.json` (lowercase). |
-| `add_catalog_tags` | `tags` | Adds new tags (lowercase) to `tags.json`; existing ones are skipped. |
-| `remove_catalog_tags` | `tags` | Removes tags from `tags.json`; fails with the list of files while a part or scheme still uses them. |
-| `rename_catalog_tag` | `from`, `to` | Renames a tag in `tags.json`, the parts, the schemes, and `schemes-index.json`; merges with an existing tag. |
-| `list_catalog_svgs` | `filter` | Lists the `.svg` files under `<repo>/source` (recursive), as paths relative to it. |
-| `rebuild_catalog_indexes` | | Runs `docker-manager/build_indexes.py` once in Docker (image `gwire-catalog-manager`, built from `docker-manager`): renames the files and rewrites `parts-index.json` and `schemes-index.json`. Needs Docker. |
-| `list_catalog_files` | | Lists the files in `<repo>/parts/` and `<repo>/schemes/`. |
-| `load_part_from_catalog` | `file` | Loads `<repo>/parts/<file>` into the app's catalog (replaces a part with the same Id) and returns its `catalogIndex`. |
-| `load_scheme_from_catalog` | `file` | Opens `<repo>/schemes/<file>` in the scheme editor; the app asks first about unsaved changes. |
-| `save_part_to_catalog` | `catalogIndex`, `overwrite` | Saves a catalog part as `<repo>/parts/<name>.part.json` and returns the path. |
-| `save_scheme_to_catalog` | `overwrite` | Saves the open scheme as `<repo>/schemes/<name>.scheme.json` and returns the path. |
+| `repo_tag_exists` | `tag` | Tells whether the tag is in `<repo>/tags.json` (lowercase comparison). |
+| `repo_find_tags` | `text` | Returns the tags in `<repo>/tags.json` that contain the text, or all tags without text (lowercase). |
+| `repo_add_tags` | `tags` | Adds new tags (lowercase) to `tags.json`; existing ones are skipped. |
+| `repo_remove_tags` | `tags` | Removes tags from `tags.json`; fails with the list of files while a part or scheme still uses them. |
+| `repo_rename_tag` | `from`, `to` | Renames a tag in `tags.json`, the parts, the schemes, and `schemes-index.json`; merges with an existing tag. |
+| `repo_rebuild_indexes` | | Runs `docker-manager/build_indexes.py` once in Docker (image `gwire-catalog-manager`, built from `docker-manager`): renames the files and rewrites `parts-index.json` and `schemes-index.json`. Needs Docker. |
+| `repo_list_files` | `kind`, `filter` | Lists only these files: `parts` (`parts/*.part.json`), `schemes` (`schemes/*.scheme.json`), and `svgs` (`*.svg` under `source/`, recursive, relative to it); `kind` picks one, `filter` is a lowercase substring. |
+| `repo_load_part` | `file` | Loads `<repo>/parts/<file>` into the app's catalog (replaces a part with the same Id) and returns its `catalogIndex`. |
+| `repo_load_scheme` | `file` | Opens `<repo>/schemes/<file>` in the scheme editor; the app asks first about unsaved changes. |
+| `repo_save_part` | `catalogIndex`, `overwrite` | Saves a catalog part as `<repo>/parts/<name>.part.json` and returns the path. |
+| `repo_save_scheme` | `overwrite` | Saves the open scheme as `<repo>/schemes/<name>.scheme.json` and returns the path. |
 
 The file name follows `build_indexes.py`: lowercase, spaces and commas become dashes (`Mono jack socket` becomes
 `mono-jack-socket`). The tag tools write `tags.json` sorted, like the catalog manager. An existing file is replaced only with `overwrite: true`. The index files are not changed.
@@ -143,7 +147,7 @@ Exports never overwrite a file: an existing name gets the suffix `_1`, `_2`, and
   with the nearest `id`); positions taken from them are guesses. `warnings` list broken marks (duplicate labels,
   `pin-` on another element, a group without exactly one shape).
 - Name SVG files by category directory and description (`svg/capacitors/brown-disc-capacitor.svg`):
-  `list_catalog_svgs` finds them by path only.
+  `repo_list_files` (`kind: svgs`) finds them by path only.
 
 Example (`source/svg/capacitors/brown-disc-capacitor2.svg`):
 

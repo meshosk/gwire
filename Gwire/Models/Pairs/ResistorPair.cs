@@ -35,6 +35,8 @@ public sealed class ResistorPair : ConnectionPair
         }
     }
 
+    public override string GetValueText() => FormatValue(Resistance, "Ω");
+
     public override void CopyValuesFrom(ConnectionPair source)
     {
         var values = (ResistorPair)source;

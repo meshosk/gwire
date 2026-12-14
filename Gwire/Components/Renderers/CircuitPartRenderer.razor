@@ -21,8 +21,13 @@
 
     @if (CircuitPart.CustomTextValue is not null)
     {
-        <svg:text x="@CircuitPart.ValuePosition.X" y="@(CircuitPart.ValuePosition.Y + 14)"
-                  text-anchor="middle" dominant-baseline="hanging" class="circuit-part-value">@CircuitPart.CustomTextValue</svg:text>
+        <svg:text x="@CircuitPart.ValuePosition.X" y="@CircuitPart.ValuePosition.Y"
+                  text-anchor="middle" dominant-baseline="central" class="circuit-part-value">@CircuitPart.CustomTextValue</svg:text>
+    }
+    @foreach (var pair in CircuitPart.ConnectionPairs.Where(pair => pair.ShowValue))
+    {
+        <svg:text @key="pair" x="@pair.ValuePosition.X" y="@pair.ValuePosition.Y"
+                  text-anchor="middle" dominant-baseline="central" class="circuit-part-value">@pair.GetValueText()</svg:text>
     }
 
     <g class="circuit-part-points">

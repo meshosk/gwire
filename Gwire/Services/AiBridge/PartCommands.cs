@@ -10,7 +10,7 @@ namespace Gwire.Services.AiBridge;
 
 /// <summary>
 /// AI bridge commands for the parts catalog in <see cref="GwirePartsService"/>: search_parts, get_part, create_part,
-/// export_part, import_part (load_part_from_catalog on the MCP server), and set_part_svg.
+/// export_part, import_part (repo_load_part on the MCP server), and set_part_svg.
 /// </summary>
 public class PartCommands : AiCommandsBase
 {
@@ -117,8 +117,12 @@ public class PartCommands : AiCommandsBase
                     throw new AiBridgeException($"The pin '{label}' belongs to more than one element.");
                 }
             }
+            var pair = CreateElement(element, FindPin);
+            pair.ShowValue = element.ShowValue;
+            var defaultPosition = pair.GetDefaultValuePosition();
+            pair.ValuePosition = new Point(element.ValueX ?? defaultPosition.X, element.ValueY ?? defaultPosition.Y);
             // The points were already added; AddPair would add them again.
-            part.ConnectionPairs.Add(CreateElement(element, FindPin));
+            part.ConnectionPairs.Add(pair);
         }
 
         if (definition.StateGroups.Count > 0)
@@ -216,18 +220,24 @@ public class PartCommands : AiCommandsBase
         {
             type = "coil", name = coil.Name, pins = coil.GetPoints().Select(PinName), resistance = (double?)coil.Resistance,
             inductance = (double?)coil.Inductance, color = coil.Color, winding = coil.Winding.ToString(),
-            polarity = coil.Polarity.ToString()
+            polarity = coil.Polarity.ToString(), value = DescribeValue(coil)
         },
-        ResistorPair resistor => new { type = "resistor", name = resistor.Name, pins = resistor.GetPoints().Select(PinName), resistance = resistor.Resistance },
-        CapacitorPair capacitor => new { type = "capacitor", name = capacitor.Name, pins = capacitor.GetPoints().Select(PinName), capacitance = capacitor.Capacitance },
-        OutputPair output => new { type = "output", name = output.Name, pins = output.GetPoints().Select(PinName), inputImpedance = output.InputImpedance },
+        ResistorPair resistor => new { type = "resistor", name = resistor.Name, pins = resistor.GetPoints().Select(PinName), resistance = resistor.Resistance, value = DescribeValue(resistor) },
+        CapacitorPair capacitor => new { type = "capacitor", name = capacitor.Name, pins = capacitor.GetPoints().Select(PinName), capacitance = capacitor.Capacitance, value = DescribeValue(capacitor) },
+        OutputPair output => new { type = "output", name = output.Name, pins = output.GetPoints().Select(PinName), inputImpedance = output.InputImpedance, value = DescribeValue(output) },
         Potentiometer potentiometer => new
         {
             type = "potentiometer", name = potentiometer.Name, pins = potentiometer.GetPoints().Select(PinName),
-            resistance = potentiometer.Resistance, position = potentiometer.Position
+            resistance = potentiometer.Resistance, position = potentiometer.Position, value = DescribeValue(potentiometer)
         },
         _ => new { type = pair.TypeName.ToLowerInvariant(), name = pair.Name, pins = pair.GetPoints().Select(PinName) }
     };
+
+    /// <summary>
+    /// The value text of an element and the center where it is shown, or null when it is hidden.
+    /// </summary>
+    private static object? DescribeValue(ConnectionPair pair) =>
+        pair.ShowValue ? new { text = pair.GetValueText(), x = pair.ValuePosition.X, y = pair.ValuePosition.Y } : null;
 
     /// <summary>
     /// Creates an element of create_part from its definition; missing values get defaults.

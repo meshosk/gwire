@@ -39,6 +39,8 @@ public class OutputPair : ConnectionPair
         }
     }
 
+    public override string GetValueText() => FormatValue(InputImpedance, "Ω");
+
     public override void CopyValuesFrom(ConnectionPair source)
     {
         var values = (OutputPair)source;

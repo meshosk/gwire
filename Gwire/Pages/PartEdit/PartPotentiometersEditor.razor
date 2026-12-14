@@ -8,6 +8,11 @@
         <input id="potentiometer-name" class="form-control mb-3" required @bind:get="selected.Name"
                @bind:set="value => Context.ChangeModel(editor => selected.Name = value ?? string.Empty)" />
         <PairValueFields Pair="selected" OnChange="change => Context.ChangeModel(editor => change())" />
+        <div class="form-check mb-3">
+            <input id="potentiometer-show-value" class="form-check-input" type="checkbox"
+                   @bind:get="selected.ShowValue" @bind:set="value => Context.SetPairValueShown(selected, value)" />
+            <label class="form-check-label" for="potentiometer-show-value">Show value</label>
+        </div>
         <label class="form-label" for="potentiometer-position">Position</label>
         <select id="potentiometer-position" class="form-select mb-3" @bind:get="selected.Position"
                 @bind:set="value => Context.ChangeModel(editor => selected.Position = value)">

@@ -50,9 +50,9 @@ public class AiPartDefinition
     [Description("Optional value text shown on the part in the scheme, for example \"500k\" or \"22nF\".")]
     public string? CustomTextValue { get; set; }
 
-    [Description("X position of the value text. Default 120.")]
+    [Description("X of the center of the value text. Default 120.")]
     public float ValueX { get; set; } = 120;
 
-    [Description("Y position of the value text. Default 80.")]
+    [Description("Y of the center of the value text. Default 80.")]
     public float ValueY { get; set; } = 80;
 }

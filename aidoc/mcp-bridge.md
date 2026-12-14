@@ -27,12 +27,13 @@ AI client ──HTTP (MCP) http://127.0.0.1:5190/mcp──> Gwire.Mcp ──ws:/
 - `CommonTools` (tools for both schemes and parts), `PartTools` (catalog parts), and `SchemeTools` (the open
   scheme, including testing), in `Tools/` (namespace `Gwire.Mcp.Tools`): one `[McpServerTool]` per tool; each only forwards its arguments to the app.
   Errors from the app become MCP tool errors (`McpException`).
-- `CatalogTools` is registered only when `CatalogPath` in
+- `RepoTools` is registered only when `RepoPath` in
   `Gwire.Mcp/appsettings.json` (local and git-ignored, copied from `example.appsettings.json`; read from the server's
   directory; relative to the working directory) is a
-  directory with `index.json`, the local clone of the catalog repository. It saves the app's export into
+  directory with `index.json`: the repo, the local clone of the parts repository. Its tools are named `repo_*`; in tool
+  descriptions "catalog" means the parts and schemes loaded in the app and "repo" the local clone. It saves the app's export into
   `parts/` or `schemes/` there, named like `build_indexes.py` renames files, and overwrites only with `overwrite`.
-  `rebuild_catalog_indexes` runs that script in a one-off Docker container of the repository's `docker-manager`. The load tools
+  `repo_rebuild_indexes` runs that script in a one-off Docker container of the repository's `docker-manager`. The load tools
   read a file there and send its JSON to the app commands `import_part` (JSON import + `SavePart`) and
   `import_scheme` (JSON import + `SetCircuit`, after the unsaved-changes confirmation).
 - `AiPartDefinition.cs` is linked from `Gwire/Services/AiBridge/Models/` (namespace `Gwire.Services.AiBridge.Models`), so the `create_part` schema and the
@@ -78,6 +79,8 @@ need, so they are not registered.
 - `create_part` builds a `CircuitPart` from `AiPartDefinition` (unique non-empty pin labels, a pin in at
   most one element, tags only from `GwirePartsService.Tags`, valid potentiometers) and stores it with
   `GwirePartsService.SavePart`, in memory like "Save locally". The part editor is not involved.
+  An element can show its value text (`showValue`, center `valueX`/`valueY`, default between its pins);
+  `get_part` reports it as `value` (text and center) or null.
 - Testing tools only read: `trace_path` uses `ConnectionPoint.FindPathTo` (same connectivity as the
   measurement pair), `get_signal` and `get_point_signal` use `CircuitSignalTracer.TraceWithPoints`
   and report dB like the point popup. Tool descriptions say the levels are illustrative
@@ -89,9 +92,9 @@ need, so they are not registered.
 | --- | --- | --- |
 | Common | `CommonTools` | `list_tags`, `move_file_to` |
 | Catalog | `PartTools` | `search_parts`, `get_part`, `create_part`, `set_part_svg`, `get_svg_info`, `export_part` |
-| Scheme | `SchemeTools` | `get_scheme`, `new_scheme`, `set_scheme_details`, `add_part`, `move_part`, `remove_part`, `remove_cable`, `get_cable_route`, `set_cable_route`, `connect`, `set_part_state`, `set_pot_position`, `set_part_value`, `export_scheme` |
+| Scheme | `SchemeTools` | `get_scheme`, `new_scheme`, `set_scheme_details`, `add_part`, `move_part`, `remove_element`, `get_cable_route`, `set_cable_route`, `connect`, `set_part_state`, `set_pot_position`, `set_part_value`, `export_scheme` |
 | Testing | `SchemeTools` | `trace_path`, `get_signal`, `get_point_signal`, `check_scheme` |
-| Catalog repository (optional) | `CatalogTools` | `if_tag_exists`, `find_in_tags`, `list_catalog_tags`, `add_catalog_tags`, `remove_catalog_tags`, `rename_catalog_tag`, `list_catalog_svgs`, `rebuild_catalog_indexes`, `list_catalog_files`, `load_part_from_catalog`, `load_scheme_from_catalog`, `save_part_to_catalog`, `save_scheme_to_catalog` |
+| Repo (optional) | `RepoTools` | `repo_tag_exists`, `repo_find_tags`, `repo_add_tags`, `repo_remove_tags`, `repo_rename_tag`, `repo_rebuild_indexes`, `repo_list_files`, `repo_load_part`, `repo_load_scheme`, `repo_save_part`, `repo_save_scheme` |
 
 Exports: `export_scheme` and `export_part` do not return the JSON. The app answers `{ fileName, content }`
 (`ObjectJsonSerializer.CreateFileName`, the same name as a download), and `CommonTools.SaveExportAsync` saves it in

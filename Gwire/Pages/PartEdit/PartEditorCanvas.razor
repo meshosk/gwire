@@ -62,13 +62,16 @@
 
         @if (Context.Model.EditedPart.CustomTextValue is not null)
         {
-            <g class="part-value" @onpointerdown="StartValueDrag" @onpointerdown:stopPropagation="true">
-                <circle cx="@ValuePosition.X" cy="@ValuePosition.Y" r="7" class="value-handle">
-                    <title>Drag to position the value</title>
-                </circle>
-                <svg:text x="@ValuePosition.X" y="@(ValuePosition.Y + 14)"
-                          text-anchor="middle" dominant-baseline="hanging" class="value-label">@Context.Model.EditedPart.CustomTextValue</svg:text>
-            </g>
+            var textPosition = ValuePositionOf(null);
+            <svg:text x="@textPosition.X" y="@textPosition.Y" text-anchor="middle" dominant-baseline="central" class="part-value value-label"
+                      @onpointerdown="eventArgs => StartValueDrag(null, eventArgs)" @onpointerdown:stopPropagation="true">@Context.Model.EditedPart.CustomTextValue</svg:text>
+        }
+
+        @foreach (var pair in Context.Model.EditedPart.ConnectionPairs.Where(pair => pair.ShowValue))
+        {
+            var valuePosition = ValuePositionOf(pair);
+            <svg:text @key="pair" x="@valuePosition.X" y="@valuePosition.Y" text-anchor="middle" dominant-baseline="central" class="part-value value-label"
+                      @onpointerdown="eventArgs => StartValueDrag(pair, eventArgs)" @onpointerdown:stopPropagation="true">@pair.GetValueText()</svg:text>
         }
 
     </Gwire.Components.PartSvgBackground>

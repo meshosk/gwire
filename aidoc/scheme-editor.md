@@ -32,7 +32,7 @@ The document and view settings live in `EditorStateService.SchemeEditor`
 
 | Component | Draws / handles |
 | --- | --- |
-| `CircuitPartRenderer` | One `CircuitPart`: SVG artwork (`SvgBackground`), custom value text, connection point circles, selection outline, drag to move, and its context menu (pot positions, coil signal color, state selection per state group, edit text, edit values, duplicate, delete). |
+| `CircuitPartRenderer` | One `CircuitPart`: SVG artwork (`SvgBackground`), custom text and the value texts of pairs with `ShowValue`, connection point circles, selection outline, drag to move, and its context menu (pot positions, coil signal color, state selection per state group, edit text, edit values, duplicate, delete). |
 | `CablePartRenderer` | One `CablePart`: path, endpoint handles, dragging endpoints and snapping them to the nearest part point, adding bend points, color. Uses `CableBendPoints` for bend handles. |
 | `CableBendPoints` | Drag, remove, and round/sharp toggle for cable bend points. |
 | `CircuitTerminalRenderer` | Subclass of `CircuitPartRenderer` for the power source and ground terminals of a `SourceGroundPair`; dragging attaches them to points. |

@@ -56,8 +56,7 @@ public class SchemeCommands : AiCommandsBase
             OptionalStrings(args, "tags")));
         Command("add_part", args => AddPart(RequiredInt(args, "catalogIndex"), RequiredFloat(args, "x"), RequiredFloat(args, "y")));
         Command("move_part", args => MovePart(RequiredInt(args, "index"), RequiredFloat(args, "x"), RequiredFloat(args, "y")));
-        Command("remove_part", args => RemovePart(RequiredInt(args, "index")));
-        Command("remove_cable", args => RemoveCable(RequiredInt(args, "index")));
+        Command("remove_element", args => RemoveElement(RequiredInt(args, "index")));
         Command("get_cable_route", args => GetCableRoute(RequiredInt(args, "index")));
         Command("set_cable_route", args => SetCableRoute(RequiredInt(args, "index"),
             GetArgument(args, "bendPoints")?.Deserialize<List<AiBendPoint>>(JsonOptions) ?? []));
@@ -162,7 +161,7 @@ public class SchemeCommands : AiCommandsBase
     {
         await using var stream = new MemoryStream(Encoding.UTF8.GetBytes(content));
         var circuit = await ObjectJsonSerializer.ImportAsync<Circuit>(stream);
-        await ConfirmReplaceSchemeAsync("open a scheme from the catalog repository");
+        await ConfirmReplaceSchemeAsync("open a scheme from the repo");
         await Scheme.SetCircuit(circuit, null);
         return new { };
     }
@@ -207,16 +206,6 @@ public class SchemeCommands : AiCommandsBase
     }
 
     /// <summary>
-    /// remove_part: removes a part; its cables stay with loose ends.
-    /// </summary>
-    private object RemovePart(int index) => RemoveElement(GetCircuitPart(index));
-
-    /// <summary>
-    /// remove_cable: removes a cable.
-    /// </summary>
-    private object RemoveCable(int index) => RemoveElement(GetCable(index));
-
-    /// <summary>
     /// get_cable_route: the route of one cable in scheme coordinates: the positions of its two ends and its bend
     /// points with their corner style.
     /// </summary>
@@ -242,11 +231,12 @@ public class SchemeCommands : AiCommandsBase
     }
 
     /// <summary>
-    /// Removes a part or cable from the scheme.
+    /// remove_element: removes a part or a cable from the scheme; cables attached to a removed part stay with loose
+    /// ends.
     /// </summary>
-    private object RemoveElement(BaseCircuitPart element)
+    private object RemoveElement(int index)
     {
-        Execute(new RemovePartAction(Circuit, editorState.SchemeEditor, element));
+        Execute(new RemovePartAction(Circuit, editorState.SchemeEditor, GetElement(index)));
         return new { };
     }
 

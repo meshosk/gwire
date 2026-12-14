@@ -10,15 +10,16 @@ using System.Text.RegularExpressions;
 namespace Gwire.Mcp.Tools;
 
 /// <summary>
-/// MCP tools that list, load, and save parts and schemes in a local clone of the gwire-parts-catalog repository. Registered only when
-/// CatalogPath in appsettings.json points to a directory with index.json (see <see cref="FindCatalog"/>).
+/// MCP tools for the repo: the local clone of the gwire-parts-catalog repository (the catalog is what the app has
+/// loaded). They list, load, and save parts and schemes and manage tags. Registered only when
+/// RepoPath in appsettings.json points to a directory with index.json (see <see cref="FindRepo"/>).
 /// </summary>
 [McpServerToolType]
-public partial class CatalogTools(GwireAppConnection app, IConfiguration configuration)
+public partial class RepoTools(GwireAppConnection app, IConfiguration configuration)
 {
     /// <summary>
     /// The Docker image of the repository's docker-manager, built (from the cache after the first time) for every
-    /// rebuild_catalog_indexes.
+    /// repo_rebuild_indexes.
     /// </summary>
     private const string ManagerImage = "gwire-catalog-manager";
 
@@ -34,78 +35,72 @@ public partial class CatalogTools(GwireAppConnection app, IConfiguration configu
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
     };
 
-    [McpServerTool(Name = "save_part_to_catalog"),
-     Description("Saves a catalog part into the parts directory of the local catalog repository, named like build_indexes.py names the files (lowercase, spaces and commas become dashes). Returns the file path. An existing file is replaced only with overwrite.")]
+    [McpServerTool(Name = "repo_save_part"),
+     Description("Saves a catalog part (loaded in the app) as a file in the parts directory of the repo (the local clone of the parts repository), named like build_indexes.py names the files (lowercase, spaces and commas become dashes). Returns the file path. An existing file is replaced only with overwrite.")]
     public async Task<string> SavePartToCatalog(
         [Description(CommonTools.CatalogIndex)] int catalogIndex,
         [Description("Replace the file when it already exists.")] bool overwrite,
         CancellationToken cancellationToken) =>
         await SaveAsync(await app.CallAsync("export_part", new { catalogIndex }, cancellationToken), "parts", "part", overwrite, cancellationToken);
 
-    [McpServerTool(Name = "save_scheme_to_catalog"),
-     Description("Saves the open scheme into the schemes directory of the local catalog repository, named like build_indexes.py names the files (lowercase, spaces and commas become dashes). Returns the file path. An existing file is replaced only with overwrite.")]
+    [McpServerTool(Name = "repo_save_scheme"),
+     Description("Saves the scheme open in the scheme editor as a file in the schemes directory of the repo (the local clone of the parts repository), named like build_indexes.py names the files (lowercase, spaces and commas become dashes). Returns the file path. An existing file is replaced only with overwrite.")]
     public async Task<string> SaveSchemeToCatalog(
         [Description("Replace the file when it already exists.")] bool overwrite,
         CancellationToken cancellationToken) =>
         await SaveAsync(await app.CallAsync("export_scheme", new { }, cancellationToken), "schemes", "scheme", overwrite, cancellationToken);
 
-    [McpServerTool(Name = "list_catalog_files", ReadOnly = true),
-     Description("Lists the part files (parts/*.part.json) and scheme files (schemes/*.scheme.json) in the local catalog repository.")]
-    public object ListCatalogFiles() => new
-    {
-        parts = ListFiles("parts", "*.part.json"),
-        schemes = ListFiles("schemes", "*.scheme.json")
-    };
-
-    [McpServerTool(Name = "list_catalog_svgs", ReadOnly = true),
-     Description("Lists the .svg files in the source directory of the local catalog repository and its subdirectories, as paths relative to it (usable as svgFile). The files are named by category directory and description, for example svg/capacitors/brown-disc-capacitor.svg.")]
-    public string[] ListCatalogSvgs(
+    [McpServerTool(Name = "repo_list_files", ReadOnly = true),
+     Description("Lists files of the repo (the local clone of the parts repository), only these kinds: parts (parts/*.part.json, for repo_load_part), schemes (schemes/*.scheme.json, for repo_load_scheme), and svgs (*.svg under source/ and its subdirectories, as paths relative to source/, usable as svgFile; named by category directory and description, for example svg/capacitors/brown-disc-capacitor.svg). Returns an object with one list per kind.")]
+    public Dictionary<string, string[]> ListCatalogFiles(
+        [Description("Only this kind: parts, schemes, or svgs. Empty lists all three.")] string? kind,
         [Description("Optional text the path must contain (lowercase comparison).")] string? filter)
     {
-        var source = Path.Combine(FindCatalog(configuration)!, "source");
-        return Directory.Exists(source)
-            ? [.. Directory.EnumerateFiles(source, "*.svg", SearchOption.AllDirectories)
-                .Select(path => Path.GetRelativePath(source, path).Replace('\\', '/'))
-                .Where(path => filter is null || path.ToLowerInvariant().Contains(filter.ToLowerInvariant(), StringComparison.Ordinal))
-                .Order(StringComparer.Ordinal)]
-            : [];
+        var kinds = new Dictionary<string, Func<string[]>>
+        {
+            ["parts"] = () => ListFiles("parts", "*.part.json"),
+            ["schemes"] = () => ListFiles("schemes", "*.scheme.json"),
+            ["svgs"] = () => ListFiles("source", "*.svg", SearchOption.AllDirectories)
+        };
+        if (kind is not null && !kinds.ContainsKey(kind))
+        {
+            throw new McpException($"Unknown kind '{kind}'. Use parts, schemes, or svgs.");
+        }
+        return kinds.Where(entry => kind is null || entry.Key == kind).ToDictionary(entry => entry.Key, entry => entry.Value()
+            .Where(path => filter is null || path.ToLowerInvariant().Contains(filter.ToLowerInvariant(), StringComparison.Ordinal))
+            .ToArray());
     }
 
-    [McpServerTool(Name = "load_part_from_catalog"),
-     Description("Loads a part file from the parts directory of the local catalog repository into the app's catalog, like importing its JSON in the part editor and saving it locally; it replaces a part with the same Id. Returns the catalogIndex.")]
+    [McpServerTool(Name = "repo_load_part"),
+     Description("Loads a part file from the parts directory of the repo (the local clone of the parts repository) into the catalog (the parts loaded in the app), like importing its JSON in the part editor and saving it locally; it replaces a part with the same Id. Returns the catalogIndex. Use it only for local changes not yet in the catalog; search_parts already covers the catalog.")]
     public async Task<string> LoadPartFromCatalog(
-        [Description("File name in the parts directory, as list_catalog_files returns it.")] string file,
+        [Description("File name in the parts directory, as repo_list_files returns it.")] string file,
         CancellationToken cancellationToken) =>
         await app.CallAsync("import_part", new { content = await ReadAsync("parts", file, cancellationToken) }, cancellationToken);
 
-    [McpServerTool(Name = "load_scheme_from_catalog", Destructive = true),
-     Description("Opens a scheme file from the schemes directory of the local catalog repository in the scheme editor, like importing its JSON. If the open scheme has unsaved changes, the user is asked to confirm in the app.")]
+    [McpServerTool(Name = "repo_load_scheme", Destructive = true),
+     Description("Opens a scheme file from the schemes directory of the repo (the local clone of the parts repository) in the scheme editor, like importing its JSON. If the open scheme has unsaved changes, the user is asked to confirm in the app. Use it for local changes not yet in the catalog.")]
     public async Task<string> LoadSchemeFromCatalog(
-        [Description("File name in the schemes directory, as list_catalog_files returns it.")] string file,
+        [Description("File name in the schemes directory, as repo_list_files returns it.")] string file,
         CancellationToken cancellationToken) =>
         await app.CallAsync("import_scheme", new { content = await ReadAsync("schemes", file, cancellationToken) }, cancellationToken);
 
-    [McpServerTool(Name = "if_tag_exists", ReadOnly = true),
-     Description("Tells whether a tag exists in tags.json of the local catalog repository; the comparison is lowercase.")]
+    [McpServerTool(Name = "repo_tag_exists", ReadOnly = true),
+     Description("Tells whether a tag exists in tags.json of the repo (the local clone of the parts repository); the comparison is lowercase. These are the repo tags; parts and schemes in the app accept only the catalog tags from list_tags, which include repo changes only after the repo is pushed and the app reloads the catalog.")]
     public async Task<bool> IfTagExists(
         [Description("The tag.")] string tag,
         CancellationToken cancellationToken) =>
         (await ReadTagsAsync(cancellationToken)).Contains(tag.ToLowerInvariant());
 
-    [McpServerTool(Name = "find_in_tags", ReadOnly = true),
-     Description("Returns the tags in tags.json of the local catalog repository that contain the text; the search and the tags are lowercase.")]
+    [McpServerTool(Name = "repo_find_tags", ReadOnly = true),
+     Description("Returns the tags in tags.json of the repo (the local clone of the parts repository) that contain the text, or all tags without text; the search and the tags are lowercase. These are the repo tags; parts and schemes in the app accept only the catalog tags from list_tags, which include repo changes only after the repo is pushed and the app reloads the catalog.")]
     public async Task<string[]> FindInTags(
-        [Description("The text to find in the tags.")] string text,
+        [Description("The text to find in the tags. Empty returns all tags.")] string? text,
         CancellationToken cancellationToken) =>
-        [.. (await ReadTagsAsync(cancellationToken)).Where(tag => tag.Contains(text.ToLowerInvariant(), StringComparison.Ordinal))];
+        [.. (await ReadTagsAsync(cancellationToken)).Where(tag => tag.Contains((text ?? string.Empty).ToLowerInvariant(), StringComparison.Ordinal))];
 
-    [McpServerTool(Name = "list_catalog_tags", ReadOnly = true),
-     Description("Lists the tags in tags.json of the local catalog repository, lowercase, in the file's order.")]
-    public async Task<string[]> ListCatalogTags(CancellationToken cancellationToken) =>
-        await ReadTagsAsync(cancellationToken);
-
-    [McpServerTool(Name = "add_catalog_tags"),
-     Description("Adds tags (lowercase) to tags.json of the local catalog repository; existing tags are skipped. Returns the added tags. The app gets them after the repository is pushed and reloaded.")]
+    [McpServerTool(Name = "repo_add_tags"),
+     Description("Adds tags (lowercase) to tags.json of the repo (the local clone of the parts repository); existing tags are skipped. Returns the added tags. These are the repo tags; parts and schemes in the app accept only the catalog tags from list_tags, which include repo changes only after the repo is pushed and the app reloads the catalog.")]
     public async Task<string[]> AddCatalogTags(
         [Description("The tags to add.")] string[] tags,
         CancellationToken cancellationToken)
@@ -120,8 +115,8 @@ public partial class CatalogTools(GwireAppConnection app, IConfiguration configu
         return added;
     }
 
-    [McpServerTool(Name = "remove_catalog_tags", Destructive = true),
-     Description("Removes tags from tags.json of the local catalog repository. Fails, listing the files, when a part or scheme in the repository still uses one of them. Returns the removed tags.")]
+    [McpServerTool(Name = "repo_remove_tags", Destructive = true),
+     Description("Removes tags from tags.json of the repo (the local clone of the parts repository). Fails, listing the files, when a part or scheme in the repo still uses one of them. Returns the removed tags.")]
     public async Task<string[]> RemoveCatalogTags(
         [Description("The tags to remove.")] string[] tags,
         CancellationToken cancellationToken)
@@ -137,7 +132,7 @@ public partial class CatalogTools(GwireAppConnection app, IConfiguration configu
                 .ToList();
             if (used.Count > 0)
             {
-                usages.Add($"{Path.GetRelativePath(FindCatalog(configuration)!, path)} ({string.Join(", ", used)})");
+                usages.Add($"{Path.GetRelativePath(FindRepo(configuration)!, path)} ({string.Join(", ", used)})");
             }
         }
         if (usages.Count > 0)
@@ -154,8 +149,8 @@ public partial class CatalogTools(GwireAppConnection app, IConfiguration configu
         return removed;
     }
 
-    [McpServerTool(Name = "rename_catalog_tag", Destructive = true),
-     Description("Renames a tag (the new name lowercase) in tags.json and in every part, scheme, and schemes-index.json of the local catalog repository; when the new tag exists already, the two merge. Returns the changed files.")]
+    [McpServerTool(Name = "repo_rename_tag", Destructive = true),
+     Description("Renames a tag (the new name lowercase) in tags.json and in every part, scheme, and schemes-index.json of the repo (the local clone of the parts repository); when the new tag exists already, the two merge. Returns the changed files.")]
     public async Task<string[]> RenameCatalogTag(
         [Description("The current tag.")] string from,
         [Description("The new tag.")] string to,
@@ -170,9 +165,9 @@ public partial class CatalogTools(GwireAppConnection app, IConfiguration configu
         var fileTags = await ReadTagFileAsync(cancellationToken);
         if (!fileTags.Contains(from, StringComparer.OrdinalIgnoreCase))
         {
-            throw new McpException($"'{from}' is not in tags.json. Use find_in_tags.");
+            throw new McpException($"'{from}' is not in tags.json. Use repo_find_tags.");
         }
-        var catalog = FindCatalog(configuration)!;
+        var repo = FindRepo(configuration)!;
         var changed = new List<string> { "tags.json" };
         await WriteTagFileAsync(RenameTag(fileTags, from, to), cancellationToken);
 
@@ -190,20 +185,20 @@ public partial class CatalogTools(GwireAppConnection app, IConfiguration configu
             if (renamed != text)
             {
                 await File.WriteAllTextAsync(path, renamed, cancellationToken);
-                changed.Add(Path.GetRelativePath(catalog, path));
+                changed.Add(Path.GetRelativePath(repo, path));
             }
         }
         return [.. changed];
     }
 
-    [McpServerTool(Name = "rebuild_catalog_indexes", Destructive = true),
-     Description("Runs docker-manager/build_indexes.py of the local catalog repository once in Docker: renames the part and scheme files to lowercase (spaces and commas become dashes) and rewrites parts-index.json and schemes-index.json. Returns the script's output. Needs Docker.")]
+    [McpServerTool(Name = "repo_rebuild_indexes", Destructive = true),
+     Description("Runs docker-manager/build_indexes.py of the repo (the local clone of the parts repository) once in Docker: renames the part and scheme files to lowercase (spaces and commas become dashes) and rewrites parts-index.json and schemes-index.json. Returns the script's output. Needs Docker.")]
     public async Task<string> RebuildCatalogIndexes(CancellationToken cancellationToken)
     {
-        var catalog = FindCatalog(configuration)!;
-        await RunAsync("docker", ["build", "--quiet", "--tag", ManagerImage, Path.Combine(catalog, "docker-manager")],
+        var repo = FindRepo(configuration)!;
+        await RunAsync("docker", ["build", "--quiet", "--tag", ManagerImage, Path.Combine(repo, "docker-manager")],
             cancellationToken);
-        List<string> run = ["run", "--rm", "--volume", $"{catalog}:/catalog"];
+        List<string> run = ["run", "--rm", "--volume", $"{repo}:/catalog"];
         if (!OperatingSystem.IsWindows())
         {
             // The renamed and written files belong to the user, not to root.
@@ -214,39 +209,41 @@ public partial class CatalogTools(GwireAppConnection app, IConfiguration configu
     }
 
     /// <summary>
-    /// Returns the full path of the catalog repository from CatalogPath (relative to the working directory), or null
+    /// Returns the full path of the repo from RepoPath (relative to the working directory), or null
     /// when it is not set or the directory has no index.json.
     /// </summary>
-    public static string? FindCatalog(IConfiguration configuration) =>
-        configuration["CatalogPath"] is { Length: > 0 } path && File.Exists(Path.Combine(Path.GetFullPath(path), "index.json"))
+    public static string? FindRepo(IConfiguration configuration) =>
+        configuration["RepoPath"] is { Length: > 0 } path && File.Exists(Path.Combine(Path.GetFullPath(path), "index.json"))
             ? Path.GetFullPath(path)
             : null;
 
     /// <summary>
-    /// Returns the names of the files in a directory of the catalog repository, sorted.
+    /// Returns the files in a directory of the repo as paths relative to it (with /), sorted.
     /// </summary>
-    private string[] ListFiles(string directory, string pattern)
+    private string[] ListFiles(string directory, string pattern, SearchOption searchOption = SearchOption.TopDirectoryOnly)
     {
-        var path = Path.Combine(FindCatalog(configuration)!, directory);
+        var path = Path.Combine(FindRepo(configuration)!, directory);
         return Directory.Exists(path)
-            ? [.. Directory.EnumerateFiles(path, pattern).Select(Path.GetFileName).Order(StringComparer.OrdinalIgnoreCase)!]
+            ? [.. Directory.EnumerateFiles(path, pattern, searchOption)
+                .Select(file => Path.GetRelativePath(path, file).Replace('\\', '/'))
+                .Order(StringComparer.OrdinalIgnoreCase)]
             : [];
     }
 
     /// <summary>
-    /// Reads the tags from tags.json in the catalog repository, lowercase.
+    /// Reads the tags from tags.json in the repo, lowercase.
     /// </summary>
     /// <exception cref="McpException">tags.json does not exist.</exception>
     private async Task<string[]> ReadTagsAsync(CancellationToken cancellationToken) =>
         [.. (await ReadTagFileAsync(cancellationToken)).Select(tag => tag.ToLowerInvariant())];
 
     /// <summary>
-    /// Reads the tags from tags.json in the catalog repository as they are written there.
+    /// Reads the tags from tags.json in the repo as they are written there.
     /// </summary>
     /// <exception cref="McpException">tags.json does not exist.</exception>
     private async Task<List<string>> ReadTagFileAsync(CancellationToken cancellationToken)
     {
-        var path = Path.Combine(FindCatalog(configuration)!, "tags.json");
+        var path = Path.Combine(FindRepo(configuration)!, "tags.json");
         if (!File.Exists(path))
         {
             throw new McpException($"'{path}' does not exist.");
@@ -256,23 +253,23 @@ public partial class CatalogTools(GwireAppConnection app, IConfiguration configu
     }
 
     /// <summary>
-    /// Writes tags.json in the catalog repository like the catalog manager saves it: sorted (ordinal, as Python's
+    /// Writes tags.json in the repo like the catalog manager saves it: sorted (ordinal, as Python's
     /// sort), in the repository's JSON style, ending with a line break.
     /// </summary>
     private async Task WriteTagFileAsync(List<string> tags, CancellationToken cancellationToken) =>
-        await File.WriteAllTextAsync(Path.Combine(FindCatalog(configuration)!, "tags.json"),
+        await File.WriteAllTextAsync(Path.Combine(FindRepo(configuration)!, "tags.json"),
             JsonSerializer.Serialize(tags.Order(StringComparer.Ordinal), RepositoryJson) + "\n", cancellationToken);
 
     /// <summary>
-    /// The files whose tags rename_catalog_tag and remove_catalog_tags look at: parts/*.part.json,
+    /// The files whose tags repo_rename_tag and repo_remove_tags look at: parts/*.part.json,
     /// schemes/*.scheme.json, and schemes-index.json.
     /// </summary>
     private IEnumerable<string> TaggedFiles()
     {
-        var catalog = FindCatalog(configuration)!;
-        return ListFiles("parts", "*.part.json").Select(file => Path.Combine(catalog, "parts", file))
-            .Concat(ListFiles("schemes", "*.scheme.json").Select(file => Path.Combine(catalog, "schemes", file)))
-            .Append(Path.Combine(catalog, "schemes-index.json"))
+        var repo = FindRepo(configuration)!;
+        return ListFiles("parts", "*.part.json").Select(file => Path.Combine(repo, "parts", file))
+            .Concat(ListFiles("schemes", "*.scheme.json").Select(file => Path.Combine(repo, "schemes", file)))
+            .Append(Path.Combine(repo, "schemes-index.json"))
             .Where(File.Exists);
     }
 
@@ -305,23 +302,23 @@ public partial class CatalogTools(GwireAppConnection app, IConfiguration configu
     }
 
     /// <summary>
-    /// Reads a .json file from a directory of the catalog repository; only the file name of <paramref name="file"/> is
+    /// Reads a .json file from a directory of the repo; only the file name of <paramref name="file"/> is
     /// used, so it cannot point outside the directory.
     /// </summary>
     /// <exception cref="McpException">The file is not a .json file or does not exist.</exception>
     private async Task<string> ReadAsync(string directory, string file, CancellationToken cancellationToken)
     {
-        var path = Path.Combine(FindCatalog(configuration)!, directory, Path.GetFileName(file));
+        var path = Path.Combine(FindRepo(configuration)!, directory, Path.GetFileName(file));
         if (!path.EndsWith(".json", StringComparison.OrdinalIgnoreCase) || !File.Exists(path))
         {
-            throw new McpException($"'{path}' is not a .json file in the catalog repository. Use list_catalog_files.");
+            throw new McpException($"'{path}' is not a .json file in the repo. Use repo_list_files.");
         }
         return await File.ReadAllTextAsync(path, cancellationToken);
     }
 
     /// <summary>
     /// Saves an export answered by the app (<c>{ fileName, content }</c>) as <c>{directory}/{name}.{kind}.json</c> in the
-    /// catalog repository and returns its path.
+    /// repo and returns its path.
     /// </summary>
     /// <exception cref="McpException">The file exists and <paramref name="overwrite"/> is false.</exception>
     private async Task<string> SaveAsync(string response, string directory, string kind, bool overwrite,
@@ -331,7 +328,7 @@ public partial class CatalogTools(GwireAppConnection app, IConfiguration configu
         var fileName = export.RootElement.GetProperty("fileName").GetString()!;
         var content = export.RootElement.GetProperty("content").GetString()!;
 
-        var path = Path.Combine(FindCatalog(configuration)!, directory, CatalogFileName(fileName, kind));
+        var path = Path.Combine(FindRepo(configuration)!, directory, RepoFileName(fileName, kind));
         if (File.Exists(path) && !overwrite)
         {
             throw new McpException($"'{path}' already exists. Call again with overwrite true to replace it.");
@@ -345,7 +342,7 @@ public partial class CatalogTools(GwireAppConnection app, IConfiguration configu
     /// ("Mono jack socket.part.json" becomes "mono-jack-socket.part.json"). The app names an export without a name
     /// "{kind}.json", which becomes "{kind}.{kind}.json".
     /// </summary>
-    private static string CatalogFileName(string fileName, string kind)
+    private static string RepoFileName(string fileName, string kind)
     {
         var name = Path.GetFileName(fileName).ToLowerInvariant().Replace(' ', '-').Replace(',', '-');
         return name.EndsWith($".{kind}.json", StringComparison.Ordinal) ? name : $"{Path.GetFileNameWithoutExtension(name)}.{kind}.json";

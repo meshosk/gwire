@@ -13,10 +13,10 @@ namespace Gwire.Mcp.Tools;
 [McpServerToolType]
 public class PartTools(GwireAppConnection app, IConfiguration configuration)
 {
-    private const string SvgFile = "Path of an .svg file: absolute, or relative to <catalog>/source (as list_catalog_svgs returns it; needs the local catalog repository).";
+    private const string SvgFile = "Path of an .svg file: absolute, or relative to <repo>/source (as repo_list_files returns svgs; needs the repo, the local clone of the parts repository).";
 
     [McpServerTool(Name = "search_parts", ReadOnly = true),
-     Description("Searches the parts catalog (repository parts and parts created in this session). Returns catalogIndex, name, description, tags, and pins of each match.")]
+     Description("Searches the catalog: the parts loaded in the app (from the parts repository on GitHub, plus parts created or saved in this session). Returns catalogIndex, name, description, tags, and pins of each match.")]
     public Task<string> SearchParts(
         [Description("Words that must all appear in the name or description. Empty lists all parts.")] string? text,
         [Description("Tags the part must all have.")] string[]? tags,
@@ -78,7 +78,7 @@ public class PartTools(GwireAppConnection app, IConfiguration configuration)
     }
 
     [McpServerTool(Name = "export_part"),
-     Description("Saves a catalog part as Gwire part JSON (the *.part.json file format) in the export_part directory next to the server and returns the file path. Use move_file_to to move or rename it.")]
+     Description("Saves a catalog part as Gwire part JSON (the *.part.json file format) in the export_part directory next to the server and returns the file path. Use move_file_to to move or rename it. To save into the repo, use repo_save_part instead (available only when a repo is set).")]
     public async Task<string> ExportPart([Description(CommonTools.CatalogIndex)] int catalogIndex, CancellationToken cancellationToken) =>
         await CommonTools.SaveExportAsync(await app.CallAsync("export_part", new { catalogIndex }, cancellationToken), "part", cancellationToken);
 
@@ -86,16 +86,16 @@ public class PartTools(GwireAppConnection app, IConfiguration configuration)
     /// Reads an .svg file: an absolute path, or a path relative to the source directory of the local catalog
     /// repository.
     /// </summary>
-    /// <exception cref="McpException">The path is relative without a catalog repository, or the file is not an
+    /// <exception cref="McpException">The path is relative without a repo, or the file is not an
     /// existing .svg file.</exception>
     private async Task<string> ReadSvgAsync(string svgFile, CancellationToken cancellationToken)
     {
         var path = svgFile;
         if (!Path.IsPathRooted(path))
         {
-            var catalog = CatalogTools.FindCatalog(configuration)
-                ?? throw new McpException($"'{svgFile}' is relative, but no local catalog repository is set (CatalogPath). Use an absolute path.");
-            path = Path.GetFullPath(path, Path.Combine(catalog, "source"));
+            var repo = RepoTools.FindRepo(configuration)
+                ?? throw new McpException($"'{svgFile}' is relative, but no repo is set (RepoPath). Use an absolute path.");
+            path = Path.GetFullPath(path, Path.Combine(repo, "source"));
         }
         if (!path.EndsWith(".svg", StringComparison.OrdinalIgnoreCase) || !File.Exists(path))
         {

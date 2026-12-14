@@ -6,20 +6,14 @@ using Microsoft.AspNetCore.Components.Web;
 namespace Gwire.Pages.PartEdit;
 
 /// <summary>
-/// The part editor canvas: connection lines, points, and the value text over <see cref="Components.PartSvgBackground"/>.
-/// Dragging a point or the value text moves only a preview; the model changes once, on pointer up.
+/// The part editor canvas: connection lines, points, the part's text and the pairs' value texts over
+/// <see cref="Components.PartSvgBackground"/>. Dragging a point or a text moves only a preview; the model changes once,
+/// on pointer up.
 /// </summary>
 public partial class PartEditorCanvas
 {
     [CascadingParameter]
     private CascadingPartEditorContext Context { get; set; } = default!;
-
-    /// <summary>
-    /// Drawn position of the value text: the drag preview while it is dragged, otherwise the model position.
-    /// </summary>
-    private Point ValuePosition => valueDragPointerId is not null && IsDraggedPartEdited
-        ? dragPosition
-        : Context.Model.EditedPart.ValuePosition;
 
     /// <summary>
     /// False when undo or redo replaced the edited part during the drag; the drag is then dropped on pointer up.
@@ -40,10 +34,15 @@ public partial class PartEditorCanvas
 
     private long? valueDragPointerId;
 
+    /// <summary>
+    /// The pair whose value text is dragged; null while the part's own text is dragged.
+    /// </summary>
+    private ConnectionPair? draggedValuePair;
+
     private Point dragOffset;
 
     /// <summary>
-    /// Preview position of the dragged point or value text. The model changes only when the drag ends.
+    /// Preview position of the dragged point or text. The model changes only when the drag ends.
     /// </summary>
     private Point dragPosition;
 
@@ -65,7 +64,10 @@ public partial class PartEditorCanvas
         return Context.Select(editor => editor.SelectedPointInEditor = point);
     }
 
-    private void StartValueDrag(PointerEventArgs eventArgs)
+    /// <summary>
+    /// Starts dragging the part's text (pair null) or a pair's value text; the position is the center of the text.
+    /// </summary>
+    private void StartValueDrag(ConnectionPair? pair, PointerEventArgs eventArgs)
     {
         if (draggedPoint is not null || valueDragPointerId is not null || eventArgs.Button != 0 || !eventArgs.IsPrimary)
         {
@@ -73,10 +75,12 @@ public partial class PartEditorCanvas
         }
 
         draggedPart = Context.Model.EditedPart;
+        draggedValuePair = pair;
         valueDragPointerId = eventArgs.PointerId;
+        var start = pair?.ValuePosition ?? draggedPart.ValuePosition;
         var pointer = new Point(eventArgs);
-        dragOffset = new Point(pointer.X - draggedPart.ValuePosition.X, pointer.Y - draggedPart.ValuePosition.Y);
-        dragPosition = draggedPart.ValuePosition;
+        dragOffset = new Point(pointer.X - start.X, pointer.Y - start.Y);
+        dragPosition = start;
     }
 
     /// <summary>
@@ -105,9 +109,9 @@ public partial class PartEditorCanvas
     }
 
     /// <summary>
-    /// Ends a drag with one undoable change: the new position of the value text or the point. A point click
+    /// Ends a drag with one undoable change: the new position of the text or the point. A point click
     /// without dragging toggles the point's membership in the active connection group while the States tab is open.
-    /// Nothing is changed when undo or redo replaced the part, or Delete removed the point, during the drag.
+    /// Nothing is changed when undo or redo replaced the part, or Delete removed the point or the pair, during the drag.
     /// </summary>
     private async Task EndPointDrag(PointerEventArgs eventArgs)
     {
@@ -117,11 +121,16 @@ public partial class PartEditorCanvas
             {
                 MoveDraggedItem(eventArgs);
                 var valuePosition = dragPosition;
+                var pair = draggedValuePair;
                 var isPartEdited = IsDraggedPartEdited;
                 ResetPointDrag();
-                if (isPartEdited)
+                if (pair is null && isPartEdited)
                 {
                     await Context.ChangeModel(editor => editor.EditedPart.ValuePosition = valuePosition);
+                }
+                else if (pair is not null && isPartEdited && Context.Model.EditedPart.ConnectionPairs.Contains(pair))
+                {
+                    await Context.ChangeModel(editor => pair.ValuePosition = valuePosition);
                 }
             }
             return;
@@ -166,6 +175,7 @@ public partial class PartEditorCanvas
         draggedPart = null;
         draggedPoint = null;
         valueDragPointerId = null;
+        draggedValuePair = null;
         dragOffset = new Point();
         dragPosition = new Point();
         pointWasDragged = false;
@@ -176,6 +186,15 @@ public partial class PartEditorCanvas
     /// </summary>
     private Point PositionOf(ConnectionPoint point) =>
         pointWasDragged && ReferenceEquals(point, draggedPoint) ? dragPosition : point.LocalPosition;
+
+    /// <summary>
+    /// Drawn center of the part's text (pair null) or a pair's value text: the drag preview while it is dragged,
+    /// otherwise the model position.
+    /// </summary>
+    private Point ValuePositionOf(ConnectionPair? pair) =>
+        valueDragPointerId is not null && IsDraggedPartEdited && ReferenceEquals(pair, draggedValuePair)
+            ? dragPosition
+            : pair?.ValuePosition ?? Context.Model.EditedPart.ValuePosition;
 
     private string PointClass(ConnectionPoint point) =>
         ReferenceEquals(point, Context.Model.SelectedPointInEditor) ? "connection-point is-selected" : "connection-point";
