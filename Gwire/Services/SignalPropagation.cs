@@ -91,6 +91,12 @@ internal static class SignalPropagation
         // Being wired to Ground does not depend on frequency.
         var returnPoints = order.Where(point => !ReferenceEquals(point, source) && IsZero(afters[0][point])).ToHashSet();
         var mainPoints = GetMainPoints(order, outgoing, returnPoints, spots);
+        // With an output in the loop, a coil whose Signal spot reaches no output without passing a point wired to
+        // Ground gives the output nothing and is not heard.
+        if (mainPoints is not null && !mainPoints.Contains(source))
+        {
+            return (new Dictionary<ConnectionPoint, PointSignal>(), Array.Empty<SignalFlow>());
+        }
         var sideRoots = mainPoints is null ? [] : outgoing
             .Where(entry => mainPoints.Contains(entry.Key))
             .SelectMany(entry => entry.Value
@@ -278,11 +284,24 @@ internal static class SignalPropagation
 
         static SignalSpectrum ToSpectrum(Complex[] phasors) => SignalSpectrum.FromPhasors(phasors[0], phasors[1], phasors[2]);
 
-        var spotSignals = order.ToDictionary(point => point, point =>
+        // A point off Ground that is fed only from Ground (or from such points) carries no signal: the branch only joins
+        // points of the return path. It and its connections are left out.
+        var dead = new HashSet<ConnectionPoint>();
+        foreach (var point in order.Where(point => !ReferenceEquals(point, source) && !returnPoints.Contains(point)))
+        {
+            if (outgoing.Where(entry => entry.Value.Any(branch => ReferenceEquals(branch.To, point)))
+                .All(entry => returnPoints.Contains(entry.Key) || dead.Contains(entry.Key)))
+            {
+                dead.Add(point);
+            }
+        }
+
+        var spotSignals = order.Where(point => !dead.Contains(point)).ToDictionary(point => point, point =>
             sidePoints.Contains(point) ? new PointSignal(SignalRole.Diverted, ToSpectrum(carried[point]))
             : returnPoints.Contains(point) ? new PointSignal(SignalRole.Return, ToSpectrum(carried[point]))
             : new PointSignal(SignalRole.Level, ToSpectrum(levels[point])));
-        return (spots.ToDictionary(entry => entry.Key, entry => spotSignals[entry.Value]), flows.Select(entry =>
+        return (spots.Where(entry => !dead.Contains(entry.Value)).ToDictionary(entry => entry.Key, entry => spotSignals[entry.Value]),
+            flows.Where(entry => !dead.Contains(entry.Value.From) && !dead.Contains(entry.Value.To)).Select(entry =>
         {
             var (from, to, start, end) = entry.Value;
             var role = returnPoints.Contains(from) ? SignalRole.Return

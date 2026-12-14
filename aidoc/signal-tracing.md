@@ -84,10 +84,14 @@ capacitors) this matches a full nodal calculation; only joins are approximate.
    over a solid line of at least `ReturnWidth` in the coil color, so the wiring stays
    visible; the popup labels it "Return to ground".
 8. **Dead-end branches** and dangling loops are ignored: only the coil's loop from Signal
-   to Ground is drawn.
+   to Ground is drawn. A point off Ground that is reached only from Ground (a branch that
+   only joins points of the return path, for example through a switched-off pickup) carries
+   nothing and is left out with its connections.
 9. **Output, main path and side branches.** When the loop contains an `OutputPair`, the
    connections on the way from the Signal point to an output's Signal point (and the output
-   itself) are the main path (`SignalRole.Level`). Every other branch hanging on a main path
+   itself) are the main path (`SignalRole.Level`). If every way from the Signal point to an
+   output passes a point wired to Ground, nothing of the coil reaches an output and the coil
+   is not heard (no ribbons, like a coil without a loop). Every other branch hanging on a main path
    point is a side branch (`SignalRole.Diverted`). The main path is spread **forward only**,
    so a value changes only where something changes it, never because of what comes later
    (rules 2, 4 and 6 above apply only without an output):
