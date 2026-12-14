@@ -118,9 +118,42 @@ jobs:
           path: Gwire-*-mac-*.zip
           if-no-files-found: error
 
+  mcp:
+    needs: version
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - name: Publish the MCP server for all platforms
+        env:
+          APP_VERSION: ${{ needs.version.outputs.number }}
+        # Framework-dependent: one package for every OS, started with "dotnet Gwire.Mcp.dll" (needs the ASP.NET Core
+        # Runtime 10). No native launcher, symbols, web.config, or static web assets.
+        run: >-
+          dotnet publish Gwire.Mcp/Gwire.Mcp.csproj --configuration Release --output mcp/Gwire.Mcp
+          "-p:Version=$APP_VERSION" -p:UseAppHost=false -p:DebugType=none
+          -p:IsTransformWebConfigDisabled=true -p:StaticWebAssetsEnabled=false
+      - name: Archive the MCP server
+        working-directory: mcp
+        env:
+          APP_VERSION: ${{ needs.version.outputs.number }}
+        run: |
+          cp ../Gwire.Mcp/README.md Gwire.Mcp/
+          zip -qr "Gwire-Mcp-$APP_VERSION.zip" Gwire.Mcp
+      - name: Upload the MCP server package
+        uses: actions/upload-artifact@v6
+        with:
+          name: release-mcp
+          path: mcp/*.zip
+          if-no-files-found: error
+
   release:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
-    needs: [version, windows, macos-sign]
+    needs: [version, windows, macos-sign, mcp]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -131,7 +164,7 @@ jobs:
           pattern: release-*
           merge-multiple: true
           path: packages
-      - name: Create release with desktop packages
+      - name: Create release with desktop packages and the MCP server
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
