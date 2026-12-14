@@ -1,0 +1,8 @@
+.scheme-editor-details {
+    flex: 0 0 clamp(18rem, 30%, 24rem);
+    min-width: 0;
+    min-height: 0;
+    overflow: auto;
+    padding: 1rem;
+    border-right: 1px solid var(--bs-border-color);
+}

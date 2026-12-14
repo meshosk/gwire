@@ -1,0 +1,6 @@
+﻿@using Gwire.Services.AiBridge;
+
+<button type="button" class="btn btn-sm @ButtonClass @Class" @onclick="AiBridge.ToggleAsync"
+        aria-pressed="@(AiBridge.ConnectionStatus == AiBridgeConnectionStatus.Off ? "false" : "true")" title="@Title" aria-label="@Title">
+    <i class="fa-solid fa-robot" aria-hidden="true"></i>
+</button>

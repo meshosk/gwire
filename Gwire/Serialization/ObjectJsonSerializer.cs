@@ -78,4 +78,15 @@ public static class ObjectJsonSerializer
         }
     }
 
+    /// <summary>
+    /// Returns a safe file name: invalid characters become underscores and ".{kind}.json" is appended.
+    /// An empty or whitespace name gives "{kind}.json".
+    /// </summary>
+    /// <param name="name">The part or scheme name.</param>
+    /// <param name="kind">The file kind, for example "part" or "scheme".</param>
+    public static string CreateFileName(string name, string kind)
+    {
+        var safeName = string.Concat(name.Select(character => Path.GetInvalidFileNameChars().Contains(character) ? '_' : character)).Trim();
+        return string.IsNullOrWhiteSpace(safeName) ? $"{kind}.json" : $"{safeName}.{kind}.json";
+    }
 }

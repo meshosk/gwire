@@ -1,5 +1,6 @@
 using Gwire;
 using Gwire.Services;
+using Gwire.Services.AiBridge;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
 
@@ -14,6 +15,7 @@ builder.Services.AddScoped<ConfirmationService>();
 builder.Services.AddScoped<UndoRedoService>();
 builder.Services.AddScoped<EditorStateService>();
 builder.Services.AddScoped<SchemePdfExporter>();
+builder.Services.AddScoped<AiBridgeService>();
 
 var host = builder.Build();
 await host.RunAsync();

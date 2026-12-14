@@ -1,0 +1,46 @@
+<div class="mb-3">
+    <label for="@inputId" class="form-label">Tags</label>
+    @if (TargetCollection.Count > 0)
+    {
+        <div class="d-flex flex-wrap gap-2 mb-2">
+            @foreach (var tag in TargetCollection)
+            {
+                <span class="badge text-bg-secondary d-flex align-items-center gap-1">
+                    @tag
+                    <button type="button" class="btn-close btn-close-white" aria-label="Remove @tag tag" @onclick="() => RemoveTag(tag)"></button>
+                </span>
+            }
+        </div>
+    }
+    <div class="position-relative" @onkeydown="HandleKeyDown">
+        <input class="form-control" id="@inputId" placeholder="Search existing tags" autocomplete="off"
+               role="combobox" aria-autocomplete="list" aria-controls="@OptionsId"
+               aria-expanded="@(showSuggestions && Suggestions.Count > 0 ? "true" : "false")"
+               aria-activedescendant="@(showSuggestions && Suggestions.Count > 0 ? $"{OptionsId}-{activeSuggestionIndex}" : null)"
+               @bind="draft" @bind:event="oninput" @bind:after="ResetSuggestions"
+               @onfocus="ResetSuggestions" @onblur="CloseSuggestions"
+               onkeydown="if (['ArrowDown', 'ArrowUp', 'Enter'].includes(event.key)) event.preventDefault();"
+               disabled="@(AvailableTags.Count == 0)" />
+        @if (showSuggestions)
+        {
+            var suggestions = Suggestions;
+            <div id="@OptionsId" class="tag-suggestions list-group shadow-sm" role="listbox" aria-label="Existing tags">
+                @for (var index = 0; index < suggestions.Count; index++)
+                {
+                    var suggestionIndex = index;
+                    var tag = suggestions[index];
+                    <button type="button" id="@($"{OptionsId}-{index}")" tabindex="-1" role="option"
+                            class="list-group-item list-group-item-action @(index == activeSuggestionIndex ? "active" : null)"
+                            aria-selected="@(index == activeSuggestionIndex ? "true" : "false")"
+                            @onmousedown:preventDefault="true"
+                            @onmouseover="() => activeSuggestionIndex = suggestionIndex"
+                            @onclick="() => AddTag(tag)">@tag</button>
+                }
+                @if (suggestions.Count == 0)
+                {
+                    <div class="list-group-item text-body-secondary" role="status">No matching tags.</div>
+                }
+            </div>
+        }
+    </div>
+</div>

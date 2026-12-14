@@ -1,0 +1,33 @@
+@using Gwire.Models
+@using Gwire.Models.Pairs
+
+@if (SelectedPotentiometer is { } selected)
+{
+    <Fieldset Title="Potentiometer">
+        <label class="form-label" for="potentiometer-name">Name</label>
+        <input id="potentiometer-name" class="form-control mb-3" required @bind:get="selected.Name"
+               @bind:set="value => Context.ChangeModel(editor => selected.Name = value ?? string.Empty)" />
+        <PairValueFields Pair="selected" OnChange="change => Context.ChangeModel(editor => change())" />
+        <div class="form-check mb-3">
+            <input id="potentiometer-show-value" class="form-check-input" type="checkbox"
+                   @bind:get="selected.ShowValue" @bind:set="value => Context.SetPairValueShown(selected, value)" />
+            <label class="form-check-label" for="potentiometer-show-value">Show value</label>
+        </div>
+        <label class="form-label" for="potentiometer-position">Position</label>
+        <select id="potentiometer-position" class="form-select mb-3" @bind:get="selected.Position"
+                @bind:set="value => Context.ChangeModel(editor => selected.Position = value)">
+            @foreach (var position in Potentiometer.Positions)
+            {
+                <option value="@position">@position%</option>
+            }
+        </select>
+        <div class="d-flex flex-wrap gap-1 mb-3" role="group" aria-label="Potentiometer terminals">
+            @foreach (var point in new[] { selected.A, selected.W, selected.B })
+            {
+                <button type="button" class="btn btn-sm @(ReferenceEquals(point, Context.Model.SelectedPointInEditor) ? "btn-primary" : "btn-outline-secondary")"
+                        aria-pressed="@(ReferenceEquals(point, Context.Model.SelectedPointInEditor) ? "true" : "false")"
+                        @onclick="() => Context.Select(editor => editor.SelectedPointInEditor = point)">@point.Label</button>
+            }
+        </div>
+    </Fieldset>
+}

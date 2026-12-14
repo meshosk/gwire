@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="ModelContextProtocol.AspNetCore" Version="2.4.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Read from the server's directory (Program.cs), whatever the working directory is. -->
+    <Content Update="appsettings.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The part definition of create_part (all model files) is shared with the app, so both read the same shape. -->
+    <Compile Include="..\Gwire\Services\AiBridge\Models\*.cs" LinkBase="Models" />
+  </ItemGroup>
+
+</Project>

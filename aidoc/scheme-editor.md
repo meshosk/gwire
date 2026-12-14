@@ -1,0 +1,111 @@
+# Scheme editor
+
+Route `/scheme-editor`. Files in `Gwire/Pages/`, plus the renderers in `Gwire/Components/Renderers/`:
+
+| File | Role |
+| --- | --- |
+| `SchemeEditor.razor` / `.razor.cs` / `.razor.css` | Page: creates the context, lays out toolbar, details panel, canvas, canvas context menu, `PartTextDialog`, `PartValuesDialog` and the "Add part" `SearchDialog`; keyboard shortcuts; zoom and viewport callbacks from `scheme-pan.js`; delete, duplicate, selection. |
+| `SchemeEditorToolbar` | Toolbar (in the layout's `editor-toolbar` section, with its own `CascadingValue` of the context): new, open from the repository (also `?open-json=` on start, passed by the page as `OpenJson`), import/export JSON, PDF export and the progress modal, reload, zoom, undo/redo, share link, toggles. |
+| `SchemeDetailsPanel` | Details panel: name, description, tags. |
+| `CascadingSchemeEditorContext` | Cascaded from the page to everything above: `State`, `History`, `EditorElement`, `ExecuteAction`, `ChangeState`, and the shared `AddCable`, `ToggleSourceGroundPair`, `SearchPartsAsync`. |
+
+## What the page does
+
+- Toolbar (rendered into the layout's `editor-toolbar` section): new scheme, open scheme
+  from the catalog, import/export JSON, export PDF, reload catalog, pan mode toggle,
+  undo/redo, zoom controls, details panel (name, description, tags), add cable, add part,
+  measurement pair toggle, signal mode toggle, cable numbers toggle (`ShowCableNumbers`: each cable shows its
+  index in `Circuit.Parts`, the number the MCP tools use, in a label outlined in the cable color at the middle of
+  its longest straight piece, `CablePart.GetLabelPosition`; drawn by `CableNumbersRenderer` after everything else
+  on the canvas, so on top of the signal ribbons, and outside the PDF content), help and sponsor links.
+- Canvas: one `<svg class="scheme-editor-canvas">` with a grid background. Parts and cables
+  are drawn inside `<g data-pdf-content>`; only that group is exported to PDF.
+- Right-click on the background opens `SvgContextMenu` (add part, add cable, measurement pair).
+- The selected item is drawn last (`OrderBy(ReferenceEquals(part, SelectedPart))`) so it
+  is on top.
+- Before replacing the current scheme (new, import, open from catalog) the page calls
+  `ConfirmDiscardChangesAsync()`, which asks only when `CascadingSchemeEditorContext.HasUnsavedChanges`
+  (history entries or changed details). The scheme is then replaced with
+  `CascadingSchemeEditorContext.SetCircuit`, which the AI bridge's `new_scheme` uses too.
+
+The document and view settings live in `EditorStateService.SchemeEditor`
+(`SchemeEditorState`), not in page fields. See [architecture.md](architecture.md#state-that-survives-navigation).
+
+## Renderers
+
+| Component | Draws / handles |
+| --- | --- |
+| `CircuitPartRenderer` | One `CircuitPart`: SVG artwork (`SvgBackground`), custom text and the value texts of pairs with `ShowValue`, connection point circles, selection outline, drag to move, and its context menu (pot positions, coil signal color, state selection per state group, edit text, edit values, duplicate, delete). |
+| `CablePartRenderer` | One `CablePart`: path, endpoint handles, dragging endpoints and snapping them to the nearest part point, adding bend points, color. Uses `CableBendPoints` for bend handles. |
+| `CableBendPoints` | Drag, remove, and round/sharp toggle for cable bend points. |
+| `CircuitTerminalRenderer` | Subclass of `CircuitPartRenderer` for the power source and ground terminals of a `SourceGroundPair`; dragging attaches them to points. |
+| `CircuitPathRenderer` | Highlights every connection reachable from the power source terminal. |
+| `CircuitSignalRenderer` | Signal mode: colored bass-to-treble ribbons per coil and, on top of them, one point signal popup (`PointSignalModal`) for each point in `State.OpenSignalPopups`. Clicking a point (`ConnectionPointRenderer`) toggles its popup through `ChangeState`: popups are independent, each closes on its own, at most one is open per spot (a point and the points connected to it), and a popup follows its point when it moves. The list is cleared when signal mode turns off (also on a new or loaded scheme). Geometry in `SignalPathGeometry`. |
+
+The page cascades a `CascadingSchemeEditorContext` (`Gwire/Pages/CascadingSchemeEditorContext.cs`)
+to the toolbar, the details panel, the canvas, `PartTextDialog` and `PartValuesDialog`. It exposes:
+
+- `State` (the `SchemeEditorState`: circuit, source/ground pairs, zoom, view toggles, …) and the read-only `History`.
+- `ExecuteAction(action)`: one undoable change. The page re-renders through `History.Changed`.
+- `ChangeState(state => …)`: a change not recorded in the history (view toggles, details panel, scheme name,
+  loading a new scheme). It runs the `changed` callback created with the page as receiver, so the page and
+  every component that takes the context re-render. A click re-renders only its own component, so changes made
+  outside the page must use it.
+- `EditorElement`: the page's root element (`@ref="editorContext.EditorElement"`) for JS interop in other
+  components (toolbar zoom, PDF export).
+- Methods used from two places (toolbar and canvas context menu): `AddCable`, `ToggleSourceGroundPair`,
+  `SearchPartsAsync` with `PartSearchOptions` / `PartSearchIsShown` (the dialog itself is on the page).
+
+Renderers read the circuit, the pairs and the zoom from `Context.State` instead of parameters,
+and use `Context.History` instead of injecting `UndoRedoService`. Logic used in one place stays where the
+change is made; logic needed in two places becomes one context method (same rule as the part editor).
+
+Renderers receive the model object as an `[EditorRequired]` parameter, subscribe to its
+`Changed` event in `SetParametersAsync` (see the pattern in
+[ui-conventions.md](ui-conventions.md#component-patterns)), and report selection back
+through a two-way bound `IsSelected` / `IsSelectedChanged` parameter.
+
+## Pointer interaction pattern
+
+Dragging follows the same sequence in every renderer:
+
+1. `pointerdown` (primary button only): store the pointer id, start positions, and call
+   `Context.History.Freeze()`. `gwire.enablePointerCapture` (in `pointer-capture.js`) keeps
+   pointer events on the element.
+2. `pointermove`: convert the client delta to scheme units by dividing by `Context.State.Zoom`, and
+   move the model (`CircuitPart.MoveTo`, cable point `LocalPosition`, …).
+3. `pointerup`: if something changed, push an undo action with `Context.History.addRedoAction`
+   (the change is already applied, so not `ExecuteAction`). Always `Context.History.Unfreeze()`.
+4. `pointercancel` or dispose during a drag: undo the in-progress change and unfreeze.
+
+A movement under 2 px counts as a click (selection) rather than a drag.
+
+## Zoom and pan
+
+`wwwroot/js/scheme-pan.js` owns the viewport transform, wheel zoom, Space-to-pan and the
+pan toggle button (`#scheme-pan-toggle`). It calls back into the page through
+`[JSInvokable]` methods `HandleZoomChanged`, `HandleViewportChanged`; the page stores the
+values in `SchemeEditorState` so they survive navigation. Zoom is clamped to 0.2–2.
+Wheel zoom changes only the SVG `viewBox` while the wheel turns and calls `HandleZoomChanged` once,
+after 150 ms without wheel events (or right away on `pointerdown`, before a drag starts), so the scheme is
+not re-rendered on every wheel step. The wheel does not zoom while a mouse button is pressed; if .NET
+rejects the zoom (history frozen), the viewport goes back. Toolbar zoom is reported at once.
+After a scheme is loaded (import or repository) the toolbar calls `gwire.fitSchemeContent`, which zooms and
+centers the view on the parts and cables (`[data-pdf-content]`) with 20 px padding, within the 0.2–2 zoom limits.
+Set zoom from C# with `gwire.setSchemeZoom`, not by assigning the field.
+
+## Keyboard
+
+`wwwroot/js/undo-redo.js`: Ctrl/Cmd+Z undo, Ctrl/Cmd+Shift+Z or Ctrl/Cmd+Y redo
+(`HandleHistoryShortcut`), Delete/Backspace deletes the selected item
+(`DeleteSelectedPart`). Shortcuts are ignored while typing in inputs.
+
+## Adding a new scheme action
+
+1. Add a toolbar button with `disabled="@Context.History.IsFrozen"` or a menu item with
+   `Disabled="@Context.History.IsFrozen"` (`editorContext.History` on the page).
+2. Create an `IUndoableAction` in `Gwire/UndoRedo/Actions/` and run it with
+   `ExecuteAction(action)` on the cascading context. It returns `false` and does nothing while
+   the history is frozen, otherwise it applies the action and records it. See [undo-redo.md](undo-redo.md).
+   Exception: `PartTextDialog` and `PartValuesDialog` freeze the history themselves while open, so on save they call
+   `action.Redo()` and `Context.History.addRedoAction(action)` directly.

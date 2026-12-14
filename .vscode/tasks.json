@@ -78,6 +78,35 @@
       }
     },
     {
+      "label": "Gwire: MCP server",
+      "type": "process",
+      "command": "dotnet",
+      "args": [
+        "run",
+        "--project",
+        "${workspaceFolder}/Gwire.Mcp/Gwire.Mcp.csproj"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "isBackground": true,
+      "problemMatcher": {
+        "base": "$msCompile",
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": ".*Building.*",
+          "endsPattern": ".*Now listening on: http://127\\.0\\.0\\.1:5190.*"
+        }
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated"
+      },
+      "runOptions": {
+        "instanceLimit": 1
+      }
+    },
+    {
       "label": "Gwire: stop debug sessions (macOS)",
       "type": "process",
       "command": "/bin/bash",

@@ -1,0 +1,10 @@
+@foreach (var (cable, number) in Cables)
+{
+    var position = cable.GetLabelPosition();
+    var width = GetLabelWidth(number);
+    <g @key="cable" transform="@FormattableString.Invariant($"translate({position.X} {position.Y}) scale(0.85)")" pointer-events="none"
+       aria-label="@($"Cable number {number}")">
+        <rect x="@(-width / 2)" y="-18" width="@width" height="36" rx="8" fill="#fff" stroke="@cable.Color" stroke-width="4" />
+        <text text-anchor="middle" dominant-baseline="central" fill="#212529" font-size="24" font-weight="600">@number</text>
+    </g>
+}

@@ -1,3 +1,6 @@
+@using Gwire.Models
+@using Gwire.Models.Pairs
+
 <g id="@elementReferenceId" @ref="element" transform="@PartTransform"
    @onclick="Select"
    @oncontextmenu="SelectContextTarget"
@@ -18,17 +21,29 @@
 
     @if (CircuitPart.CustomTextValue is not null)
     {
-        <svg:text x="@CircuitPart.ValuePosition.X" y="@(CircuitPart.ValuePosition.Y + 14)"
-                  text-anchor="middle" dominant-baseline="hanging" class="circuit-part-value">@CircuitPart.CustomTextValue</svg:text>
+        <svg:text x="@CircuitPart.ValuePosition.X" y="@CircuitPart.ValuePosition.Y"
+                  text-anchor="middle" dominant-baseline="central" class="circuit-part-value">@CircuitPart.CustomTextValue</svg:text>
+    }
+    @foreach (var pair in CircuitPart.ConnectionPairs.Where(pair => pair.ShowValue))
+    {
+        <svg:text @key="pair" x="@pair.ValuePosition.X" y="@pair.ValuePosition.Y"
+                  text-anchor="middle" dominant-baseline="central" class="circuit-part-value">@pair.GetValueText()</svg:text>
     }
 
     <g class="circuit-part-points">
         @foreach (var point in CircuitPart.Points)
         {
-            <circle cx="@point.LocalPosition.X"
-                    cy="@point.LocalPosition.Y"
-                    r="10"
-                    class="circuit-connection-point @(point.IsHighlighted ? "connection-highlight" : null)" />
+            if (UsesPointRenderer)
+            {
+                <ConnectionPointRenderer @key="point" Point="point" />
+            }
+            else
+            {
+                <circle cx="@point.LocalPosition.X"
+                        cy="@point.LocalPosition.Y"
+                        r="10"
+                        class="circuit-connection-point @(point.IsHighlighted ? "connection-highlight" : null)" />
+            }
         }
     </g>
     @if (IsSelected)
@@ -38,15 +53,33 @@
     }
 </g>
 
-@if (OnDelete.HasDelegate || OnDuplicate.HasDelegate || CircuitPart.StateGroups.Any(group => group.States.Count > 1) || (CircuitPart.CustomTextValue is not null && OnEditText.HasDelegate))
+@if (OnDelete.HasDelegate || OnDuplicate.HasDelegate || CircuitPart.ConnectionPairs.OfType<Potentiometer>().Any() || CircuitPart.ConnectionPairs.OfType<CoilPair>().Any() || CircuitPart.StateGroups.Any(group => group.States.Count > 1) || (CircuitPart.CustomTextValue is not null && OnEditText.HasDelegate) || (CircuitPart.ConnectionPairs.Count > 0 && OnEditValues.HasDelegate))
 {
     <SvgContextMenu Target="@("#" + elementReferenceId)">
+        @foreach (var potentiometer in CircuitPart.ConnectionPairs.OfType<Potentiometer>())
+        {
+            <SvgContextSubmenu @key="potentiometer" Label="@potentiometer.Name" Disabled="@(Context.History.IsFrozen || !potentiometer.IsValid)">
+                @foreach (var position in Potentiometer.Positions)
+                {
+                    <SvgContextMenuItem OnClick="() => SetPotentiometerPosition(potentiometer, position)" Disabled="@Context.History.IsFrozen"
+                                        IsChecked="@(potentiometer.Position == position)">@position%</SvgContextMenuItem>
+                }
+            </SvgContextSubmenu>
+        }
+        @foreach (var coil in CircuitPart.ConnectionPairs.OfType<CoilPair>())
+        {
+            <label @key="coil" class="dropdown-item d-flex align-items-center justify-content-between gap-2">
+                Signal color · @coil.Name
+                <input type="color" class="form-control form-control-color" aria-label="@($"Signal color for {coil.Name}")"
+                       @bind:get="coil.Color" @bind:set="color => ChangeSignalColor(coil, color)" disabled="@Context.History.IsFrozen" />
+            </label>
+        }
         @foreach (var group in CircuitPart.StateGroups.Where(group => group.States.Count > 1))
         {
-            <SvgContextSubmenu @key="group" Label="@group.Label" Disabled="@History.IsFrozen">
+            <SvgContextSubmenu @key="group" Label="@group.Label" Disabled="@Context.History.IsFrozen">
                 @foreach (var state in group.States)
                 {
-                    <SvgContextMenuItem @key="state" OnClick="() => SetActiveState(group, state)" Disabled="@History.IsFrozen"
+                    <SvgContextMenuItem @key="state" OnClick="() => SetActiveState(group, state)" Disabled="@Context.History.IsFrozen"
                                         IsChecked="@ReferenceEquals(group.ActiveState, state)">
                         @state.Label
                     </SvgContextMenuItem>
@@ -55,19 +88,25 @@
         }
         @if (CircuitPart.CustomTextValue is not null && OnEditText.HasDelegate)
         {
-            <SvgContextMenuItem OnClick="() => OnEditText.InvokeAsync(CircuitPart)" Disabled="@History.IsFrozen">
+            <SvgContextMenuItem OnClick="() => OnEditText.InvokeAsync(CircuitPart)" Disabled="@Context.History.IsFrozen">
                 Edit text…
+            </SvgContextMenuItem>
+        }
+        @if (CircuitPart.ConnectionPairs.Count > 0 && OnEditValues.HasDelegate)
+        {
+            <SvgContextMenuItem OnClick="() => OnEditValues.InvokeAsync(CircuitPart)" Disabled="@Context.History.IsFrozen">
+                Edit values…
             </SvgContextMenuItem>
         }
         @if (OnDuplicate.HasDelegate)
         {
-            <SvgContextMenuItem OnClick="() => OnDuplicate.InvokeAsync()" Disabled="@History.IsFrozen">
+            <SvgContextMenuItem OnClick="() => OnDuplicate.InvokeAsync()" Disabled="@Context.History.IsFrozen">
                 Duplicate
             </SvgContextMenuItem>
         }
         @if (OnDelete.HasDelegate)
         {
-            <SvgContextMenuItem OnClick="() => OnDelete.InvokeAsync()" Disabled="@History.IsFrozen">
+            <SvgContextMenuItem OnClick="() => OnDelete.InvokeAsync()" Disabled="@Context.History.IsFrozen">
                 Delete
             </SvgContextMenuItem>
         }

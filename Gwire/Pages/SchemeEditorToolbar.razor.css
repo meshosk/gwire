@@ -1,0 +1,51 @@
+.scheme-editor-toolbar {
+    display: grid;
+    grid-row: span 2;
+    grid-template-rows: subgrid;
+    min-width: 0;
+}
+
+.add-cable-icon,
+.add-part-icon {
+    position: relative;
+    display: inline-grid;
+    place-items: center;
+    width: 1.25em;
+    height: 1em;
+    line-height: 1;
+    vertical-align: -0.125em;
+}
+
+.add-cable-plus,
+.add-part-plus {
+    position: absolute;
+    right: -0.45em;
+    bottom: -0.25em;
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    width: 1.5em;
+    height: 1.5em;
+    font-size: 0.55em;
+    line-height: 1;
+    color: var(--bs-btn-bg);
+    background-color: var(--bs-btn-color);
+    border-radius: 50%;
+    box-shadow: 0 0 0 0.15em var(--bs-btn-bg);
+}
+
+.scheme-editor-zoom {
+    display: inline-flex;
+    width: auto;
+    vertical-align: middle;
+}
+
+.scheme-editor-zoom.position-fixed {
+    background-color: #fff;
+    border-radius: var(--bs-border-radius-sm);
+}
+
+.scheme-editor-zoom .form-control {
+    flex: 0 0 4.5rem;
+    width: 4.5rem;
+}

@@ -1,4 +1,5 @@
 using Gwire.Models.Base;
+using Gwire.Models.Pairs;
 
 namespace Gwire.Models;
 
@@ -7,10 +8,18 @@ namespace Gwire.Models;
 /// </summary>
 public sealed class SchemeEditorState
 {
+    private bool showSourceGroundPair;
+    private bool showSignalMode;
+
     /// <summary>
     /// The scheme currently being edited, including its parts, connections, and metadata.
     /// </summary>
     public Circuit Circuit { get; set; } = new();
+
+    /// <summary>
+    /// The repository file of the scheme loaded from the repository, or null when the scheme did not come from it.
+    /// </summary>
+    public string? RepositorySchemeFile { get; set; }
 
     /// <summary>
     /// The part or cable selected on the canvas, or null when nothing is selected.
@@ -48,24 +57,52 @@ public sealed class SchemeEditorState
     public bool ShowDetails { get; set; }
 
     /// <summary>
+    /// Whether each cable shows its element number (its index in <see cref="Circuit.Parts"/>, as the MCP tools use it).
+    /// </summary>
+    public bool ShowCableNumbers { get; set; }
+
+    /// <summary>
     /// Whether source and ground terminals are displayed on the canvas.
     /// </summary>
-    public bool ShowSourceGroundPair { get; set; }
+    public bool ShowSourceGroundPair
+    {
+        get => showSourceGroundPair;
+        set
+        {
+            showSourceGroundPair = value;
+            if (value)
+            {
+                showSignalMode = false;
+                OpenSignalPopups.Clear();
+            }
+        }
+    }
 
     /// <summary>
-    /// The draft text entered in the tag input before a suggested tag is added to the scheme.
+    /// Whether signal mode is selected instead of source-ground tracing.
     /// </summary>
-    public string SelectedTag { get; set; } = string.Empty;
+    public bool ShowSignalMode
+    {
+        get => showSignalMode;
+        set
+        {
+            showSignalMode = value;
+            if (value)
+            {
+                showSourceGroundPair = false;
+            }
+            else
+            {
+                OpenSignalPopups.Clear();
+            }
+        }
+    }
 
     /// <summary>
-    /// Whether tag suggestions are enabled for display below the tag input.
+    /// Points whose signal popup is open in signal mode, at most one per spot (a point and the points connected to it).
+    /// Cleared when signal mode is turned off.
     /// </summary>
-    public bool ShowTagSuggestions { get; set; }
-
-    /// <summary>
-    /// The zero-based index of the tag suggestion highlighted for keyboard selection.
-    /// </summary>
-    public int ActiveTagSuggestionIndex { get; set; }
+    public List<ConnectionPoint> OpenSignalPopups { get; } = [];
 
     /// <summary>
     /// The name, description, and tags recorded when the scheme was created or loaded, used to detect unsaved metadata changes.

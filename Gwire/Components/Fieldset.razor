@@ -1,0 +1,10 @@
+<fieldset class="border rounded p-2 mt-2" disabled="@Disabled">
+    <legend class="float-none w-auto px-1 mb-0 fs-6">
+        <button type="button" class="btn btn-link p-0 border-0 fs-6 text-reset text-decoration-none" aria-expanded="@(collapsed ? "false" : "true")" @onclick="ToggleCollapsed">
+            <i class="fa-solid @(collapsed ? "fa-chevron-right" : "fa-chevron-down") me-1" aria-hidden="true"></i>@Title
+        </button>
+    </legend>
+    <div class="collapse @(collapsed ? null : "show")">
+        @ChildContent
+    </div>
+</fieldset>

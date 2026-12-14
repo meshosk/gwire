@@ -42,3 +42,6 @@ coverage
 
 # affinity locks
 *.af~lock~
+
+# Local settings of the MCP server (copy Gwire.Mcp/example.appsettings.json)
+Gwire.Mcp/appsettings.json

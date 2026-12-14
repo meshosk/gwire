@@ -1,6 +1,5 @@
 using Gwire.Models;
-using Gwire.Services;
-using Gwire.UndoRedo;
+using Gwire.Pages;
 using Gwire.UndoRedo.Actions;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
@@ -19,19 +18,14 @@ public partial class CableBendPoints : IDisposable
     private CableBendPoint dragStartPoint;
     private CableBendPoint[] dragStartPoints = [];
 
-    [Parameter]
-    public float Zoom { get; set; } = 1;
-
     [Inject]
     private IJSRuntime JS { get; set; } = default!;
 
+    [CascadingParameter]
+    private CascadingSchemeEditorContext Context { get; set; } = default!;
+
     [Parameter, EditorRequired]
     public CablePart CablePart { get; set; } = default!;
-
-    [Inject]
-    private UndoRedoService UndoRedoService { get; set; } = default!;
-
-    private UndoRedoService.UndoRedoHistoryWrapper History => UndoRedoService.getHistory(HistoryIds.SchemeEditor);
 
 
     [Parameter]
@@ -47,7 +41,7 @@ public partial class CableBendPoints : IDisposable
 
     private void ChangeBendStyle(bool isRounded)
     {
-        if (History.IsFrozen || contextIndex is not { } index || index >= CablePart.BendPoints.Count)
+        if (contextIndex is not { } index || index >= CablePart.BendPoints.Count)
         {
             return;
         }
@@ -57,24 +51,23 @@ public partial class CableBendPoints : IDisposable
         var action = new ChangeCableRouteAction(CablePart, CablePart.BendPoints, bends);
         if (action.HasChanges)
         {
-            action.Redo();
-            History.addRedoAction(action);
+            Context.ExecuteAction(action);
         }
     }
 
     private void RemoveBendPoint()
     {
-        if (History.IsFrozen || contextIndex is not { } index || index >= CablePart.BendPoints.Count)
+        if (contextIndex is not { } index || index >= CablePart.BendPoints.Count)
         {
             return;
         }
 
         var bends = CablePart.BendPoints.ToList();
         bends.RemoveAt(index);
-        var action = new ChangeCableRouteAction(CablePart, CablePart.BendPoints, bends);
-        action.Redo();
-        contextIndex = null;
-        History.addRedoAction(action);
+        if (Context.ExecuteAction(new ChangeCableRouteAction(CablePart, CablePart.BendPoints, bends)))
+        {
+            contextIndex = null;
+        }
     }
 
     private void StartDrag(int index, PointerEventArgs eventArgs)
@@ -89,7 +82,7 @@ public partial class CableBendPoints : IDisposable
         dragStartClient = new Point(eventArgs);
         dragStartPoint = CablePart.BendPoints[index].Copy();
         dragStartPoints = CablePart.BendPoints.ToArray();
-        History.Freeze();
+        Context.History.Freeze();
     }
 
     private void MoveDraggedPoint(PointerEventArgs eventArgs)
@@ -100,8 +93,8 @@ public partial class CableBendPoints : IDisposable
         }
 
         var pointer = new Point(eventArgs);
-        CablePart.BendPoints[index] = new CableBendPoint(dragStartPoint.X + (pointer.X - dragStartClient.X) / Zoom,
-            dragStartPoint.Y + (pointer.Y - dragStartClient.Y) / Zoom, dragStartPoint.IsRounded);
+        CablePart.BendPoints[index] = new CableBendPoint(dragStartPoint.X + (pointer.X - dragStartClient.X) / Context.State.Zoom,
+            dragStartPoint.Y + (pointer.Y - dragStartClient.Y) / Context.State.Zoom, dragStartPoint.IsRounded);
         CablePart.NotifyChanged();
     }
 
@@ -116,7 +109,7 @@ public partial class CableBendPoints : IDisposable
         var action = new ChangeCableRouteAction(CablePart, dragStartPoints, CablePart.BendPoints);
         if (action.HasChanges)
         {
-            History.addRedoAction(action);
+            Context.History.addRedoAction(action);
         }
         ResetDrag();
     }
@@ -137,7 +130,7 @@ public partial class CableBendPoints : IDisposable
         draggedIndex = null;
         dragPointerId = null;
         dragStartPoints = [];
-        History.Unfreeze();
+        Context.History.Unfreeze();
     }
 
     public void Dispose()

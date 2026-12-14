@@ -1,0 +1,52 @@
+@using Gwire.Models
+@using Gwire.Models.Base
+@using Gwire.Models.Pairs
+
+@if (SelectedPair is { } selectedPair)
+{
+    <Fieldset Title="@($"{selectedPair.TypeName} pair")">
+        <label class="form-label" for="pair-name">Pair name</label>
+        <input id="pair-name" class="form-control mb-3" @bind:get="selectedPair.Name"
+               @bind:set="value => Context.ChangeModel(editor => selectedPair.Name = value ?? string.Empty)" />
+
+        <div class="d-flex flex-wrap gap-1 mb-3" role="group" aria-label="Pair terminals">
+            @foreach (var point in selectedPair.GetPoints())
+            {
+                <button type="button" class="btn btn-sm @(ReferenceEquals(point, Context.Model.SelectedPointInEditor) ? "btn-primary" : "btn-outline-secondary")"
+                        aria-pressed="@(ReferenceEquals(point, Context.Model.SelectedPointInEditor) ? "true" : "false")"
+                        @onclick="() => Context.Select(editor => editor.SelectedPointInEditor = point)">@point.Label</button>
+            }
+        </div>
+
+        <PairValueFields Pair="selectedPair" OnChange="change => Context.ChangeModel(editor => change())" />
+        <div class="form-check mb-3">
+            <input id="pair-show-value" class="form-check-input" type="checkbox"
+                   @bind:get="selectedPair.ShowValue" @bind:set="value => Context.SetPairValueShown(selectedPair, value)" />
+            <label class="form-check-label" for="pair-show-value">Show value</label>
+        </div>
+
+        @if (selectedPair is CoilPair coil)
+        {
+            <label class="form-label" for="coil-winding">Winding</label>
+            <select id="coil-winding" class="form-select mb-3" @bind:get="coil.Winding"
+                    @bind:set="value => Context.ChangeModel(editor => coil.Winding = value)">
+                @foreach (var winding in Enum.GetValues<CoilWindingDirection>())
+                {
+                    <option value="@winding">@winding</option>
+                }
+            </select>
+            <label class="form-label" for="coil-polarity">Polarity</label>
+            <select id="coil-polarity" class="form-select mb-3" @bind:get="coil.Polarity"
+                    @bind:set="value => Context.ChangeModel(editor => coil.Polarity = value)">
+                @foreach (var polarity in Enum.GetValues<CoilPolarity>())
+                {
+                    <option value="@polarity">@polarity</option>
+                }
+            </select>
+            <label class="form-label" for="coil-color">Signal color</label>
+            <input id="coil-color" type="color" class="form-control form-control-color mb-3" @bind:get="coil.Color"
+                   @bind:set="value => Context.ChangeModel(editor => coil.Color = value)" />
+        }
+
+    </Fieldset>
+}
