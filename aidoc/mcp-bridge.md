@@ -94,7 +94,7 @@ need, so they are not registered.
 | Catalog | `PartTools` | `search_parts`, `get_part`, `create_part`, `set_part_svg`, `get_svg_info`, `export_part` |
 | Scheme | `SchemeTools` | `get_scheme`, `new_scheme`, `set_scheme_details`, `add_part`, `move_part`, `remove_element`, `get_cable_route`, `set_cable_route`, `connect`, `set_part_state`, `set_pot_position`, `set_part_value`, `export_scheme` |
 | Testing | `SchemeTools` | `trace_path`, `get_signal`, `get_point_signal`, `check_scheme` |
-| Repo (optional) | `RepoTools` | `repo_find_tags`, `repo_add_tags`, `repo_remove_tags`, `repo_rebuild_indexes`, `repo_list_files`, `repo_load_part`, `repo_load_scheme`, `repo_save_part`, `repo_save_scheme` |
+| Repo (optional) | `RepoTools` | `repo_find_tags`, `repo_add_tags`, `repo_remove_tags`, `repo_rename_tag`, `repo_rebuild_indexes`, `repo_list_files`, `repo_load_part`, `repo_load_scheme`, `repo_save_part`, `repo_save_scheme` |
 
 Exports: `export_scheme` and `export_part` do not return the JSON. The app answers `{ fileName, content }`
 (`ObjectJsonSerializer.CreateFileName`, the same name as a download), and `CommonTools.SaveExportAsync` saves it in

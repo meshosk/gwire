@@ -10,7 +10,7 @@ namespace Gwire.Services.AiBridge;
 
 /// <summary>
 /// AI bridge commands for the parts catalog in <see cref="GwirePartsService"/>: search_parts, get_part, create_part,
-/// export_part, import_part (repo_load_part on the MCP server), and set_part_svg.
+/// update_part, export_part, import_part (repo_load_part on the MCP server), and set_part_svg.
 /// </summary>
 public class PartCommands : AiCommandsBase
 {
@@ -22,6 +22,9 @@ public class PartCommands : AiCommandsBase
         Command("search_parts", args => SearchParts(OptionalString(args, "text"), OptionalStrings(args, "tags")));
         Command("get_part", args => GetPart(RequiredInt(args, "catalogIndex")));
         Command("create_part", args => CreatePart(args.GetProperty("definition").Deserialize<AiPartDefinition>(JsonOptions)
+            ?? throw new AiBridgeException("Missing argument 'definition'.")));
+        Command("update_part", args => UpdatePart(RequiredInt(args, "catalogIndex"),
+            args.GetProperty("definition").Deserialize<AiPartDefinition>(JsonOptions)
             ?? throw new AiBridgeException("Missing argument 'definition'.")));
         AsyncCommand("export_part", args => ExportPartAsync(RequiredInt(args, "catalogIndex")));
         AsyncCommand("import_part", args => ImportPartAsync(RequiredString(args, "content")));
@@ -62,6 +65,36 @@ public class PartCommands : AiCommandsBase
     /// "Save locally" in the part editor), so add_part can use it at once.
     /// </summary>
     private object CreatePart(AiPartDefinition definition)
+    {
+        var part = BuildPart(definition);
+        PartsService.SavePart(part);
+        return new { catalogIndex = PartsService.Parts.FindIndex(p => p.Id == part.Id) };
+    }
+
+    /// <summary>
+    /// update_part: replaces a catalog part with a part built from the definition and saves it like "Save locally". The
+    /// part keeps its Id, and without new artwork (svgMarkup) also its artwork, position, and rotation.
+    /// </summary>
+    private object UpdatePart(int catalogIndex, AiPartDefinition definition)
+    {
+        var existing = FindCatalogPart(catalogIndex);
+        var part = BuildPart(definition);
+        part.Id = existing.Id;
+        if (string.IsNullOrEmpty(definition.SvgMarkup))
+        {
+            part.SvgMarkup = existing.SvgMarkup;
+            part.SvgLocalPosition = existing.SvgLocalPosition;
+            part.SvgRotation = existing.SvgRotation;
+        }
+        PartsService.SavePart(part);
+        return new { catalogIndex = PartsService.Parts.FindIndex(p => p.Id == part.Id) };
+    }
+
+    /// <summary>
+    /// Builds a part of create_part and update_part from its definition.
+    /// </summary>
+    /// <exception cref="AiBridgeException">The definition is invalid.</exception>
+    private CircuitPart BuildPart(AiPartDefinition definition)
     {
         if (string.IsNullOrWhiteSpace(definition.Name))
         {
@@ -142,8 +175,7 @@ public class PartCommands : AiCommandsBase
             part.ResetStates();
         }
 
-        PartsService.SavePart(part);
-        return new { catalogIndex = PartsService.Parts.FindIndex(p => p.Id == part.Id) };
+        return part;
     }
 
     /// <summary>

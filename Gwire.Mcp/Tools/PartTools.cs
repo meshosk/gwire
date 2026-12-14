@@ -46,6 +46,25 @@ public class PartTools(GwireAppConnection app, IConfiguration configuration)
         return await app.CallAsync("create_part", new { definition }, cancellationToken);
     }
 
+    [McpServerTool(Name = "update_part"),
+     Description("Replaces a catalog part with a part built from the definition, like editing it in the part editor and saving locally. The part keeps its Id (schemes refer to it), so repo_save_part with overwrite then updates its repo file. Without svgMarkup or svgFile the part keeps its artwork with its position and rotation (svgX, svgY, svgRotation are then ignored). Give the whole definition: pins, elements, and states that are left out are removed. Returns the catalogIndex.")]
+    public async Task<string> UpdatePart(
+        [Description(CommonTools.CatalogIndex)] int catalogIndex,
+        AiPartDefinition definition,
+        [Description(SvgFile + " Used as svgMarkup, which must then be empty.")] string? svgFile,
+        CancellationToken cancellationToken)
+    {
+        if (svgFile is not null)
+        {
+            if (!string.IsNullOrEmpty(definition.SvgMarkup))
+            {
+                throw new McpException("Give either svgMarkup or svgFile, not both.");
+            }
+            definition.SvgMarkup = await ReadSvgAsync(svgFile, cancellationToken);
+        }
+        return await app.CallAsync("update_part", new { catalogIndex, definition }, cancellationToken);
+    }
+
     [McpServerTool(Name = "set_part_svg"),
      Description("Replaces only the artwork (SVG) of a catalog part, like changing it in the part editor and saving locally; pins, elements, and states stay. Give either svgMarkup or svgFile.")]
     public async Task<string> SetPartSvg(

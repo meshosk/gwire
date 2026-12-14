@@ -142,6 +142,48 @@ public partial class RepoTools(GwireAppConnection app, IConfiguration configurat
         return removed;
     }
 
+    [McpServerTool(Name = "repo_rename_tag", Destructive = true),
+     Description("Renames a tag (the new name lowercase) in tags.json and in every part, scheme, and schemes-index.json of the repo (the local clone of the parts repository); when the new tag exists already, the two merge. Returns the changed files.")]
+    public async Task<string[]> RenameCatalogTag(
+        [Description("The current tag.")] string from,
+        [Description("The new tag.")] string to,
+        CancellationToken cancellationToken)
+    {
+        to = to.Trim().ToLowerInvariant();
+        if (to.Length == 0)
+        {
+            throw new McpException("The new tag is empty.");
+        }
+
+        var fileTags = await ReadTagFileAsync(cancellationToken);
+        if (!fileTags.Contains(from, StringComparer.OrdinalIgnoreCase))
+        {
+            throw new McpException($"'{from}' is not in tags.json. Use repo_find_tags.");
+        }
+        var repo = FindRepo(configuration)!;
+        var changed = new List<string> { "tags.json" };
+        await WriteTagFileAsync(RenameTag(fileTags, from, to), cancellationToken);
+
+        foreach (var path in TaggedFiles())
+        {
+            var text = await File.ReadAllTextAsync(path, cancellationToken);
+            var renamed = TagArrays().Replace(text, array =>
+            {
+                var arrayText = array.Groups["array"].Value;
+                var tags = ParseTagArray(arrayText);
+                return tags.Contains(from, StringComparer.OrdinalIgnoreCase)
+                    ? array.Value[..^arrayText.Length] + FormatTagArray(arrayText, RenameTag(tags, from, to))
+                    : array.Value;
+            });
+            if (renamed != text)
+            {
+                await File.WriteAllTextAsync(path, renamed, cancellationToken);
+                changed.Add(Path.GetRelativePath(repo, path));
+            }
+        }
+        return [.. changed];
+    }
+
     [McpServerTool(Name = "repo_rebuild_indexes", Destructive = true),
      Description("Runs docker-manager/build_indexes.py of the repo (the local clone of the parts repository) once in Docker: renames the part and scheme files to lowercase (spaces and commas become dashes) and rewrites parts-index.json and schemes-index.json. Returns the script's output. Needs Docker.")]
     public async Task<string> RebuildCatalogIndexes(CancellationToken cancellationToken)
@@ -212,7 +254,7 @@ public partial class RepoTools(GwireAppConnection app, IConfiguration configurat
             JsonSerializer.Serialize(tags.Order(StringComparer.Ordinal), RepositoryJson) + "\n", cancellationToken);
 
     /// <summary>
-    /// The files whose tags repo_remove_tags looks at: parts/*.part.json,
+    /// The files whose tags repo_rename_tag and repo_remove_tags look at: parts/*.part.json,
     /// schemes/*.scheme.json, and schemes-index.json.
     /// </summary>
     private IEnumerable<string> TaggedFiles()
@@ -225,10 +267,32 @@ public partial class RepoTools(GwireAppConnection app, IConfiguration configurat
     }
 
     /// <summary>
+    /// Replaces <paramref name="from"/> (any case) with <paramref name="to"/> in a tag list; when the list already has
+    /// <paramref name="to"/>, the old tag is only removed.
+    /// </summary>
+    private static List<string> RenameTag(List<string> tags, string from, string to) =>
+        [.. tags.Select(tag => string.Equals(tag, from, StringComparison.OrdinalIgnoreCase) ? to : tag)
+            .Distinct(StringComparer.OrdinalIgnoreCase)];
+
+    /// <summary>
     /// Reads a JSON array of tag strings found by <see cref="TagArrays"/>.
     /// </summary>
     private static List<string> ParseTagArray(string arrayText) =>
         JsonSerializer.Deserialize<List<string>>(arrayText) ?? [];
+
+    /// <summary>
+    /// Writes a tag array in the layout of <paramref name="originalArray"/>: each tag after the whitespace that came
+    /// before the first tag, and the closing bracket after the whitespace that came before it.
+    /// </summary>
+    private static string FormatTagArray(string originalArray, List<string> tags)
+    {
+        var itemSpace = originalArray[1..^1].Length - originalArray[1..^1].TrimStart().Length;
+        var closingSpace = originalArray[1..^1].Length - originalArray[1..^1].TrimEnd().Length;
+        var itemPrefix = originalArray.Substring(1, itemSpace);
+        var closingPrefix = originalArray.Substring(originalArray.Length - 1 - closingSpace, closingSpace);
+        return "[" + string.Join(",", tags.Select(tag => itemPrefix + JsonSerializer.Serialize(tag, RepositoryJson))) +
+            closingPrefix + "]";
+    }
 
     /// <summary>
     /// Reads a .json file from a directory of the repo; only the file name of <paramref name="file"/> is

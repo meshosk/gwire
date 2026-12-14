@@ -14,7 +14,10 @@ editor and can be undone there. Architecture details: [aidoc/mcp-bridge.md](../a
 
 1. Start the server and leave it running:
    - VS Code: task **Gwire: MCP server**, or
-   - terminal, from the repository root: `dotnet run --project Gwire.Mcp`
+   - terminal, from the repository root: `dotnet run --project Gwire.Mcp`, or
+   - from a release: unzip `Gwire-Mcp-<version>.zip` and run `dotnet Gwire.Mcp.dll` in the `Gwire.Mcp` directory
+     (one package for all platforms; needs the ASP.NET Core Runtime 10). Copy `example.appsettings.json` to
+     `appsettings.json` there to set the repo.
 
    It listens on `http://127.0.0.1:5190`. Stop it with Ctrl+C (or by stopping the task).
 2. Open Gwire (GitHub Pages, the local dev server, or the desktop app) and turn on the robot button in the editor
@@ -114,6 +117,7 @@ Scheme elements are addressed by their index in the scheme (as `get_scheme` retu
 | `repo_find_tags` | `text` | Returns the tags in `<repo>/tags.json` that contain the text, or all tags without text (lowercase). |
 | `repo_add_tags` | `tags` | Adds new tags (lowercase) to `tags.json`; existing ones are skipped. |
 | `repo_remove_tags` | `tags` | Removes tags from `tags.json`; fails with the list of files while a part or scheme still uses them. |
+| `repo_rename_tag` | `from`, `to` | Renames a tag in `tags.json`, the parts, the schemes, and `schemes-index.json`; merges with an existing tag. |
 | `repo_rebuild_indexes` | | Runs `docker-manager/build_indexes.py` once in Docker (image `gwire-catalog-manager`, built from `docker-manager`): renames the files and rewrites `parts-index.json` and `schemes-index.json`. Needs Docker. |
 | `repo_list_files` | `kind`, `filter` | Lists only these files: `parts` (`parts/*.part.json`), `schemes` (`schemes/*.scheme.json`), and `svgs` (`*.svg` under `source/`, recursive, relative to it); `kind` picks one, `filter` is a lowercase substring. |
 | `repo_load_part` | `file` | Loads `<repo>/parts/<file>` into the app's catalog (replaces a part with the same Id) and returns its `catalogIndex`. |

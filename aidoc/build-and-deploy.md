@@ -45,6 +45,7 @@ service worker base to `/<repo-name>/`, and deploys `publish/wwwroot`. Keep `ind
   from `Gwire/wwwroot/gwire-webicon.svg`, installs Electron, and packages per platform
   (`--target windows` or `macos`, `APP_ARCH` = `x64` or `arm64`).
 - `.github/workflows/build-desktop.yml` runs on tags `vMAJOR.MINOR.PATCH`, builds Windows
-  portable executables and macOS apps (ad-hoc signed on a macOS runner), and creates a
+  portable executables and macOS apps (ad-hoc signed on a macOS runner), the MCP server as one
+  framework-dependent package for all platforms (`Gwire-Mcp-<version>.zip`, job `mcp`), and creates a
   GitHub Release. The version comes from the tag (local builds use `Desktop/package.json`).
 - Output goes to `Desktop/dist/` (ignored by Git). Do not edit or read files there as source.
