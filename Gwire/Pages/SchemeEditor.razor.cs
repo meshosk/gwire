@@ -131,6 +131,7 @@ public partial class SchemeEditor : ComponentBase, IAsyncDisposable
 
         var duplicate = part.Clone();
         duplicate.ResetStates();
+        AddPartAction.AssignCoilColors(State.Circuit, duplicate);
         duplicate.SchemePosition = new Point(part.SchemePosition.X + 50, part.SchemePosition.Y + 50);
         if (editorContext.ExecuteAction(new AddPartAction(State.Circuit, State, duplicate)))
         {

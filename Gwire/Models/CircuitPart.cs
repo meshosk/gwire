@@ -219,6 +219,19 @@ public sealed class CircuitPart : BaseCircuitPart, IJsonOnDeserialized
     /// </summary>
     public bool HasValidPotentiometers() => ConnectionPairs.OfType<Potentiometer>().All(potentiometer => potentiometer.IsValid);
 
+    /// <summary>
+    /// Colors the coils with the main color of the part index, lighter for every next coil
+    /// (see <see cref="ConnectionGroup.GetLineShade"/>).
+    /// </summary>
+    public void SetCoilColors(int partIndex)
+    {
+        var coilIndex = 0;
+        foreach (var coil in ConnectionPairs.OfType<CoilPair>())
+        {
+            coil.Color = ConnectionGroup.GetLineShade(partIndex, coilIndex++);
+        }
+    }
+
 
     /// <summary>
     /// Clones the shared connection graph, dimensions, the part's tags, and the active state of each state group.

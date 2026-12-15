@@ -1,5 +1,6 @@
 using Gwire.Models;
 using Gwire.Models.Base;
+using Gwire.Models.Pairs;
 
 namespace Gwire.UndoRedo.Actions;
 
@@ -37,6 +38,7 @@ public sealed class AddPartAction : IUndoableAction
     {
         var part = selectedPart.Clone();
         part.ResetStates();
+        AssignCoilColors(circuit, part);
         if (position is { } center)
         {
             part.SchemePosition = new Point(center.X - part.SvgLocalPosition.X - part.Width / 2f,
@@ -48,6 +50,15 @@ public sealed class AddPartAction : IUndoableAction
             part.SchemePosition = new Point(150 + partNumber * 25, 150 + partNumber * 25);
         }
         return new AddPartAction(circuit, editor, part);
+    }
+
+    /// <summary>
+    /// Gives the coils of a part about to be added the next main color by the number of parts with coils in the circuit,
+    /// lighter for every next coil of the part.
+    /// </summary>
+    public static void AssignCoilColors(Circuit circuit, CircuitPart part)
+    {
+        part.SetCoilColors(circuit.Parts.OfType<CircuitPart>().Count(circuitPart => circuitPart.ConnectionPairs.OfType<CoilPair>().Any()));
     }
 
     public void Undo() => removal.Redo();

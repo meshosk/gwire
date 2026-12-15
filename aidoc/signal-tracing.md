@@ -87,7 +87,9 @@ capacitors) this matches a full nodal calculation; only joins are approximate.
    to Ground is drawn. A point off Ground that is reached only from Ground (a branch that
    only joins points of the return path, for example through a switched-off pickup) carries
    nothing and is left out with its connections.
-9. **Output, main path and side branches.** When the loop contains an `OutputPair`, the
+9. **Output, main path and side branches.** A coil is heard only through an output: its
+   signal must pass an `OutputPair` in its loop, from the output's Signal to its Ground. A
+   coil whose loop has no output is not heard (no ribbons, like a coil without a loop). The
    connections on the way from the Signal point to an output's Signal point (and the output
    itself) are the main path (`SignalRole.Level`). If every way from the Signal point to an
    output passes a point wired to Ground, nothing of the coil reaches an output and the coil
@@ -106,8 +108,7 @@ capacitors) this matches a full nodal calculation; only joins are approximate.
    Side branches and the return path carry what flows into them, like
    currents: a side branch starts with what it diverts, a level part that ends on Ground
    adds its level, a fork splits by admittance (branches with no impedance share equally)
-   and a join adds up (phasors). Without an output, everything off the return path is a
-   level as before.
+   and a join adds up (phasors).
 10. **Display in decibels**, the scale on which the ear hears changes
    (`SignalSpectrum.ToDecibels`). A level ribbon is full at 0 dB and empty at
    `SignalSpectrum.SilentDecibels` (-40 dB, masked by the other bands and not heard); a side

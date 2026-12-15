@@ -91,9 +91,10 @@ internal static class SignalPropagation
         // Being wired to Ground does not depend on frequency.
         var returnPoints = order.Where(point => !ReferenceEquals(point, source) && IsZero(afters[0][point])).ToHashSet();
         var mainPoints = GetMainPoints(order, outgoing, returnPoints, spots);
-        // With an output in the loop, a coil whose Signal spot reaches no output without passing a point wired to
-        // Ground gives the output nothing and is not heard.
-        if (mainPoints is not null && !mainPoints.Contains(source))
+        // A coil is heard only through an output: its signal must pass an output from the output's Signal to its
+        // Ground. Without an output in the loop, or when the Signal spot reaches no output without passing a point
+        // wired to Ground, it gives the output nothing and is not heard.
+        if (mainPoints is null || !mainPoints.Contains(source))
         {
             return (new Dictionary<ConnectionPoint, PointSignal>(), Array.Empty<SignalFlow>());
         }

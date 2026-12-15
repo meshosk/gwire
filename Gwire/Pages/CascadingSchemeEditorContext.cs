@@ -73,6 +73,12 @@ public class CascadingSchemeEditorContext(SchemeEditorState state, UndoRedoServi
     /// </summary>
     public Task SetCircuit(Circuit circuit, string? repositorySchemeFile)
     {
+        var partIndex = 0;
+        foreach (var part in circuit.Parts.OfType<CircuitPart>().Where(part => part.ConnectionPairs.OfType<CoilPair>().Any()))
+        {
+            part.SetCoilColors(partIndex++);
+        }
+
         History.Clear();
         return ChangeState(state =>
         {
