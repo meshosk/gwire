@@ -96,7 +96,9 @@ which part changes what.
    over the spectrum: 0 dB is the normal full width, thinnest line at
    -40 dB (`SignalSpectrum.SilentDecibels`) and below (no longer hidden). A value above 0 dB
    is shown as it is, the ribbon gets wider, no cap. Red from -30 dB (`FaintDecibels`) to
-   -40 dB. The popup shows dB per band. Parallel parts between the same two points share one
+   -40 dB. A ribbon silent at both ends (every band at -40 dB or below, e.g. the way back from
+   the output to the coil) is drawn 5 px wide (`SilentWidth`) without narrowing, with moving dark
+   dots instead of the white flow dashes. The popup shows dB per band. Parallel parts between the same two points share one
    ribbon; it ends at the level of their end point. Where a ribbon crosses over a ribbon drawn
    earlier, a short white outline (`OutlineWidth`, 5 px each side) is drawn under it at the crossing
    (`SignalPathGeometry.GetCrossings`); ribbons meeting at a point get none.

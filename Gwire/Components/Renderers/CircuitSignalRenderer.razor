@@ -16,6 +16,10 @@
     {
         var coil = coils[coilIndex];
         var flowClass = connection.ReverseFlow.Contains(coil) ? "signal-flow signal-flow-reversed" : "signal-flow";
+        if (IsSilent(connection, coil))
+        {
+            flowClass += " signal-flow-silent";
+        }
         var coilOffset = (coilIndex - (coils.Count - 1) / 2f) * SignalSpacing;
         var signalWidth = GetFlowWidth(connection, coil);
         <g aria-label="@($"{coil.Name}: signal")">

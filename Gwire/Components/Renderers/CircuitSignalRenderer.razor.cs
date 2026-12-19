@@ -16,12 +16,14 @@ public partial class CircuitSignalRenderer : IDisposable
 {
     // The spectrum is sampled at this many frequencies; the ribbon width is their average.
     private const int SpectrumSamples = 32;
-    private const float SignalWidth = 14;
+    private const float SignalWidth = 10;
     private const float SignalSpacing = 16;
     // White outline on each side of a ribbon where it crosses over a ribbon drawn earlier.
     private const float OutlineWidth = 5;
     // The thinnest ribbon, at SilentDecibels (-40 dB) and below.
     private const float MinimumWidth = 1;
+    // A ribbon silent at both ends (every band at SilentDecibels or below) is drawn this wide, with moving dark dots.
+    private const float SilentWidth = 5;
     // Ribbon widths follow decibels: SignalWidth at 0 dB, MinimumWidth at -40 dB and below, wider above 0 dB.
     private const double DecibelRange = -SignalSpectrum.SilentDecibels;
     // Elements whose two ends carry different levels are drawn narrowing in this many pieces.
@@ -97,8 +99,23 @@ public partial class CircuitSignalRenderer : IDisposable
         return width;
     }
 
+    private static bool IsSilent(SignalSpectrum spectrum) =>
+        SignalSpectrum.ToDecibels(Math.Max(spectrum.Bass, Math.Max(spectrum.Mids, spectrum.Treble))) <= SignalSpectrum.SilentDecibels;
+
+    private static bool IsSilent(SignalConnection connection, CoilPair coil) =>
+        IsSilent(connection.Signals[coil]) && IsSilent(connection.EndSignals[coil]);
+
     private static IEnumerable<(string Path, float Width)> GetPieces(SignalConnection connection, CoilPair coil, float coilOffset)
     {
+        if (IsSilent(connection, coil))
+        {
+            var path = SignalPathGeometry.GetPath(connection.From, connection.To, coilOffset);
+            if (path.Length > 0)
+            {
+                yield return (path, SilentWidth);
+            }
+            yield break;
+        }
         var start = GetWidth(connection.Signals[coil]);
         var end = GetWidth(connection.EndSignals[coil]);
         var pieces = MathF.Abs(start - end) > 0.01f ? TaperPieces : 1;
@@ -113,8 +130,9 @@ public partial class CircuitSignalRenderer : IDisposable
         }
     }
 
-    private static float GetFlowWidth(SignalConnection connection, CoilPair coil) =>
-        (GetWidth(connection.Signals[coil]) + GetWidth(connection.EndSignals[coil])) / 2;
+    private static float GetFlowWidth(SignalConnection connection, CoilPair coil) => IsSilent(connection, coil)
+        ? SilentWidth
+        : (GetWidth(connection.Signals[coil]) + GetWidth(connection.EndSignals[coil])) / 2;
 
     /// <summary>
     /// The center line and width of every coil's ribbon, in drawing order.
