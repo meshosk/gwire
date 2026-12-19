@@ -89,6 +89,7 @@ public class CascadingSchemeEditorContext(SchemeEditorState state, UndoRedoServi
             state.SourceGroundPairs.Add(new SourceGroundPair());
             state.ShowSourceGroundPair = false;
             state.ShowSignalMode = false;
+            state.HiddenSignalParts.Clear();
             state.SelectedPart = null;
         });
     }

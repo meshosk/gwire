@@ -12,8 +12,7 @@
                 </div>
                 @if (PointSignals.TryGetValue(Point, out var signals) && signals.Count > 0)
                 {
-                    var levels = signals.Values.Where(signal => signal.Role == SignalRole.Level).Select(signal => signal.Spectrum).ToArray();
-                    var combined = levels.Aggregate(default(SignalSpectrum), (result, spectrum) => result.Combine(spectrum));
+                    var combined = signals.Values.Select(signal => signal.Spectrum).Aggregate(default(SignalSpectrum), (result, spectrum) => result.Combine(spectrum));
                     <div class="table-responsive">
                         <table class="table table-sm mb-0">
                             <thead>
@@ -31,10 +30,6 @@
                                         <th scope="row" class="fw-normal">
                                             <span class="signal-color me-1" style="background-color: @coil.Color" aria-hidden="true"></span>
                                             @coil.Point1.Owner.Name · @coil.Name
-                                            @if (signal.Role != SignalRole.Level)
-                                            {
-                                                <div class="small text-body-secondary">@(signal.Role == SignalRole.Diverted ? "Diverted from output" : "Return to ground")</div>
-                                            }
                                         </th>
                                         <td class="text-end text-nowrap" style="@GetDecibelStyle(signal.Spectrum.Bass)">@FormatDecibels(signal.Spectrum.Bass)</td>
                                         <td class="text-end text-nowrap" style="@GetDecibelStyle(signal.Spectrum.Mids)">@FormatDecibels(signal.Spectrum.Mids)</td>
@@ -42,17 +37,14 @@
                                     </tr>
                                 }
                             </tbody>
-                            @if (levels.Length > 0)
-                            {
-                                <tfoot>
-                                    <tr>
-                                        <th scope="row">Combined signal</th>
-                                        <td class="text-end text-nowrap" style="@GetDecibelStyle(combined.Bass)">@FormatDecibels(combined.Bass)</td>
-                                        <td class="text-end text-nowrap" style="@GetDecibelStyle(combined.Mids)">@FormatDecibels(combined.Mids)</td>
-                                        <td class="text-end text-nowrap" style="@GetDecibelStyle(combined.Treble)">@FormatDecibels(combined.Treble)</td>
-                                    </tr>
-                                </tfoot>
-                            }
+                            <tfoot>
+                                <tr>
+                                    <th scope="row">Combined signal</th>
+                                    <td class="text-end text-nowrap" style="@GetDecibelStyle(combined.Bass)">@FormatDecibels(combined.Bass)</td>
+                                    <td class="text-end text-nowrap" style="@GetDecibelStyle(combined.Mids)">@FormatDecibels(combined.Mids)</td>
+                                    <td class="text-end text-nowrap" style="@GetDecibelStyle(combined.Treble)">@FormatDecibels(combined.Treble)</td>
+                                </tr>
+                            </tfoot>
                         </table>
                     </div>
                 }

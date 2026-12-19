@@ -5,6 +5,11 @@
     pointer-events: none;
 }
 
+.signal-band-outline {
+    stroke: #fff;
+    stroke-linecap: butt;
+}
+
 .signal-flow {
     stroke: #fff;
     opacity: .55;

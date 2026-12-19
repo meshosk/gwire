@@ -4,31 +4,29 @@
     @ChildContent
 </CascadingValue>
 
+@{ var lanes = GetLanes(); }
 @foreach (var connection in connections)
 {
     var coils = connection.Coils;
+    @foreach (var outline in GetCrossingOutlines(lanes, connection))
+    {
+        <path d="@outline.Path" class="signal-band signal-band-outline" stroke-width="@FormatWidth(outline.Width)" aria-hidden="true" />
+    }
     @for (var coilIndex = 0; coilIndex < coils.Count; coilIndex++)
     {
         var coil = coils[coilIndex];
         var flowClass = connection.ReverseFlow.Contains(coil) ? "signal-flow signal-flow-reversed" : "signal-flow";
         var coilOffset = (coilIndex - (coils.Count - 1) / 2f) * SignalSpacing;
-        var isReturn = connection.Roles[coil] == SignalRole.Return;
-        var signalWidth = isReturn ? Math.Max(ReturnWidth, GetFlowWidth(connection, coil)) : GetFlowWidth(connection, coil);
-        <g aria-label="@(isReturn ? $"{coil.Name}: return to ground" : $"{coil.Name}: bass to treble")">
+        var signalWidth = GetFlowWidth(connection, coil);
+        <g aria-label="@($"{coil.Name}: signal")">
             @{ var flowPath = SignalPathGeometry.GetPath(connection.From, connection.To, coilOffset); }
-            @if (isReturn)
+            @foreach (var piece in GetPieces(connection, coil, coilOffset))
             {
-                <path d="@flowPath" class="signal-band" stroke-width="@ReturnWidth.ToString(System.Globalization.CultureInfo.InvariantCulture)"
-                      style="stroke: @coil.Color" />
-            }
-            @foreach (var band in GetBands(connection, coil, coilOffset))
-            {
-                <path d="@band.Path" class="signal-band" stroke-width="@GradientStrokeWidth(band.Width)"
-                      style="stroke: @GetGradientColor(coil.Color, band.Step)" />
+                <path d="@piece.Path" class="signal-band" stroke-width="@FormatWidth(piece.Width)" style="stroke: @coil.Color" />
             }
             @if (flowPath.Length > 0 && signalWidth > 0)
             {
-                <path d="@flowPath" class="signal-band @flowClass" stroke-width="@signalWidth.ToString(System.Globalization.CultureInfo.InvariantCulture)"
+                <path d="@flowPath" class="signal-band @flowClass" stroke-width="@FormatWidth(signalWidth)"
                       aria-hidden="true" />
             }
         </g>

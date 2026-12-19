@@ -148,7 +148,7 @@ public class SchemeTools(GwireAppConnection app)
         app.CallAsync("get_signal", new { }, cancellationToken);
 
     [McpServerTool(Name = "get_point_signal", ReadOnly = true),
-     Description("The coil signals at one pin, like the point popup in signal mode: role (Level, Diverted, Return) and bass/mids/treble in dB per coil, and the combined level." + SignalNote)]
+     Description("The coil signals at one pin, like the point popup in signal mode: bass/mids/treble in dB per coil, and the combined level." + SignalNote)]
     public Task<string> GetPointSignal(
         [Description(ElementIndex)] int index,
         [Description(Pin)] string pin,

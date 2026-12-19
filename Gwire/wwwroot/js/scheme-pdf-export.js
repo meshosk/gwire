@@ -32,7 +32,7 @@ window.gwire = window.gwire || {};
                 }
 
                 // Include stroke joins as getBBox() does not include strokes in every browser.
-                if (style.stroke !== "none" && !original.matches(".circuit-selection-outline, .cable-selection-outline, .cable-bend-point")) {
+                if (style.stroke !== "none" && !original.matches(".circuit-selection-outline, .cable-selection-outline, .cable-crossing-outline, .cable-bend-point")) {
                     const radius = parseFloat(style.strokeWidth) / 2;
                     const join = style.strokeLinejoin === "miter" ? parseFloat(style.strokeMiterlimit) : 1;
                     padding = Math.max(padding, radius * join + 2);
@@ -47,7 +47,7 @@ window.gwire = window.gwire || {};
                     this.replaceBackground(original, copy);
                 }
             }
-            content.querySelectorAll(".circuit-selection-outline, .cable-selection-outline, .cable-bend-point")
+            content.querySelectorAll(".circuit-selection-outline, .cable-selection-outline, .cable-crossing-outline, .cable-bend-point")
                 .forEach(element => element.remove());
 
             const svg = document.createElementNS(this.svgNamespace, "svg");

@@ -1,15 +1,21 @@
 ﻿<h1><img src="logo/gwire-logo-bg.svg" alt="Gwire logo" width="64" /> Gwire</h1>
 
-Gwire is a free, open-source editor for electric guitar and bass wiring diagrams. It runs in the browser as a .NET 10 Blazor WebAssembly app and is also available as an Electron desktop app.
+Gwire is a free, open-source editor for electric guitar and bass wiring diagrams. App is designed as web app, so it can run anywhere where can be run web assembly. That brings some technicalities, but nothing serious. It main "run home" is Github pages, but it can be ran locally: by code or see releases.
+
 
 [Open Gwire in your browser](https://meshosk.github.io/gwire/) · [Download for Windows or macOS](https://github.com/meshosk/gwire/releases) · [Read the user guide](https://github.com/meshosk/gwire/wiki)
 
 ## Features
 
-- Draw wiring diagrams with pickups, switches, pots, and other components from the [parts catalog](https://github.com/meshosk/gwire-parts-catalog), or start from an example diagram.
+- Draw wiring diagrams with pickups, switches, pots, and other components.
+- Database of parts and schemes from the [parts catalog](https://github.com/meshosk/gwire-parts-catalog), or start from an example diagram.
+- Import/export as JSON
+- Export as PDF
 - Create custom components in the part editor. Both editors support undo and redo.
 - Change switch and pot positions, trace connections, and preview which pickup coils contribute to the output.
 - Import and export parts and diagrams as JSON. Export diagrams as PDF.
+- You can see signal "spread" or "routing" for code debug. Signal routing is really simplified AC signal spreading where decibel are used for lows, mids a highs. This way you can check what each part change signal that reach jack line pin.
+- MCP server - you can use AI for creating/design parts, schemes or debug them. Warning: needs huge context window.
 
 ## Run locally
 

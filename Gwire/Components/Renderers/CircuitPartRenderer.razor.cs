@@ -124,6 +124,14 @@ public partial class CircuitPartRenderer : ComponentBase, IDisposable
         Context.ExecuteAction(new ChangeCoilColorAction(CircuitPart, coil, coil.Color, color));
     }
 
+    private Task ToggleSignal() => Context.ChangeState(state =>
+    {
+        if (!state.HiddenSignalParts.Remove(CircuitPart))
+        {
+            state.HiddenSignalParts.Add(CircuitPart);
+        }
+    });
+
 
 #region Dragging
         private void StartDrag(PointerEventArgs eventArgs)

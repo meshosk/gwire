@@ -27,99 +27,82 @@ Pipeline, all in `Gwire/Services`, called once per render by `CircuitSignalRende
 
 1. `CircuitSignalTracer.TraceWithPoints(circuit)` loops over every `CoilPair` in the circuit.
 2. `SignalNetwork(circuit, coil)` collects all `ElectricalConnection`s that have an
-   impedance and de-duplicates ideal wires. Zero-impedance connections between the two
-   terminals of *any* coil are dropped: older parts draw a coil as a wire between its
-   terminals, which would otherwise short it. The adjacency list excludes the coil itself
-   (so the coil cannot close its own path).
-3. `SignalPathFinder.FindConnections(coil, network)` finds every connection on a simple
-   path between the coil's Signal point and its Ground point (the coil's loop). No path
-   means the coil is not heard and is skipped. `SignalPathOrientation.Rank` orders the
-   loop from Signal to Ground (st-numbering).
+   impedance and de-duplicates ideal wires. Connections with no impedance (cables, wires,
+   closed contacts, and the links between a point and its `ConnectionPoints`) are `Wires`;
+   they merge their points into one node (`Nodes` maps every point to the point that
+   represents its node). Connections with an impedance are `Parts`; they connect nodes in
+   the adjacency list, which excludes the coil itself (so the coil cannot close its own path).
+3. `SignalPathFinder.FindStartPin(coil, network, outputs)` decides whether the coil is shown
+   and which pin is its start pin (rule 1); a coil with none is skipped.
+   `SignalPathFinder.FindConnections(coil, network)` finds every part on a simple path
+   between the nodes of the coil's two pins (the coil's loop), as pairs of nodes.
+   `SignalPathOrientation.Rank` orders the loop's nodes from the start pin to the other pin
+   (st-numbering).
 4. `SignalPropagation.Calculate` spreads the signal along the ranked loop (rules below)
    using each part's `GetImpedance(frequency)` for 120 Hz, 1 kHz, and 5 kHz. No system of
-   equations is solved. Points connected on one spot (a point and its `ConnectionPoints`)
-   are one node of the calculation: ranking, forks and joins work on spots, connections
-   within one spot carry nothing, and every point of a spot gets the spot's value. Otherwise
-   the 0 Ω links between the points of a spot would form loops that split branches wrongly
-   and could turn a cable backwards. It returns a `PointSignal` (role and spectrum) for every loop point
-   and a `SignalFlow` (start and end value in spreading direction, and its `SignalRole`)
-   for every loop connection.
+   equations is solved. It returns a `PointSignal` (spectrum) for every point of a loop node
+   and a `SignalFlow` (start and end value) for every loop part, oriented from the start pin
+   toward the other pin, and for every kept cable of a loop node (rule 1), oriented along the path (rule 2).
 5. `CircuitSignalTracer` turns this into `SignalTraceResult`: per-connection signals per
-   coil at both ends (`SignalConnection.Signals` at `From`, `EndSignals` at `To`, and
-   `Roles`, used for the colored ribbons) and per-point `PointSignal`s per coil (used by
-   the point inspection popup, `PointSignalModal`).
+   coil at both ends (`SignalConnection.Signals` at `From`, `EndSignals` at `To`, used for the
+   colored ribbons) and per-point `PointSignal`s per coil (used by the point inspection popup,
+   `PointSignalModal`).
 
 ### How a coil's signal spreads (required behavior)
 
-The ribbons visualize where a coil's signal goes and how each part shapes its tone. The
-signal spreads point by point, in the order it travels around the coil's loop, so it stays
-visible which part changes what. Each step divides against the impedance of the circuit
-after it, so the level of a point is the voltage the circuit leaves there (relative to the
-coil's open voltage). For loops made of series parts and branches to Ground (volume, tone,
-capacitors) this matches a full nodal calculation; only joins are approximate.
+The ribbons visualize where a coil's signal goes and how each part changes it. The signal
+spreads node by node, in the order it travels around the coil's loop, so it stays visible
+which part changes what.
 
-1. **Z_after** of a point is the impedance from it to Ground along the loop, computed
-   backwards from Ground (0): parts in series add up, parallel branches combine as
-   parallel impedances, and a branch with no impedance makes it 0.
-2. **A coil's signal starts at its Signal point (`Point1`)** at
-   Z_after / (Z_coil + Z_after) and ends at its own Ground point (`Point2`). This shows how
-   much the whole circuit loads the coil (e.g. a tone branch takes treble here). Each coil
-   uses its own Ground, also in series wiring. A coil that faces an output backwards (its
-   loop from `Point1` reaches the output's Ground before the output's Signal, e.g. the second
-   coil of a humbucker in series) is spread the other way, from `Point2` to `Point1`, with the
-   opposite sign, so the output gets the coil's real voltage and phase.
-3. **A wire or cable never changes the signal.**
-4. **A part changes the signal between its own two points** by
-   `ElectricalConnection.GetTransfer(frequency, Z_after)` = Z_after(To) / (Z_part + Z_after(To)),
-   in complex numbers. Pot segments are resistors (their share of the track), so a volume
-   pot also reacts to the load after it. A branch to Ground therefore shows its effect on
-   the part **before** the point it hangs on. The ribbon narrows along the part.
-5. **At a fork** every branch starts with the full level of its point (nothing splits).
-6. **At a join** the level is the average of the incoming branches weighted by their
-   admittance 1 / (Z_before + Z_part); if a branch has no impedance, only such branches
-   count. Z_before of the join is the parallel of those branch impedances.
-7. **Return path:** points with Z_after = 0 (wired to Ground) are the way back to the
-   coil's Ground. A part that ends there keeps its input level. The return path
-   (`SignalRole.Return`) carries what flows into it (rule 9) and is drawn with that ribbon
-   over a solid line of at least `ReturnWidth` in the coil color, so the wiring stays
-   visible; the popup labels it "Return to ground".
-8. **Dead-end branches** and dangling loops are ignored: only the coil's loop from Signal
-   to Ground is drawn. A point off Ground that is reached only from Ground (a branch that
-   only joins points of the return path, for example through a switched-off pickup) carries
-   nothing and is left out with its connections.
-9. **Output, main path and side branches.** A coil is heard only through an output: its
-   signal must pass an `OutputPair` in its loop, from the output's Signal to its Ground. A
-   coil whose loop has no output is not heard (no ribbons, like a coil without a loop). The
-   connections on the way from the Signal point to an output's Signal point (and the output
-   itself) are the main path (`SignalRole.Level`). If every way from the Signal point to an
-   output passes a point wired to Ground, nothing of the coil reaches an output and the coil
-   is not heard (no ribbons, like a coil without a loop). Every other branch hanging on a main path
-   point is a side branch (`SignalRole.Diverted`). The main path is spread **forward only**,
-   so a value changes only where something changes it, never because of what comes later
-   (rules 2, 4 and 6 above apply only without an output):
-   - each main point sees the circuit before it as a source (voltage and impedance, starting
-     with the coil) and only the main path after it (Z_main, side branches left out);
-   - a part lowers the level by Z_main(To) / (Z_part + Z_main(To)); parallel parts to the
-     same spot act as one impedance (also for the source passed on);
-   - at a point with side branches, the level drops from "without them" to "with them"; the
-     side branches take that difference (split by admittance), and the source passed on
-     includes them. A tone capacitor at the output shows its effect at the point it hangs on;
-   - joined routes combine their sources (Millman). The output gets the real level.
-   Side branches and the return path carry what flows into them, like
-   currents: a side branch starts with what it diverts, a level part that ends on Ground
-   adds its level, a fork splits by admittance (branches with no impedance share equally)
-   and a join adds up (phasors).
-10. **Display in decibels**, the scale on which the ear hears changes
-   (`SignalSpectrum.ToDecibels`). A level ribbon is full at 0 dB and empty at
-   `SignalSpectrum.SilentDecibels` (-40 dB, masked by the other bands and not heard); a side
-   branch ribbon uses the same scale for what it diverts. The popup shows dB per band
-   ("Diverted from output" for side branches, "Combined signal" only over levels); a value
-   turns red gradually from `FaintDecibels` (-30 dB) to fully red at -40 dB. Levels below `MinimumVisibleLevel` (the silent -40 dB) are not drawn, and
-   a level connection is drawn only when both of its ends are above it. Parallel parts
-   between the same two points share one ribbon: on a level it ends at the level of their end
-   point, on a side branch or the return path it carries the sum of their flows.
-   Levels can exceed 0 dB near the coil's resonance; the ribbon width is capped there.
-11. The flow animation runs in the spreading direction, from Signal toward Ground.
+1. **Through an output.** A coil is shown only if its signal goes through an output
+   (`OutputPair`). The check works on 0 Ω nodes for the current switch states and pot
+   positions. For each output separately and for each of the coil's two pins: is there a path
+   pin → … → output Signal pin (`Point1`) → through the output → output Ground pin (`Point2`)
+   → … → the coil's other pin, in which no node repeats and which does not go through the coil
+   itself (between the pins it goes only over other parts)? Exactly one pin passes: that pin is
+   the start pin, where the signal leaves the coil. No pin passes, or both pins pass: not shown.
+   With more outputs the first output (circuit order) for which exactly one pin passes decides;
+   the coil is shown if any output passes. Dead-end branches are ignored.
+   Inside a loop node only cables between its terminals (points where a loop part attaches,
+   plus the start pin in the start node and the other pin in the end node) are kept; dangling
+   cables are pruned leaf by leaf and get no signal and no ribbon.
+2. **Cables carry, parts change.** Points connected by cables or closed contacts (0 Ω) are
+   one node. A cable never changes the signal; it shows the value of its node. A coil whose
+   `Point1` and `Point2` are one node is shorted and not shown. There is no exception for
+   older parts that draw a coil as a wire between its terminals; such a coil is shorted.
+   A cable points along the path: inside a node it runs from where the signal leaves a part
+   into the node (the point-level `To` end of an incoming part, or the start pin in the start
+   node) to where it enters the next part (the point-level `From` end of an outgoing part, or
+   the other pin in the end node). For every such entry and exit of a node, each cable on the
+   shortest path between them (BFS over the node's kept cables) gets that direction; a cable
+   keeps the first direction it gets. Kept cables on no such path keep their own `From`/`To`.
+3. **Direction.** The signal always flows from the coil's start pin (rule 1) to its other
+   pin, one way. No ground. The calculation runs from the start pin; when the start pin is
+   `Point2` the sign is flipped (in addition to `Winding` × `Polarity`), so the phase stays
+   real and a coil wired in reverse gives the opposite phase.
+4. **Strength.** The value is the signal strength in dB per band (120 Hz, 1 kHz, 5 kHz),
+   relative to the coil's open voltage. 0 dB = everything the coil gives.
+5. **A part changes the signal only at its output.** Its ribbon starts with the value of
+   its input node; the change shows after it:
+   out = in × Z_after(out) ÷ (Z_part + Z_after(out)), where Z_after is the impedance from the
+   node onward to the other pin (series adds, parallel combines). The circuit before a node is its
+   source (voltage and impedance, starting with the coil).
+6. **Forks and joins.** At a fork every branch starts with the node's value. At a join the
+   incoming routes combine (Millman: weighted by their impedance).
+7. **Consumed signal.** Each part takes its share; whatever reaches the other pin is what is
+   left, usually almost nothing after the output. The way back to the coil is still drawn
+   (rule 8).
+8. **Display.** A ribbon is a solid line in the coil color; its width follows dB, averaged
+   over the spectrum: 0 dB is the normal full width, thinnest line at
+   -40 dB (`SignalSpectrum.SilentDecibels`) and below (no longer hidden). A value above 0 dB
+   is shown as it is, the ribbon gets wider, no cap. Red from -30 dB (`FaintDecibels`) to
+   -40 dB. The popup shows dB per band. Parallel parts between the same two points share one
+   ribbon; it ends at the level of their end point. Where a ribbon crosses over a ribbon drawn
+   earlier, a short white outline (`OutlineWidth`, 5 px each side) is drawn under it at the crossing
+   (`SignalPathGeometry.GetCrossings`); ribbons meeting at a point get none.
+
+The flow animation of a part runs from the start pin toward the other pin. A cable inside one
+node is animated along the path, from where the signal enters the node toward where it leaves (rule 2).
 
 `SignalSpectrum` keeps complex phasors internally so out-of-phase coils cancel when
 combined with `Combine`; `Bass`/`Mids`/`Treble` are magnitudes.

@@ -10,21 +10,26 @@ using System.Globalization;
 namespace Gwire.Components.Renderers;
 
 /// <summary>
-/// Draws a continuous bass-to-treble color ribbon for each reachable coil contribution.
+/// Draws a ribbon in the coil color for each reachable coil contribution.
 /// </summary>
 public partial class CircuitSignalRenderer : IDisposable
 {
-    private const int GradientSteps = 32;
+    // The spectrum is sampled at this many frequencies; the ribbon width is their average.
+    private const int SpectrumSamples = 32;
     private const float SignalWidth = 14;
     private const float SignalSpacing = 16;
-    // The way back to a coil's Ground is always drawn at least this wide, so the wiring stays visible.
-    private const float ReturnWidth = 4;
-    // Ribbon widths follow decibels: full at 0 dB and empty when silent, for levels and for what side branches divert.
+    // White outline on each side of a ribbon where it crosses over a ribbon drawn earlier.
+    private const float OutlineWidth = 5;
+    // The thinnest ribbon, at SilentDecibels (-40 dB) and below.
+    private const float MinimumWidth = 1;
+    // Ribbon widths follow decibels: SignalWidth at 0 dB, MinimumWidth at -40 dB and below, wider above 0 dB.
     private const double DecibelRange = -SignalSpectrum.SilentDecibels;
     // Elements whose two ends carry different levels are drawn narrowing in this many pieces.
     private const int TaperPieces = 8;
     private readonly HashSet<BaseCircuitPart> observedParts = [];
     private SignalTraceResult? trace;
+    // The hidden parts the current trace was computed with.
+    private HashSet<CircuitPart> tracedHiddenParts = [];
 
     private IReadOnlyList<SignalConnection> connections => trace?.Connections ?? [];
 
@@ -37,83 +42,108 @@ public partial class CircuitSignalRenderer : IDisposable
     [Parameter]
     public RenderFragment? ChildContent { get; set; }
 
+    /// <summary>
+    /// Traces again only when signal mode turns on, parts are added or removed, or the hidden parts change;
+    /// changes of the parts themselves (wiring, values, states, positions) come through <see cref="HandleChanged"/>.
+    /// </summary>
     protected override void OnParametersSet()
     {
         var parts = Enabled ? Context.State.Circuit.Parts.ToHashSet() : new HashSet<BaseCircuitPart>();
+        var partsChanged = false;
         foreach (var part in observedParts.Except(parts).ToArray())
         {
             part.Changed -= HandleChanged;
             observedParts.Remove(part);
+            partsChanged = true;
         }
         foreach (var part in parts.Except(observedParts))
         {
             part.Changed += HandleChanged;
             observedParts.Add(part);
+            partsChanged = true;
         }
-        trace = Enabled ? CircuitSignalTracer.TraceWithPoints(Context.State.Circuit) : null;
+
+        if (!Enabled)
+        {
+            trace = null;
+        }
+        else if (trace is null || partsChanged || !tracedHiddenParts.SetEquals(Context.State.HiddenSignalParts))
+        {
+            Retrace();
+        }
     }
 
     private void HandleChanged()
     {
-        trace = Enabled ? CircuitSignalTracer.TraceWithPoints(Context.State.Circuit) : null;
+        Retrace();
         StateHasChanged();
     }
 
-    private static float[] GetGradientWidths(SignalSpectrum spectrum)
+    private void Retrace()
     {
-        var widths = new float[GradientSteps];
-        for (var step = 0; step < GradientSteps; step++)
-        {
-            var decibels = SignalSpectrum.ToDecibels(spectrum.GetLevel((step + 0.5) / GradientSteps));
-            widths[step] = (float)(SignalWidth / GradientSteps * Math.Clamp(1 + decibels / DecibelRange, 0, 1));
-        }
-        return widths;
+        tracedHiddenParts = Context.State.HiddenSignalParts.ToHashSet();
+        trace = CircuitSignalTracer.TraceWithPoints(Context.State.Circuit, Context.State.HiddenSignalParts);
     }
 
-    private static IEnumerable<(string Path, float Width, int Step)> GetBands(
-        SignalConnection connection, CoilPair coil, float coilOffset)
+    private static float GetWidth(SignalSpectrum spectrum)
     {
-        var start = GetGradientWidths(connection.Signals[coil]);
-        var end = GetGradientWidths(connection.EndSignals[coil]);
-        var pieces = start.Zip(end).Any(widths => MathF.Abs(widths.First - widths.Second) > 0.01f) ? TaperPieces : 1;
+        var width = 0f;
+        for (var sample = 0; sample < SpectrumSamples; sample++)
+        {
+            var decibels = SignalSpectrum.ToDecibels(spectrum.GetLevel((sample + 0.5) / SpectrumSamples));
+            var position = (float)Math.Max(1 + decibels / DecibelRange, 0);
+            width += (MinimumWidth + (SignalWidth - MinimumWidth) * position) / SpectrumSamples;
+        }
+        return width;
+    }
+
+    private static IEnumerable<(string Path, float Width)> GetPieces(SignalConnection connection, CoilPair coil, float coilOffset)
+    {
+        var start = GetWidth(connection.Signals[coil]);
+        var end = GetWidth(connection.EndSignals[coil]);
+        var pieces = MathF.Abs(start - end) > 0.01f ? TaperPieces : 1;
         for (var piece = 0; piece < pieces; piece++)
         {
-            var position = (piece + 0.5f) / pieces;
-            var widths = start.Zip(end, (first, second) => first + (second - first) * position).ToArray();
-            var nextOffset = coilOffset - widths.Sum() / 2;
-            for (var step = 0; step < GradientSteps; step++)
+            var path = SignalPathGeometry.GetPath(connection.From, connection.To, coilOffset,
+                (float)piece / pieces, (piece + 1f) / pieces);
+            if (path.Length > 0)
             {
-                var offset = nextOffset + widths[step] / 2;
-                nextOffset += widths[step];
-                if (widths[step] <= 0)
-                {
-                    continue;
-                }
-                var path = SignalPathGeometry.GetPath(connection.From, connection.To, offset,
-                    (float)piece / pieces, (piece + 1f) / pieces);
-                if (path.Length > 0)
-                {
-                    yield return (path, widths[step], step);
-                }
+                yield return (path, start + (end - start) * (piece + 0.5f) / pieces);
             }
         }
     }
 
     private static float GetFlowWidth(SignalConnection connection, CoilPair coil) =>
-        (GetGradientWidths(connection.Signals[coil]).Sum() + GetGradientWidths(connection.EndSignals[coil]).Sum()) / 2;
+        (GetWidth(connection.Signals[coil]) + GetWidth(connection.EndSignals[coil])) / 2;
 
-    // Keep adjacent gradient strokes joined as their widths change.
-    private static string GradientStrokeWidth(float width) =>
-        (width + Math.Min(0.2f, width / 2)).ToString(CultureInfo.InvariantCulture);
+    /// <summary>
+    /// The center line and width of every coil's ribbon, in drawing order.
+    /// </summary>
+    private List<(SignalConnection Connection, Point[] Line, float Width)> GetLanes() =>
+        connections.SelectMany(connection => connection.Coils.Select((coil, coilIndex) => (connection,
+            SignalPathGeometry.GetPolyline(connection.From, connection.To, (coilIndex - (connection.Coils.Count - 1) / 2f) * SignalSpacing),
+            GetFlowWidth(connection, coil)))).ToList();
 
-    private static string GetGradientColor(string color, int step)
+    /// <summary>
+    /// Outline pieces where the connection's ribbons cross over ribbons drawn before them.
+    /// </summary>
+    private static IEnumerable<(string Path, float Width)> GetCrossingOutlines(
+        List<(SignalConnection Connection, Point[] Line, float Width)> lanes, SignalConnection connection)
     {
-        var position = step / (GradientSteps - 1f);
-        var darkSide = position <= 0.5f;
-        var percentage = darkSide ? 55 + position * 90 : 100 - (position - 0.5f) * 110;
-        var shade = darkSide ? "black" : "white";
-        return FormattableString.Invariant($"color-mix(in srgb, {color} {percentage}%, {shade})");
+        var first = lanes.FindIndex(lane => ReferenceEquals(lane.Connection, connection));
+        foreach (var top in lanes.Where(lane => ReferenceEquals(lane.Connection, connection)))
+        {
+            foreach (var under in lanes.Take(first))
+            {
+                foreach (var path in SignalPathGeometry.GetCrossings(top.Line, top.Width, under.Line, under.Width, OutlineWidth))
+                {
+                    yield return (path, top.Width + 2 * OutlineWidth);
+                }
+            }
+        }
     }
+
+    private static string FormatWidth(float width) => width.ToString(CultureInfo.InvariantCulture);
 
     public void Dispose()
     {

@@ -127,6 +127,11 @@ public sealed class CablePart : BaseCircuitPart
         }
     }
 
+    /// <summary>
+    /// The drawn route as straight pieces; rounded bends are approximated.
+    /// </summary>
+    public Point[] GetPolyline() => [.. GetRouteSegments().Select(segment => segment.Start), Points[1].LocalPosition];
+
     private IEnumerable<(Point Start, Point End, int InsertionIndex)> GetRouteSegments()
     {
         var previous = Points[0].LocalPosition;

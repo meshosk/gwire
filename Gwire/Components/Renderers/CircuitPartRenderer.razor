@@ -74,6 +74,12 @@
                        @bind:get="coil.Color" @bind:set="color => ChangeSignalColor(coil, color)" disabled="@Context.History.IsFrozen" />
             </label>
         }
+        @if (CircuitPart.ConnectionPairs.OfType<CoilPair>().Any())
+        {
+            <SvgContextMenuItem OnClick="() => ToggleSignal()">
+                @(Context.State.HiddenSignalParts.Contains(CircuitPart) ? "Show signal" : "Hide signal")
+            </SvgContextMenuItem>
+        }
         @foreach (var group in CircuitPart.StateGroups.Where(group => group.States.Count > 1))
         {
             <SvgContextSubmenu @key="group" Label="@group.Label" Disabled="@Context.History.IsFrozen">
