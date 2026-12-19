@@ -4,6 +4,15 @@
     @ChildContent
 </CascadingValue>
 
+@foreach (var coil in connections.SelectMany(connection => connection.Coils).Distinct())
+{
+    @foreach (var point in coil.GetPoints())
+    {
+        var position = SignalPathGeometry.GetPosition(point);
+        <circle cx="@position.X" cy="@position.Y" r="15" class="signal-coil-ring" style="stroke: @coil.Color" aria-hidden="true" />
+    }
+}
+
 @{ var lanes = GetLanes(); }
 @foreach (var connection in connections)
 {

@@ -144,7 +144,7 @@ internal static class SignalPathGeometry
         return route;
     }
 
-    private static Point GetPosition(ConnectionPoint point) => point.Owner is CircuitPart part
+    public static Point GetPosition(ConnectionPoint point) => point.Owner is CircuitPart part
         ? new Point(part.SchemePosition.X + point.LocalPosition.X, part.SchemePosition.Y + point.LocalPosition.Y)
         : point.LocalPosition;
 
