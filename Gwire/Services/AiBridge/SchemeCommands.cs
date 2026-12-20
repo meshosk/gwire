@@ -468,7 +468,7 @@ public class SchemeCommands : AiCommandsBase
 
     /// <summary>
     /// The coil signals at a spot (the point and the points connected to it, one node in the calculation), as the point
-    /// signal popup shows them; the combined signal sums only levels.
+    /// signal popup shows them.
     /// </summary>
     private object DescribeSpotSignal(SignalTraceResult trace, ConnectionPoint point)
     {
@@ -480,16 +480,14 @@ public class SchemeCommands : AiCommandsBase
             return new { reached = false };
         }
 
-        var levels = signals.Values.Where(signal => signal.Role == SignalRole.Level).Select(signal => signal.Spectrum).ToList();
         return new
         {
             reached = true,
-            combined = levels.Count == 0 ? null : DescribeSpectrum(levels.Aggregate(default(SignalSpectrum), (total, level) => total.Combine(level))),
+            combined = DescribeSpectrum(signals.Values.Aggregate(default(SignalSpectrum), (total, signal) => total.Combine(signal.Spectrum))),
             coils = signals.Select(entry => new
             {
                 index = Circuit.Parts.FindIndex(element => element is CircuitPart part && part.ConnectionPairs.Contains(entry.Key)),
                 coil = entry.Key.Name,
-                role = entry.Value.Role.ToString(),
                 spectrum = DescribeSpectrum(entry.Value.Spectrum)
             })
         };

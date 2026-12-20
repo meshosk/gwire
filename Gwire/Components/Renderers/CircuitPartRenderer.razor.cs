@@ -19,6 +19,9 @@ public partial class CircuitPartRenderer : ComponentBase, IDisposable
     private long? dragPointerId;
     private Point dragStartClient;
     protected Point dragStartPart;
+    // The markup SvgImageSource was encoded from.
+    private string? encodedSvgMarkup;
+    private string? svgImageSource;
 
 #region Injects & prams
         [Inject]
@@ -55,9 +58,23 @@ public partial class CircuitPartRenderer : ComponentBase, IDisposable
 
     private string PartTransform => FormattableString.Invariant($"translate({PartPosition.X} {PartPosition.Y})");
 
-    private string? SvgImageSource => string.IsNullOrWhiteSpace(CircuitPart.SvgMarkup)
-        ? null
-        : $"data:image/svg+xml;base64,{Convert.ToBase64String(Encoding.UTF8.GetBytes(CircuitPart.SvgMarkup))}";
+    /// <summary>
+    /// The SVG artwork as a data URL, encoded again only when <see cref="CircuitPart.SvgMarkup"/> changes, not on every render.
+    /// </summary>
+    private string? SvgImageSource
+    {
+        get
+        {
+            if (!ReferenceEquals(encodedSvgMarkup, CircuitPart.SvgMarkup))
+            {
+                encodedSvgMarkup = CircuitPart.SvgMarkup;
+                svgImageSource = string.IsNullOrWhiteSpace(encodedSvgMarkup)
+                    ? null
+                    : $"data:image/svg+xml;base64,{Convert.ToBase64String(Encoding.UTF8.GetBytes(encodedSvgMarkup))}";
+            }
+            return svgImageSource;
+        }
+    }
 
     protected virtual bool HasDragChanges => !dragStartPart.Equals(PartPosition);
 
@@ -124,6 +141,14 @@ public partial class CircuitPartRenderer : ComponentBase, IDisposable
         Context.ExecuteAction(new ChangeCoilColorAction(CircuitPart, coil, coil.Color, color));
     }
 
+    private Task ToggleSignal() => Context.ChangeState(state =>
+    {
+        if (!state.HiddenSignalParts.Remove(CircuitPart))
+        {
+            state.HiddenSignalParts.Add(CircuitPart);
+        }
+    });
+
 
 #region Dragging
         private void StartDrag(PointerEventArgs eventArgs)
@@ -150,8 +175,12 @@ public partial class CircuitPartRenderer : ComponentBase, IDisposable
             var pointer = new Point(eventArgs);
             wasDragged |= MathF.Abs(pointer.X - dragStartClient.X) > 2 ||
                 MathF.Abs(pointer.Y - dragStartClient.Y) > 2;
-            CircuitPart.MoveTo(new Point(dragStartPart.X + (pointer.X - dragStartClient.X) / Context.State.Zoom,
-                dragStartPart.Y + (pointer.Y - dragStartClient.Y) / Context.State.Zoom));
+            // A click (under 2 px) does not move the part: MoveTo notifies the part and its cables, and the signal is traced again.
+            if (wasDragged)
+            {
+                CircuitPart.MoveTo(new Point(dragStartPart.X + (pointer.X - dragStartClient.X) / Context.State.Zoom,
+                    dragStartPart.Y + (pointer.Y - dragStartClient.Y) / Context.State.Zoom));
+            }
             OnDragMoved();
         }
     private void EndDrag(PointerEventArgs eventArgs)

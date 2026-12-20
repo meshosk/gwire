@@ -7,6 +7,13 @@
     cursor: pointer;
 }
 
+.cable-crossing-outline {
+    stroke: #fff;
+    stroke-width: 14;
+    stroke-linecap: butt;
+    pointer-events: none;
+}
+
 .cable-selection-outline {
     stroke: #ffc107;
     stroke-width: 8;

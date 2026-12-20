@@ -105,6 +105,11 @@ public sealed class SchemeEditorState
     public List<ConnectionPoint> OpenSignalPopups { get; } = [];
 
     /// <summary>
+    /// Parts whose coil signals are hidden in signal mode. Not saved; cleared when a scheme is set.
+    /// </summary>
+    public HashSet<CircuitPart> HiddenSignalParts { get; } = [];
+
+    /// <summary>
     /// The name, description, and tags recorded when the scheme was created or loaded, used to detect unsaved metadata changes.
     /// </summary>
     public (string Name, string Description, string[] Tags) UnchangedSchemeDetails { get; set; } = (string.Empty, string.Empty, []);

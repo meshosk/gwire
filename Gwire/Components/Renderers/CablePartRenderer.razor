@@ -3,6 +3,10 @@
    @oncontextmenu="SelectContextTarget"
    @oncontextmenu:stopPropagation="true"
    @onclick:stopPropagation="true">
+    @foreach (var crossing in Crossings)
+    {
+        <path d="@crossing" class="cable-line cable-crossing-outline" aria-hidden="true" />
+    }
     @if (IsSelected)
     {
         <path d="@CablePath" class="cable-line cable-selection-outline" aria-hidden="true" />

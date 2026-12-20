@@ -70,6 +70,7 @@ public partial class SchemeEditorToolbar : IAsyncDisposable
     protected override void OnInitialized()
     {
         GwireParts.Changed += HandleRepositoryChanged;
+        Context.History.FrozenChanged += StateHasChanged;
         schemeSearchOptions = GwireParts.CreateSchemeSearchOptions();
     }
 
@@ -285,6 +286,7 @@ public partial class SchemeEditorToolbar : IAsyncDisposable
         disposeCancellation.Cancel();
         disposeCancellation.Dispose();
         GwireParts.Changed -= HandleRepositoryChanged;
+        Context.History.FrozenChanged -= StateHasChanged;
         await JS.InvokeVoidAsync("gwire.hidePdfExportProgress", progressModal);
     }
 }

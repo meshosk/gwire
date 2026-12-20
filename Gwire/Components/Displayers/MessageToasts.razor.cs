@@ -20,6 +20,18 @@ public partial class MessageToasts : ComponentBase, IDisposable
     {
         messages.Add(message);
         StateHasChanged();
+
+        if (message.Type != MessageType.Danger)
+        {
+            _ = CloseLaterAsync(message);
+        }
+    }
+
+    private async Task CloseLaterAsync(Message message)
+    {
+        await Task.Delay(TimeSpan.FromSeconds(15));
+        messages.Remove(message);
+        StateHasChanged();
     }
 
     private void Dismiss(Message message)

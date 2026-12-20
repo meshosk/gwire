@@ -12,6 +12,7 @@ public sealed partial class UndoRedoService
         private readonly UndoRedoService service;
         private readonly string historyId;
         private Action? changed;
+        private Action? frozenChanged;
 
         internal UndoRedoHistoryWrapper(UndoRedoService service, string historyId)
         {
@@ -44,6 +45,29 @@ public sealed partial class UndoRedoService
             }
         }
 
+        /// <summary>
+        /// Raised by <see cref="Freeze"/> and <see cref="Unfreeze"/>, which do not raise <see cref="Changed"/>.
+        /// </summary>
+        public event Action? FrozenChanged
+        {
+            add
+            {
+                if (frozenChanged is null)
+                {
+                    service.FrozenChanged += HandleFrozenChanged;
+                }
+                frozenChanged += value;
+            }
+            remove
+            {
+                frozenChanged -= value;
+                if (frozenChanged is null)
+                {
+                    service.FrozenChanged -= HandleFrozenChanged;
+                }
+            }
+        }
+
         public void addRedoAction(IUndoableAction action) => service.addRedoAction(historyId, action);
         public void Undo() => service.Undo(historyId);
         public void Redo() => service.Redo(historyId);
@@ -56,6 +80,14 @@ public sealed partial class UndoRedoService
             if (changedHistoryId == historyId)
             {
                 changed?.Invoke();
+            }
+        }
+
+        private void HandleFrozenChanged(string changedHistoryId)
+        {
+            if (changedHistoryId == historyId)
+            {
+                frozenChanged?.Invoke();
             }
         }
     }

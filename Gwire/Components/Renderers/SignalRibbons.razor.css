@@ -5,11 +5,30 @@
     pointer-events: none;
 }
 
+.signal-coil-ring {
+    fill: none;
+    stroke-width: 8;
+    pointer-events: none;
+}
+
+.signal-band-outline {
+    stroke: #fff;
+    stroke-linecap: butt;
+}
+
 .signal-flow {
     stroke: #fff;
     opacity: .55;
     stroke-dasharray: 8 92;
     animation: signal-flow 1.8s linear infinite;
+}
+
+.signal-flow-silent {
+    stroke: #000;
+    stroke-width: 3px;
+    opacity: .85;
+    stroke-dasharray: 0 10;
+    animation-duration: 3.67s;
 }
 
 .signal-flow-reversed {

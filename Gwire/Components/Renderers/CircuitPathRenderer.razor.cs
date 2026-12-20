@@ -174,6 +174,8 @@ public partial class CircuitPathRenderer : IDisposable
     private static string GetInvertedColor(string color) =>
         $"#{(Convert.ToInt32(color[1..], 16) ^ 0xFFFFFF):X6}";
 
+    protected override void OnInitialized() => Context.History.FrozenChanged += StateHasChanged;
+
     protected override void OnParametersSet()
     {
         var parts = Context.State.Circuit.Parts.Concat(Context.State.SourceGroundPairs
@@ -190,10 +192,18 @@ public partial class CircuitPathRenderer : IDisposable
         }
     }
 
-    private void HandleChanged() => StateHasChanged();
+    // While the history is frozen the paths are hidden; they are drawn again when it unfreezes.
+    private void HandleChanged()
+    {
+        if (!Context.History.IsFrozen)
+        {
+            StateHasChanged();
+        }
+    }
 
     public void Dispose()
     {
+        Context.History.FrozenChanged -= StateHasChanged;
         foreach (var part in observedParts)
         {
             part.Changed -= HandleChanged;
