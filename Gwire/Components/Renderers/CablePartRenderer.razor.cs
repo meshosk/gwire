@@ -36,10 +36,20 @@ public partial class CablePartRenderer : IDisposable
     /// <summary>
     /// Outline pieces where this cable crosses over cables drawn before it (the selected cable is drawn last).
     /// </summary>
-    private IEnumerable<string> Crossings => Context.State.Circuit.Parts.OfType<CablePart>()
-        .OrderBy(cable => ReferenceEquals(cable, Context.State.SelectedPart))
-        .TakeWhile(cable => !ReferenceEquals(cable, CablePart))
-        .SelectMany(cable => SignalPathGeometry.GetCrossings(CablePart.GetPolyline(), CableWidth, cable.GetPolyline(), CableWidth, OutlineWidth));
+    private IEnumerable<string> Crossings
+    {
+        get
+        {
+            var line = CablePart.GetPolyline();
+            var bounds = SignalPathGeometry.GetBounds(line);
+            return Context.State.Circuit.Parts.OfType<CablePart>()
+                .OrderBy(cable => ReferenceEquals(cable, Context.State.SelectedPart))
+                .TakeWhile(cable => !ReferenceEquals(cable, CablePart))
+                .Select(cable => cable.GetPolyline())
+                .Where(under => SignalPathGeometry.Overlap(bounds, SignalPathGeometry.GetBounds(under)))
+                .SelectMany(under => SignalPathGeometry.GetCrossings(line, CableWidth, under, CableWidth, OutlineWidth));
+        }
+    }
 
     private Task SelectContextTarget() => Context.History.IsFrozen || IsSelected
         ? Task.CompletedTask

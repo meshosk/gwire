@@ -115,6 +115,29 @@ internal static class SignalPathGeometry
         }
     }
 
+    /// <summary>
+    /// The smallest box around the line. Callers compute it once per line and skip pairs that do not <see cref="Overlap"/>
+    /// before <see cref="GetCrossings"/>, which tests every pair of segments.
+    /// </summary>
+    public static (Point Min, Point Max) GetBounds(Point[] line)
+    {
+        var (minX, minY, maxX, maxY) = (float.MaxValue, float.MaxValue, float.MinValue, float.MinValue);
+        foreach (var point in line)
+        {
+            minX = MathF.Min(minX, point.X);
+            minY = MathF.Min(minY, point.Y);
+            maxX = MathF.Max(maxX, point.X);
+            maxY = MathF.Max(maxY, point.Y);
+        }
+        return (new Point(minX, minY), new Point(maxX, maxY));
+    }
+
+    /// <summary>
+    /// Lines whose bounding boxes do not overlap cannot cross.
+    /// </summary>
+    public static bool Overlap((Point Min, Point Max) first, (Point Min, Point Max) second) =>
+        first.Min.X <= second.Max.X && second.Min.X <= first.Max.X && first.Min.Y <= second.Max.Y && second.Min.Y <= first.Max.Y;
+
     private static List<(Point Position, bool IsRounded)> GetRoute(ConnectionPoint from, ConnectionPoint to)
     {
         List<(Point Position, bool IsRounded)> route;

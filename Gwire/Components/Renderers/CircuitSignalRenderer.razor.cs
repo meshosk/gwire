@@ -17,6 +17,8 @@ public partial class CircuitSignalRenderer : IDisposable
     private SignalTraceResult? trace;
     // The hidden parts the current trace was computed with.
     private HashSet<CircuitPart> tracedHiddenParts = [];
+    // A part changed while the history was frozen; traced again when it unfreezes.
+    private bool traceIsStale;
 
     [CascadingParameter]
     private CascadingSchemeEditorContext Context { get; set; } = default!;
@@ -31,6 +33,8 @@ public partial class CircuitSignalRenderer : IDisposable
     /// Traces again only when signal mode turns on, parts are added or removed, or the hidden parts change;
     /// changes of the parts themselves (wiring, values, states, positions) come through <see cref="HandleChanged"/>.
     /// </summary>
+    protected override void OnInitialized() => Context.History.FrozenChanged += HandleFrozenChanged;
+
     protected override void OnParametersSet()
     {
         var parts = Enabled ? Context.State.Circuit.Parts.ToHashSet() : new HashSet<BaseCircuitPart>();
@@ -58,20 +62,40 @@ public partial class CircuitSignalRenderer : IDisposable
         }
     }
 
+    /// <summary>
+    /// While the history is frozen (dragging, dialogs) the ribbons are hidden, so a change only marks the trace as stale.
+    /// </summary>
     private void HandleChanged()
     {
+        if (Context.History.IsFrozen)
+        {
+            traceIsStale = true;
+            return;
+        }
+
         Retrace();
         StateHasChanged();
     }
 
+    private void HandleFrozenChanged()
+    {
+        if (traceIsStale && !Context.History.IsFrozen && Enabled)
+        {
+            Retrace();
+            StateHasChanged();
+        }
+    }
+
     private void Retrace()
     {
+        traceIsStale = false;
         tracedHiddenParts = Context.State.HiddenSignalParts.ToHashSet();
         trace = CircuitSignalTracer.TraceWithPoints(Context.State.Circuit, Context.State.HiddenSignalParts);
     }
 
     public void Dispose()
     {
+        Context.History.FrozenChanged -= HandleFrozenChanged;
         foreach (var part in observedParts)
         {
             part.Changed -= HandleChanged;

@@ -1,6 +1,7 @@
 using Gwire.Models;
 using Gwire.Models.Pairs;
 using Gwire.Models.Signal;
+using Gwire.Pages;
 using Microsoft.AspNetCore.Components;
 using System.Globalization;
 
@@ -8,11 +9,15 @@ namespace Gwire.Components.Renderers;
 
 /// <summary>
 /// Draws a ribbon in the coil color for each reachable coil contribution and a ring around the pins of every shown coil.
-/// Renders only when it gets a new <see cref="Trace"/>: the parent re-renders on every selection or view change, and
-/// Blazor re-renders a child with an object parameter each time, although the ribbons are the same.
+/// Renders only when it gets a new <see cref="Trace"/> or the history freezes or unfreezes (hidden while frozen): the parent
+/// re-renders on every selection or view change, and Blazor re-renders a child with an object parameter each time,
+/// although the ribbons are the same.
 /// </summary>
-public partial class SignalRibbons
+public partial class SignalRibbons : IDisposable
 {
+    [CascadingParameter]
+    private CascadingSchemeEditorContext Context { get; set; } = default!;
+
     [Parameter, EditorRequired]
     public SignalTraceResult Trace { get; set; } = default!;
 
@@ -30,12 +35,22 @@ public partial class SignalRibbons
     private const double DecibelRange = -SignalSpectrum.SilentDecibels;
     // Elements whose two ends carry different levels are drawn narrowing in this many pieces.
     private const int TaperPieces = 8;
-    // The trace drawn by the last render.
+    // The trace and the frozen state of the last render.
     private SignalTraceResult? renderedTrace;
+    private bool renderedFrozen;
 
-    protected override bool ShouldRender() => !ReferenceEquals(Trace, renderedTrace);
+    protected override void OnInitialized() => Context.History.FrozenChanged += StateHasChanged;
 
-    protected override void OnAfterRender(bool firstRender) => renderedTrace = Trace;
+    // Blazor calls ShouldRender already in StateHasChanged, before a new Trace may arrive, so the drawn state is
+    // remembered by the render itself (RememberRenderedState at the start of the markup).
+    protected override bool ShouldRender() =>
+        !ReferenceEquals(Trace, renderedTrace) || renderedFrozen != Context.History.IsFrozen;
+
+    private void RememberRenderedState()
+    {
+        renderedTrace = Trace;
+        renderedFrozen = Context.History.IsFrozen;
+    }
 
     private static float GetWidth(SignalSpectrum spectrum)
     {
@@ -85,23 +100,25 @@ public partial class SignalRibbons
         : (GetWidth(connection.Signals[coil]) + GetWidth(connection.EndSignals[coil])) / 2;
 
     /// <summary>
-    /// The center line and width of every coil's ribbon, in drawing order.
+    /// The center line, its bounding box and the width of every coil's ribbon, in drawing order.
     /// </summary>
-    private List<(SignalConnection Connection, Point[] Line, float Width)> GetLanes() =>
-        Trace.Connections.SelectMany(connection => connection.Coils.Select((coil, coilIndex) => (connection,
-            SignalPathGeometry.GetPolyline(connection.From, connection.To, (coilIndex - (connection.Coils.Count - 1) / 2f) * SignalSpacing),
-            GetFlowWidth(connection, coil)))).ToList();
+    private List<(SignalConnection Connection, Point[] Line, (Point Min, Point Max) Bounds, float Width)> GetLanes() =>
+        Trace.Connections.SelectMany(connection => connection.Coils.Select((coil, coilIndex) =>
+        {
+            var line = SignalPathGeometry.GetPolyline(connection.From, connection.To, (coilIndex - (connection.Coils.Count - 1) / 2f) * SignalSpacing);
+            return (connection, line, SignalPathGeometry.GetBounds(line), GetFlowWidth(connection, coil));
+        })).ToList();
 
     /// <summary>
     /// Outline pieces where the connection's ribbons cross over ribbons drawn before them.
     /// </summary>
     private static IEnumerable<(string Path, float Width)> GetCrossingOutlines(
-        List<(SignalConnection Connection, Point[] Line, float Width)> lanes, SignalConnection connection)
+        List<(SignalConnection Connection, Point[] Line, (Point Min, Point Max) Bounds, float Width)> lanes, SignalConnection connection)
     {
         var first = lanes.FindIndex(lane => ReferenceEquals(lane.Connection, connection));
         foreach (var top in lanes.Where(lane => ReferenceEquals(lane.Connection, connection)))
         {
-            foreach (var under in lanes.Take(first))
+            foreach (var under in lanes.Take(first).Where(under => SignalPathGeometry.Overlap(top.Bounds, under.Bounds)))
             {
                 foreach (var path in SignalPathGeometry.GetCrossings(top.Line, top.Width, under.Line, under.Width, OutlineWidth))
                 {
@@ -112,4 +129,6 @@ public partial class SignalRibbons
     }
 
     private static string FormatWidth(float width) => width.ToString(CultureInfo.InvariantCulture);
+
+    public void Dispose() => Context.History.FrozenChanged -= StateHasChanged;
 }

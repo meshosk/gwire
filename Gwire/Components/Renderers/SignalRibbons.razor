@@ -1,41 +1,46 @@
-@foreach (var coil in Trace.Connections.SelectMany(connection => connection.Coils).Distinct())
+@{ RememberRenderedState(); }
+@* Hidden while the history is frozen (dragging, dialogs); drawn again after. *@
+@if (!Context.History.IsFrozen)
 {
-    @foreach (var point in coil.GetPoints())
+    @foreach (var coil in Trace.Connections.SelectMany(connection => connection.Coils).Distinct())
     {
-        var position = SignalPathGeometry.GetPosition(point);
-        <circle cx="@position.X" cy="@position.Y" r="15" class="signal-coil-ring" style="stroke: @coil.Color" aria-hidden="true" />
-    }
-}
-
-@{ var lanes = GetLanes(); }
-@foreach (var connection in Trace.Connections)
-{
-    var coils = connection.Coils;
-    @foreach (var outline in GetCrossingOutlines(lanes, connection))
-    {
-        <path d="@outline.Path" class="signal-band signal-band-outline" stroke-width="@FormatWidth(outline.Width)" aria-hidden="true" />
-    }
-    @for (var coilIndex = 0; coilIndex < coils.Count; coilIndex++)
-    {
-        var coil = coils[coilIndex];
-        var flowClass = connection.ReverseFlow.Contains(coil) ? "signal-flow signal-flow-reversed" : "signal-flow";
-        if (IsSilent(connection, coil))
+        @foreach (var point in coil.GetPoints())
         {
-            flowClass += " signal-flow-silent";
+            var position = SignalPathGeometry.GetPosition(point);
+            <circle cx="@position.X" cy="@position.Y" r="15" class="signal-coil-ring" style="stroke: @coil.Color" aria-hidden="true" />
         }
-        var coilOffset = (coilIndex - (coils.Count - 1) / 2f) * SignalSpacing;
-        var signalWidth = GetFlowWidth(connection, coil);
-        <g aria-label="@($"{coil.Name}: signal")">
-            @{ var flowPath = SignalPathGeometry.GetPath(connection.From, connection.To, coilOffset); }
-            @foreach (var piece in GetPieces(connection, coil, coilOffset))
+    }
+
+    var lanes = GetLanes();
+    @foreach (var connection in Trace.Connections)
+    {
+        var coils = connection.Coils;
+        @foreach (var outline in GetCrossingOutlines(lanes, connection))
+        {
+            <path d="@outline.Path" class="signal-band signal-band-outline" stroke-width="@FormatWidth(outline.Width)" aria-hidden="true" />
+        }
+        @for (var coilIndex = 0; coilIndex < coils.Count; coilIndex++)
+        {
+            var coil = coils[coilIndex];
+            var flowClass = connection.ReverseFlow.Contains(coil) ? "signal-flow signal-flow-reversed" : "signal-flow";
+            if (IsSilent(connection, coil))
             {
-                <path d="@piece.Path" class="signal-band" stroke-width="@FormatWidth(piece.Width)" style="stroke: @coil.Color" />
+                flowClass += " signal-flow-silent";
             }
-            @if (flowPath.Length > 0 && signalWidth > 0)
-            {
-                <path d="@flowPath" class="signal-band @flowClass" stroke-width="@FormatWidth(signalWidth)"
-                      aria-hidden="true" />
-            }
-        </g>
+            var coilOffset = (coilIndex - (coils.Count - 1) / 2f) * SignalSpacing;
+            var signalWidth = GetFlowWidth(connection, coil);
+            <g aria-label="@($"{coil.Name}: signal")">
+                @{ var flowPath = SignalPathGeometry.GetPath(connection.From, connection.To, coilOffset); }
+                @foreach (var piece in GetPieces(connection, coil, coilOffset))
+                {
+                    <path d="@piece.Path" class="signal-band" stroke-width="@FormatWidth(piece.Width)" style="stroke: @coil.Color" />
+                }
+                @if (flowPath.Length > 0 && signalWidth > 0)
+                {
+                    <path d="@flowPath" class="signal-band @flowClass" stroke-width="@FormatWidth(signalWidth)"
+                          aria-hidden="true" />
+                }
+            </g>
+        }
     }
 }

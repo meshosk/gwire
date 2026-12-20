@@ -1,27 +1,31 @@
-@foreach (var pair in Context.State.SourceGroundPairs)
+@* Hidden while the history is frozen (dragging, dialogs); drawn again after. *@
+@if (!Context.History.IsFrozen)
 {
-    <g @key="pair" stroke="@pair.LineColor" aria-label="Connections reachable from power source">
-        @foreach (var points in GetPathPoints(pair))
-        {
-            <path d="@points" class="circuit-path" />
-        }
-    </g>
-}
-
-@foreach (var pair in Context.State.SourceGroundPairs)
-{
-    var paths = GetShortCircuitPathPoints(pair);
-    @if (paths.Count > 0)
+    @foreach (var pair in Context.State.SourceGroundPairs)
     {
-        <g @key="pair.Ground" aria-hidden="true">
-            @foreach (var points in paths)
+        <g @key="pair" stroke="@pair.LineColor" aria-label="Connections reachable from power source">
+            @foreach (var points in GetPathPoints(pair))
             {
-                <path d="@points" stroke="@pair.LineColor" class="circuit-path circuit-short-outline" />
-            }
-            @foreach (var points in paths)
-            {
-                <path d="@points" stroke="@GetInvertedColor(pair.LineColor)" class="circuit-path" />
+                <path d="@points" class="circuit-path" />
             }
         </g>
+    }
+
+    @foreach (var pair in Context.State.SourceGroundPairs)
+    {
+        var paths = GetShortCircuitPathPoints(pair);
+        @if (paths.Count > 0)
+        {
+            <g @key="pair.Ground" aria-hidden="true">
+                @foreach (var points in paths)
+                {
+                    <path d="@points" stroke="@pair.LineColor" class="circuit-path circuit-short-outline" />
+                }
+                @foreach (var points in paths)
+                {
+                    <path d="@points" stroke="@GetInvertedColor(pair.LineColor)" class="circuit-path" />
+                }
+            </g>
+        }
     }
 }
