@@ -16,6 +16,9 @@ public sealed partial class UndoRedoService
 
     private event Action<string>? Changed;
 
+    // Separate from Changed: freezing changes only what the toolbar enables, so the page does not re-render on every drag or click.
+    private event Action<string>? FrozenChanged;
+
     public UndoRedoHistoryWrapper getHistory(string historyId)
     {
         var state = GetState(historyId);
@@ -103,7 +106,7 @@ public sealed partial class UndoRedoService
     private void Freeze(string historyId)
     {
         GetState(historyId).FreezeCount++;
-        Changed?.Invoke(historyId);
+        FrozenChanged?.Invoke(historyId);
     }
 
     private void Unfreeze(string historyId)
@@ -112,7 +115,7 @@ public sealed partial class UndoRedoService
         if (state.FreezeCount > 0)
         {
             state.FreezeCount--;
-            Changed?.Invoke(historyId);
+            FrozenChanged?.Invoke(historyId);
         }
     }
 
