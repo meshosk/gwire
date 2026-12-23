@@ -21,7 +21,7 @@ AI client ──HTTP (MCP) http://127.0.0.1:5190/mcp──> Gwire.Mcp ──ws:/
   `[app:model][command] parameters` (category `Gwire.Mcp.Tools`), and failures as warnings. The app is
   `ClientInfo.Name` from the MCP handshake; MCP does not send the model, so it is `unknown`.
 - `GwireAppConnection`: one app connection at a time (a new one replaces the old one), origin check,
-  request/response matching by id, 3-minute timeout (long enough for a confirmation in the app). The app
+  request/response matching by id, 3-minute timeout. The app
   connection also ends on `IHostApplicationLifetime.ApplicationStopping`; otherwise the server would wait for
   it and not exit.
 - `CommonTools` (tools for both schemes and parts), `PartTools` (catalog parts), and `SchemeTools` (the open
@@ -70,8 +70,13 @@ need, so they are not registered.
   `EditorStateService.SchemeEditor` and scheme history, because the page may not be open.
 - `connect` behaves like adding a cable and dragging both ends: `AddPartAction.CreateCable`, then a
   `MoveCablePointAction` per end (and `ChangeCableColorAction`), each its own history entry.
-- `new_scheme` uses `CascadingSchemeEditorContext.SetCircuit` (shared with the toolbar) and asks the
-  user through `ConfirmationService` when `HasUnsavedChanges`.
+- `new_scheme` and `import_scheme` use `CascadingSchemeEditorContext.SetCircuit` (shared with the toolbar). When
+  `HasUnsavedChanges`, they show a confirmation through `ConfirmationService` and return `confirmationShown` without
+  waiting, because the bridge executes one request at a time. The AI answers with `answer_confirmation` (`yes`/`no`,
+  `ConfirmationService.AnswerAsync`), after asking the user unless all the changes are its own; the app cannot tell whose
+  they are. The user can also click; `answer_confirmation` then returns the user's answer. While the confirmation is
+  open, `AiBridgeService` refuses all other commands. If the user has another confirmation open (`IsShown`), the
+  command fails, so the AI cannot answer the user's own dialog.
 - Scheme elements are addressed by their index in `Circuit.Parts`, because copies of a catalog part
   share one `CircuitPart.Id`. Pins by label, or `#index` when the label is empty or not unique.
 - Catalog parts are addressed by `catalogIndex` (position in `GwirePartsService.Parts`, like the Add
@@ -92,7 +97,7 @@ need, so they are not registered.
 | --- | --- | --- |
 | Common | `CommonTools` | `list_tags`, `move_file_to` |
 | Catalog | `PartTools` | `search_parts`, `get_part`, `create_part`, `update_part`, `set_part_svg`, `get_svg_info`, `export_part` |
-| Scheme | `SchemeTools` | `get_scheme`, `new_scheme`, `set_scheme_details`, `add_part`, `move_part`, `remove_element`, `replace_part`, `get_cable_route`, `set_cable_route`, `connect`, `attach_cable`, `set_part_state`, `set_pot_position`, `set_part_value`, `export_scheme` |
+| Scheme | `SchemeTools` | `get_scheme`, `new_scheme`, `answer_confirmation`, `set_scheme_details`, `add_part`, `move_part`, `remove_element`, `replace_part`, `get_cable_route`, `set_cable_route`, `connect`, `attach_cable`, `set_part_state`, `set_pot_position`, `set_part_value`, `export_scheme` |
 | Testing | `SchemeTools` | `trace_path`, `get_signal`, `get_point_signal`, `check_scheme` |
 | Repo (optional) | `RepoTools` | `repo_find_tags`, `repo_add_tags`, `repo_remove_tags`, `repo_rename_tag`, `repo_rebuild_indexes`, `repo_list_files`, `repo_load_part`, `repo_load_scheme`, `repo_save_part`, `repo_save_scheme` |
 

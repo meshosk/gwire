@@ -79,7 +79,7 @@ public partial class RepoTools(GwireAppConnection app, IConfiguration configurat
         await app.CallAsync("import_part", new { content = await ReadAsync("parts", file, cancellationToken) }, cancellationToken);
 
     [McpServerTool(Name = "repo_load_scheme", Destructive = true),
-     Description("Opens a scheme file from the schemes directory of the repo (the local clone of the parts repository) in the scheme editor, like importing its JSON. If the open scheme has unsaved changes, the user is asked to confirm in the app. Use it for local changes not yet in the catalog.")]
+     Description("Opens a scheme file from the schemes directory of the repo (the local clone of the parts repository) in the scheme editor, like importing its JSON. If the open scheme has unsaved changes, the app shows a confirmation and the scheme is replaced only after it is answered; see answer_confirmation. Use it for local changes not yet in the catalog.")]
     public async Task<string> LoadSchemeFromCatalog(
         [Description("File name in the schemes directory, as repo_list_files returns it.")] string file,
         CancellationToken cancellationToken) =>

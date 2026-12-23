@@ -25,7 +25,7 @@ public class AiBridgeService
 
     /// <summary>
     /// Raised after each command, so the scheme editor re-renders also for changes that are not recorded in the history
-    /// (scheme details).
+    /// (scheme details), and after the scheme was replaced by a confirmation the user answered.
     /// </summary>
     public event Action? CommandExecuted;
 
@@ -58,6 +58,7 @@ public class AiBridgeService
         commonCommands = new CommonCommands(parts);
         partCommands = new PartCommands(parts);
         schemeCommands = new SchemeCommands(editorState, undoRedo, parts, confirmation);
+        schemeCommands.SchemeReplaced += () => CommandExecuted?.Invoke();
         // A tool name registered twice throws here.
         commands = new AiCommandsBase[] { commonCommands, partCommands, schemeCommands }
             .SelectMany(commandClass => commandClass.Commands)
@@ -193,9 +194,18 @@ public class AiBridgeService
     /// Executes one tool with its JSON arguments in the command class it belongs to and returns the result to serialize.
     /// </summary>
     /// <exception cref="AiBridgeException">The tool is unknown, the arguments are invalid, or the command cannot be done now.</exception>
-    private Task<object?> ExecuteAsync(string tool, JsonElement args) => commands.TryGetValue(tool, out var execute)
-        ? execute(args)
-        : throw new AiBridgeException($"Unknown tool '{tool}'.");
+    private Task<object?> ExecuteAsync(string tool, JsonElement args)
+    {
+        if (!commands.TryGetValue(tool, out var execute))
+        {
+            throw new AiBridgeException($"Unknown tool '{tool}'.");
+        }
+        if (schemeCommands.IsConfirmationPending && tool != "answer_confirmation")
+        {
+            throw new AiBridgeException("The app shows a confirmation about unsaved changes. Answer it with answer_confirmation first.");
+        }
+        return execute(args);
+    }
 
     /// <summary>
     /// Sets the connection status and raises <see cref="ConnectionStatusChanged"/> when it changed.

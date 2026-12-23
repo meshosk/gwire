@@ -24,6 +24,16 @@ namespace Gwire.Services.AiBridge;
 public class SchemeCommands : AiCommandsBase
 {
     /// <summary>
+    /// Whether a confirmation shown by new_scheme or import_scheme waits for an answer.
+    /// </summary>
+    public bool IsConfirmationPending => schemeReplacement is { IsCompleted: false };
+
+    /// <summary>
+    /// Raised when the scheme was replaced after a confirmation, which can be outside a command (the user clicked).
+    /// </summary>
+    public event Action? SchemeReplaced;
+
+    /// <summary>
     /// The scheme editor's context over the same state and history the page uses; created here because the page may
     /// not be open. It has no page to re-render; <see cref="AiBridgeService.CommandExecuted"/> does that.
     /// </summary>
@@ -39,6 +49,11 @@ public class SchemeCommands : AiCommandsBase
     private readonly ConfirmationService confirmation;
 
     private CascadingSchemeEditorContext? scheme;
+
+    /// <summary>
+    /// The last replacement that needed a confirmation, until answer_confirmation returns its answer.
+    /// </summary>
+    private Task<ConfirmationResult>? schemeReplacement;
 
     /// <summary>
     /// Registers the scheme and testing tools.
@@ -72,6 +87,7 @@ public class SchemeCommands : AiCommandsBase
         Command("set_part_value", args => SetPartValue(RequiredInt(args, "index"), OptionalString(args, "value") ?? string.Empty));
         AsyncCommand("export_scheme", _ => ExportSchemeAsync());
         AsyncCommand("import_scheme", args => ImportSchemeAsync(RequiredString(args, "content")));
+        AsyncCommand("answer_confirmation", args => AnswerConfirmationAsync(RequiredString(args, "answer")));
         Command("trace_path", args => TracePath(RequiredInt(args, "fromIndex"), RequiredString(args, "fromPin"),
             RequiredInt(args, "toIndex"), RequiredString(args, "toPin")));
         Command("get_signal", _ => GetSignal());
@@ -124,20 +140,18 @@ public class SchemeCommands : AiCommandsBase
     };
 
     /// <summary>
-    /// new_scheme: replaces the scheme with a new empty one; asks the user first when the scheme has unsaved changes.
+    /// new_scheme: replaces the scheme with a new empty one; shows a confirmation first when the scheme has unsaved changes.
     /// </summary>
-    /// <exception cref="AiBridgeException">The user kept the scheme, a tag is unknown, or the editor is busy.</exception>
+    /// <exception cref="AiBridgeException">A tag is unknown, the editor is busy, or another confirmation is open.</exception>
     private async Task<object> NewSchemeAsync(string? name, string? description, List<string>? tags)
     {
         ValidateTags(tags);
-        await ConfirmReplaceSchemeAsync("start a new scheme");
-        await Scheme.SetCircuit(new Circuit
+        return await ReplaceSchemeAsync("start a new scheme", new Circuit
         {
             Name = name ?? string.Empty,
             Description = description ?? string.Empty,
             Tags = tags ?? []
-        }, null);
-        return new { };
+        });
     }
 
     /// <summary>Like the details panel, not recorded in the history.</summary>
@@ -155,36 +169,86 @@ public class SchemeCommands : AiCommandsBase
     }
 
     /// <summary>
-    /// import_scheme: reads scheme JSON like the scheme editor's import and opens it; asks the user first when the
-    /// scheme has unsaved changes.
+    /// import_scheme: reads scheme JSON like the scheme editor's import and opens it; shows a confirmation first
+    /// when the scheme has unsaved changes.
     /// </summary>
     /// <exception cref="InvalidDataException">The JSON is not a valid scheme.</exception>
-    /// <exception cref="AiBridgeException">The user kept the scheme or the editor is busy.</exception>
+    /// <exception cref="AiBridgeException">The editor is busy or another confirmation is open.</exception>
     private async Task<object> ImportSchemeAsync(string content)
     {
         await using var stream = new MemoryStream(Encoding.UTF8.GetBytes(content));
         var circuit = await ObjectJsonSerializer.ImportAsync<Circuit>(stream);
-        await ConfirmReplaceSchemeAsync("open a scheme from the repo");
-        await Scheme.SetCircuit(circuit, null);
-        return new { };
+        return await ReplaceSchemeAsync("open a scheme from the repo", circuit);
     }
 
     /// <summary>
-    /// Checks that the open scheme may be replaced: the editor is not busy, and the user agrees to discard unsaved
-    /// changes.
+    /// Replaces the open scheme. When it has unsaved changes, shows a confirmation and returns without waiting for the
+    /// answer; the scheme is replaced after the user or the AI (answer_confirmation) answers yes.
     /// </summary>
     /// <param name="action">What the AI wants to do, for the confirmation text.</param>
-    /// <exception cref="AiBridgeException">The user kept the scheme or the editor is busy.</exception>
-    private async Task ConfirmReplaceSchemeAsync(string action)
+    /// <exception cref="AiBridgeException">The editor is busy or another confirmation is open.</exception>
+    private async Task<object> ReplaceSchemeAsync(string action, Circuit circuit)
     {
         EnsureNotFrozen();
-        if (Scheme.HasUnsavedChanges && await confirmation.ShowAsync("Unsaved changes",
-                $"The AI wants to {action}. This scheme has unsaved changes. Do you want to discard them?")
-            != ConfirmationResult.YES)
+        if (!Scheme.HasUnsavedChanges)
         {
-            throw new AiBridgeException("The user kept the current scheme, which has unsaved changes.");
+            await Scheme.SetCircuit(circuit, null);
+            return new { };
         }
-        EnsureNotFrozen();
+        if (confirmation.IsShown)
+        {
+            throw new AiBridgeException("The user has another confirmation open in the app. Ask the user to answer it, then try again.");
+        }
+
+        schemeReplacement = ReplaceSchemeAfterConfirmationAsync(action, circuit);
+        return new
+        {
+            confirmationShown = true,
+            message = "The scheme was not replaced yet: it has unsaved changes and the app shows a confirmation whether to "
+                + "discard them. If you made all the changes yourself, answer it with answer_confirmation. If the user made "
+                + "some of them or you are not sure, ask the user first. Other tools are refused until it is answered."
+        };
+    }
+
+    /// <summary>
+    /// Shows the confirmation, waits for the answer, and replaces the scheme when it is yes.
+    /// </summary>
+    /// <exception cref="AiBridgeException">The editor is busy.</exception>
+    private async Task<ConfirmationResult> ReplaceSchemeAfterConfirmationAsync(string action, Circuit circuit)
+    {
+        var result = await confirmation.ShowAsync("Unsaved changes",
+            $"The AI wants to {action}. This scheme has unsaved changes. Do you want to discard them?");
+        if (result == ConfirmationResult.YES)
+        {
+            EnsureNotFrozen();
+            await Scheme.SetCircuit(circuit, null);
+            SchemeReplaced?.Invoke();
+        }
+        return result;
+    }
+
+    /// <summary>
+    /// answer_confirmation: closes the confirmation shown by new_scheme or import_scheme with yes or no. When the user
+    /// already answered it in the app, returns the user's answer.
+    /// </summary>
+    /// <exception cref="AiBridgeException">The answer is not yes or no, no confirmation was shown, or the editor is busy.</exception>
+    private async Task<object> AnswerConfirmationAsync(string answer)
+    {
+        var result = answer switch
+        {
+            "yes" => ConfirmationResult.YES,
+            "no" => ConfirmationResult.NO,
+            _ => throw new AiBridgeException($"Unknown answer '{answer}'. Use yes or no.")
+        };
+        var replacement = schemeReplacement ?? throw new AiBridgeException("No confirmation is waiting for an answer.");
+        if (!replacement.IsCompleted)
+        {
+            await confirmation.AnswerAsync(result);
+        }
+
+        schemeReplacement = null;
+        var replaced = await replacement == ConfirmationResult.YES;
+        return new { answer = replaced ? "yes" : "no", schemeReplaced = replaced };
     }
 
     /// <summary>

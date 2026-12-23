@@ -89,7 +89,8 @@ Scheme elements are addressed by their index in the scheme (as `get_scheme` retu
 | Tool | Parameters | What it does |
 | --- | --- | --- |
 | `get_scheme` | | The scheme currently open in the app's scheme editor, as it is at the moment of the call (including unsaved changes), as a JSON object: details, parts with states, pot positions and pin connections, and cables with their number of bends. |
-| `new_scheme` | `name`, `description`, `tags` | Replaces the open scheme with a new empty one; asks the user in the app when there are unsaved changes. |
+| `new_scheme` | `name`, `description`, `tags` | Replaces the open scheme with a new empty one; when there are unsaved changes, the app shows a confirmation first (see `answer_confirmation`). |
+| `answer_confirmation` | `answer` | Answers the confirmation about unsaved changes with `yes` (discard them and replace the scheme) or `no` (keep the scheme). The AI asks the user first, unless it made all the changes itself. If the user already clicked in the app, returns the user's answer. |
 | `set_scheme_details` | `name`, `description`, `tags` | Changes the scheme name, description, or tags. |
 | `add_part` | `catalogIndex`, `x`, `y` | Places a catalog part with its center at x, y. Returns the element index. |
 | `move_part` | `index`, `x`, `y` | Moves a part; connected cable ends follow. |
@@ -124,7 +125,7 @@ Scheme elements are addressed by their index in the scheme (as `get_scheme` retu
 | `repo_rebuild_indexes` | | Runs `docker-manager/build_indexes.py` once in Docker (image `gwire-catalog-manager`, built from `docker-manager`): renames the files and rewrites `parts-index.json` and `schemes-index.json`. Needs Docker. |
 | `repo_list_files` | `kind`, `filter` | Lists only these files: `parts` (`parts/*.part.json`), `schemes` (`schemes/*.scheme.json`), and `svgs` (`*.svg` under `source/`, recursive, relative to it); `kind` picks one, `filter` is a lowercase substring. |
 | `repo_load_part` | `file` | Loads `<repo>/parts/<file>` into the app's catalog (replaces a part with the same Id) and returns its `catalogIndex`. |
-| `repo_load_scheme` | `file` | Opens `<repo>/schemes/<file>` in the scheme editor; the app asks first about unsaved changes. |
+| `repo_load_scheme` | `file` | Opens `<repo>/schemes/<file>` in the scheme editor; when there are unsaved changes, the app shows a confirmation first (see `answer_confirmation`). |
 | `repo_save_part` | `catalogIndex`, `overwrite` | Saves a catalog part as `<repo>/parts/<name>.part.json` and returns the path. |
 | `repo_save_scheme` | `overwrite` | Saves the open scheme as `<repo>/schemes/<name>.scheme.json` and returns the path. |
 

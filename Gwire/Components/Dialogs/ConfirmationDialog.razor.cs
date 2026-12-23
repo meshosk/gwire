@@ -20,7 +20,11 @@ public partial class ConfirmationDialog : ComponentBase, IAsyncDisposable
     [Inject]
     private IJSRuntime JS { get; set; } = default!;
 
-    protected override void OnInitialized() => ConfirmationService.ConfirmationShown += Show;
+    protected override void OnInitialized()
+    {
+        ConfirmationService.ConfirmationShown += Show;
+        ConfirmationService.AnswerRequested += RespondAsync;
+    }
 
     private void Show(ConfirmationRequest request)
     {
@@ -66,6 +70,7 @@ public partial class ConfirmationDialog : ComponentBase, IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         ConfirmationService.ConfirmationShown -= Show;
+        ConfirmationService.AnswerRequested -= RespondAsync;
         request?.Complete(ConfirmationResult.NO);
         if (module is not null)
         {
