@@ -1,6 +1,6 @@
 {
-  "name": "gwire",
-  "short_name": "gwire",
+  "name": "GWire",
+  "short_name": "GWire",
   "id": "./",
   "start_url": "./",
   "display": "standalone",
