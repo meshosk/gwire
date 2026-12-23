@@ -27,7 +27,7 @@ When adding a service, register it in `Program.cs` the same way and inject it wi
 ## Routing and layout
 
 - `App.razor` uses `MainLayout` as the default layout and `Pages/NotFound` for unknown routes.
-- `/` (`Pages/Home.razor`) immediately redirects to `scheme-editor`.
+- `/` (`Pages/Home.razor`) immediately redirects to `?page=scheme-editor`.
 - `MainLayout` renders:
   - a header with navigation buttons for the two editors and a
     `<SectionOutlet SectionName="editor-toolbar" />`. Each editor page fills it with
