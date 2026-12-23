@@ -22,13 +22,20 @@ public class SchemeTools(GwireAppConnection app)
         app.CallAsync("get_scheme", new { }, cancellationToken);
 
     [McpServerTool(Name = "new_scheme", Destructive = true),
-     Description("Replaces the open scheme with a new empty one and clears its undo history. If the open scheme has unsaved changes, the user is asked to confirm in the app.")]
+     Description("Replaces the open scheme with a new empty one and clears its undo history. If the open scheme has unsaved changes, the app shows a confirmation and the scheme is replaced only after it is answered; see answer_confirmation.")]
     public Task<string> NewScheme(
         [Description("Scheme name.")] string? name,
         [Description("Scheme description.")] string? description,
         [Description("Scheme tags; only tags from list_tags.")] string[]? tags,
         CancellationToken cancellationToken) =>
         app.CallAsync("new_scheme", new { name, description, tags }, cancellationToken);
+
+    [McpServerTool(Name = "answer_confirmation", Destructive = true),
+     Description("Answers the confirmation about unsaved changes that new_scheme or repo_load_scheme showed in the app. yes discards the changes and replaces the scheme (cannot be undone); no keeps the open scheme. If you made all the unsaved changes yourself in this conversation, answer without asking. If the user made some of them or you are not sure, ask the user first. The user can also click the answer in the app; then this returns the user's answer instead of yours.")]
+    public Task<string> AnswerConfirmation(
+        [Description("yes or no.")] string answer,
+        CancellationToken cancellationToken) =>
+        app.CallAsync("answer_confirmation", new { answer }, cancellationToken);
 
     [McpServerTool(Name = "set_scheme_details"),
      Description("Changes the scheme name, description, or tags. Omitted values stay. Not recorded in the undo history, like the details panel.")]
