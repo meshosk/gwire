@@ -9,6 +9,8 @@ namespace Gwire.Components.Displayers;
 
 public partial class PointSignalModal
 {
+    #region cascade&inject&params
+
     [CascadingParameter]
     private CascadingSchemeEditorContext Context { get; set; } = default!;
 
@@ -20,6 +22,8 @@ public partial class PointSignalModal
 
     [Parameter]
     public EventCallback OnClose { get; set; }
+
+    #endregion
 
     /// <summary>
     /// Places the popup above its point in scheme coordinates and keeps its size independent of the zoom.

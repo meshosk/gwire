@@ -12,6 +12,8 @@ namespace Gwire.Pages.PartEdit;
 /// </summary>
 public partial class PartEditor : ComponentBase, IAsyncDisposable
 {
+    #region cascade&inject&params
+
     [Inject]
     private IJSRuntime JS { get; set; } = default!;
 
@@ -23,6 +25,8 @@ public partial class PartEditor : ComponentBase, IAsyncDisposable
 
     [CascadingParameter(Name = "ReloadRepository")]
     public EventCallback ReloadRepository { get; set; }
+
+    #endregion
 
     /// <summary>
     /// The edited part and the selection; change them only through <see cref="editorContext"/>.

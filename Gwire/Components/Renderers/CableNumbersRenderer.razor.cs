@@ -13,8 +13,12 @@ namespace Gwire.Components.Renderers;
 /// </summary>
 public partial class CableNumbersRenderer : IDisposable
 {
+    #region cascade&inject&params
+
     [CascadingParameter]
     private CascadingSchemeEditorContext Context { get; set; } = default!;
+
+    #endregion
 
     private IEnumerable<(CablePart Cable, int Number)> Cables => Context.State.Circuit.Parts
         .Select((part, index) => (Part: part, Index: index))

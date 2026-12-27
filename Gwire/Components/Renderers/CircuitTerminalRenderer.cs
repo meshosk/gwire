@@ -13,12 +13,12 @@ namespace Gwire.Components.Renderers;
 /// </summary>
 public sealed class CircuitTerminalRenderer : CircuitPartRenderer
 {
-    private readonly HashSet<BaseCircuitPart> observedParts = [];
-    private ConnectionPoint? dragStartAttachment;
-    private ConnectionPoint? connectionTarget;
+    #region cascade&inject&params
 
     [Parameter, EditorRequired]
     public SourceGroundPair Pair { get; set; } = default!;
+
+    #endregion
 
     protected override bool UsesPointRenderer => false;
 
@@ -26,6 +26,10 @@ public sealed class CircuitTerminalRenderer : CircuitPartRenderer
 
     protected override bool HasDragChanges => base.HasDragChanges ||
         !ReferenceEquals(dragStartAttachment, Pair.GetAttachment(CircuitPart));
+
+    private readonly HashSet<BaseCircuitPart> observedParts = [];
+    private ConnectionPoint? dragStartAttachment;
+    private ConnectionPoint? connectionTarget;
 
     public override async Task SetParametersAsync(ParameterView parameters)
     {

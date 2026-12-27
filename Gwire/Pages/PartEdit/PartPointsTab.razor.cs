@@ -7,6 +7,10 @@ namespace Gwire.Pages.PartEdit;
 /// </summary>
 public partial class PartPointsTab
 {
+    #region cascade&inject&params
+
     [CascadingParameter]
     private CascadingPartEditorContext Context { get; set; } = default!;
+
+    #endregion
 }

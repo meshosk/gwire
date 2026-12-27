@@ -6,6 +6,31 @@ namespace Gwire.Components.Dialogs.SearchDialog;
 
 public partial class SearchDialog : ComponentBase, IAsyncDisposable
 {
+    #region cascade&inject&params
+
+    [Inject]
+    private IJSRuntime JS { get; set; } = default!;
+
+    [Parameter, EditorRequired]
+    public SearchOptions Options { get; set; } = default!;
+
+    [Parameter]
+    public bool Visible { get; set; }
+
+    [Parameter]
+    public EventCallback<bool> VisibleChanged { get; set; }
+
+    #endregion
+
+    private IReadOnlyList<string> TagSuggestions => draftValue.StartsWith('#')
+        ? Options.AvailableTags
+            .Where(tag => !Options.Tags.Contains(tag, StringComparer.OrdinalIgnoreCase))
+            .Where(tag => tag.Contains(draftValue[1..].Trim(), StringComparison.OrdinalIgnoreCase))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Take(8)
+            .ToList()
+        : [];
+
     private readonly string titleId = $"search-title-{Guid.NewGuid():N}";
     private readonly string inputId = $"search-input-{Guid.NewGuid():N}";
     private readonly string suggestionsId = $"search-tags-{Guid.NewGuid():N}";
@@ -21,27 +46,6 @@ public partial class SearchDialog : ComponentBase, IAsyncDisposable
     private int activeTagSuggestionIndex;
     private bool responding;
     private bool showRequested;
-
-    [Inject]
-    private IJSRuntime JS { get; set; } = default!;
-
-    [Parameter, EditorRequired]
-    public SearchOptions Options { get; set; } = default!;
-
-    [Parameter]
-    public bool Visible { get; set; }
-
-    [Parameter]
-    public EventCallback<bool> VisibleChanged { get; set; }
-
-    private IReadOnlyList<string> TagSuggestions => draftValue.StartsWith('#')
-        ? Options.AvailableTags
-            .Where(tag => !Options.Tags.Contains(tag, StringComparer.OrdinalIgnoreCase))
-            .Where(tag => tag.Contains(draftValue[1..].Trim(), StringComparison.OrdinalIgnoreCase))
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .Take(8)
-            .ToList()
-        : [];
 
     public override async Task SetParametersAsync(ParameterView parameters)
     {

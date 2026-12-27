@@ -6,10 +6,14 @@ namespace Gwire.Components.Displayers;
 
 public partial class MessageToasts : ComponentBase, IDisposable
 {
-    private readonly List<Message> messages = [];
+    #region cascade&inject&params
 
     [Inject]
     private MessageService MessageService { get; set; } = default!;
+
+    #endregion
+
+    private readonly List<Message> messages = [];
 
     protected override void OnInitialized()
     {

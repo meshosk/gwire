@@ -7,18 +7,22 @@ namespace Gwire.Components.Dialogs;
 
 public partial class ConfirmationDialog : ComponentBase, IAsyncDisposable
 {
-    private ConfirmationRequest? request;
-    private ElementReference modalElement;
-    private IJSObjectReference? module;
-    private DotNetObjectReference<ConfirmationDialog>? receiver;
-    private bool showRequested;
-    private bool responding;
+    #region cascade&inject&params
 
     [Inject]
     private ConfirmationService ConfirmationService { get; set; } = default!;
 
     [Inject]
     private IJSRuntime JS { get; set; } = default!;
+
+    #endregion
+
+    private ConfirmationRequest? request;
+    private ElementReference modalElement;
+    private IJSObjectReference? module;
+    private DotNetObjectReference<ConfirmationDialog>? receiver;
+    private bool showRequested;
+    private bool responding;
 
     protected override void OnInitialized()
     {

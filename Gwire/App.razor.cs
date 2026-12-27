@@ -7,14 +7,18 @@ namespace Gwire;
 
 public partial class App : ComponentBase
 {
+    #region cascade&inject&params
+
+    [Inject]
+    private NavigationManager Navigation { get; set; } = default!;
+
+    #endregion
+
     private static readonly Dictionary<string, Type> PageTypes = typeof(App).Assembly.GetTypes()
         .SelectMany(type => type.GetCustomAttributes<RouteAttribute>()
             .Select(route => (Name: route.Template.Trim('/'), Type: type)))
         .Where(page => page.Name.Length > 0)
         .ToDictionary(page => page.Name, page => page.Type, StringComparer.OrdinalIgnoreCase);
-
-    [Inject]
-    private NavigationManager Navigation { get; set; } = default!;
 
     private RouteData ResolvePageRouteData(RouteData routeData)
     {

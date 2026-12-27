@@ -9,14 +9,7 @@ namespace Gwire.Components.Renderers;
 
 public partial class CableBendPoints : IDisposable
 {
-    private ElementReference element;
-    private readonly string elementId = $"cable-bends-{Guid.NewGuid():N}";
-    private int? contextIndex;
-    private int? draggedIndex;
-    private long? dragPointerId;
-    private Point dragStartClient;
-    private CableBendPoint dragStartPoint;
-    private CableBendPoint[] dragStartPoints = [];
+    #region cascade&inject&params
 
     [Inject]
     private IJSRuntime JS { get; set; } = default!;
@@ -27,9 +20,19 @@ public partial class CableBendPoints : IDisposable
     [Parameter, EditorRequired]
     public CablePart CablePart { get; set; } = default!;
 
-
     [Parameter]
     public bool IsSelected { get; set; }
+
+    #endregion
+
+    private ElementReference element;
+    private readonly string elementId = $"cable-bends-{Guid.NewGuid():N}";
+    private int? contextIndex;
+    private int? draggedIndex;
+    private long? dragPointerId;
+    private Point dragStartClient;
+    private CableBendPoint dragStartPoint;
+    private CableBendPoint[] dragStartPoints = [];
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {

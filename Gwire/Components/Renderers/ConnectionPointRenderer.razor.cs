@@ -11,6 +11,27 @@ namespace Gwire.Components.Renderers;
 
 public partial class ConnectionPointRenderer : IDisposable
 {
+    #region cascade&inject&params
+
+    [Inject]
+    private IJSRuntime JS { get; set; } = default!;
+
+    [CascadingParameter]
+    private SignalTraceResult? SignalTrace { get; set; }
+
+    [CascadingParameter]
+    private CascadingSchemeEditorContext Context { get; set; } = default!;
+
+    [Parameter, EditorRequired]
+    public ConnectionPoint Point { get; set; } = default!;
+
+    [Parameter]
+    public bool IsSelected { get; set; }
+
+    #endregion
+
+    private string PointClass => $"connection-point{(Point.IsHighlighted ? " connection-highlight" : "")}{(IsSelected ? " cable-selected" : "")}";
+
     private ElementReference element;
     private long? pointerId;
     private Point startClient;
@@ -19,23 +40,6 @@ public partial class ConnectionPointRenderer : IDisposable
     private ConnectionPoint[] startConnections = [];
     private ConnectionPoint? originalConnection;
     private ConnectionPoint? connectionTarget;
-
-    [Parameter, EditorRequired]
-    public ConnectionPoint Point { get; set; } = default!;
-
-    [Parameter]
-    public bool IsSelected { get; set; }
-
-    [CascadingParameter]
-    private SignalTraceResult? SignalTrace { get; set; }
-
-    [Inject]
-    private IJSRuntime JS { get; set; } = default!;
-
-    [CascadingParameter]
-    private CascadingSchemeEditorContext Context { get; set; } = default!;
-
-    private string PointClass => $"connection-point{(Point.IsHighlighted ? " connection-highlight" : "")}{(IsSelected ? " cable-selected" : "")}";
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {

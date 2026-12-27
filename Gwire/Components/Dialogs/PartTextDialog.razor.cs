@@ -8,12 +8,7 @@ namespace Gwire.Components.Dialogs;
 
 public partial class PartTextDialog : ComponentBase, IAsyncDisposable
 {
-    private string draftValue = string.Empty;
-    private ElementReference modalElement;
-    private IJSObjectReference? module;
-    private DotNetObjectReference<PartTextDialog>? receiver;
-    private bool showRequested;
-    private bool responding;
+    #region cascade&inject&params
 
     [Inject]
     private IJSRuntime JS { get; set; } = default!;
@@ -26,6 +21,15 @@ public partial class PartTextDialog : ComponentBase, IAsyncDisposable
 
     [Parameter]
     public EventCallback<CircuitPart?> PartChanged { get; set; }
+
+    #endregion
+
+    private string draftValue = string.Empty;
+    private ElementReference modalElement;
+    private IJSObjectReference? module;
+    private DotNetObjectReference<PartTextDialog>? receiver;
+    private bool showRequested;
+    private bool responding;
 
     public override async Task SetParametersAsync(ParameterView parameters)
     {

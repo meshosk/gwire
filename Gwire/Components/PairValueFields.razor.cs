@@ -10,11 +10,15 @@ namespace Gwire.Components;
 /// </summary>
 public partial class PairValueFields
 {
+    #region cascade&inject&params
+
     [Parameter, EditorRequired]
     public ConnectionPair Pair { get; set; } = default!;
 
     [Parameter, EditorRequired]
     public EventCallback<Action> OnChange { get; set; }
+
+    #endregion
 
     // Several pairs can be shown at once, so the input ids must not repeat.
     private readonly string idPrefix = $"pair-values-{Guid.NewGuid():N}";

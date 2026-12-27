@@ -7,9 +7,13 @@ namespace Gwire.Pages.Toolbars;
 /// </summary>
 public partial class ToolbarLinks
 {
+    #region cascade&inject&params
+
     /// <summary>
     /// Extra CSS classes of the first link, for example its margin in the toolbar.
     /// </summary>
     [Parameter]
     public string? Class { get; set; }
+
+    #endregion
 }

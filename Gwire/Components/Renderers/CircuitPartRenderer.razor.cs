@@ -13,44 +13,36 @@ namespace Gwire.Components.Renderers;
 
 public partial class CircuitPartRenderer : ComponentBase, IDisposable
 {
-    private ElementReference element;
-    private readonly string elementReferenceId = $"part-{Guid.NewGuid():N}";
-    private bool wasDragged;
-    private long? dragPointerId;
-    private Point dragStartClient;
-    protected Point dragStartPart;
-    // The markup SvgImageSource was encoded from.
-    private string? encodedSvgMarkup;
-    private string? svgImageSource;
+    #region cascade&inject&params
 
-#region Injects & prams
-        [Inject]
-        private IJSRuntime JS { get; set; } = default!;
-    
-        [CascadingParameter]
-        protected CascadingSchemeEditorContext Context { get; set; } = default!;
+    [Inject]
+    private IJSRuntime JS { get; set; } = default!;
 
-        [Parameter]
-        public EventCallback OnDelete { get; set; }
+    [CascadingParameter]
+    protected CascadingSchemeEditorContext Context { get; set; } = default!;
 
-        [Parameter]
-        public EventCallback OnDuplicate { get; set; }
+    [Parameter]
+    public EventCallback OnDelete { get; set; }
 
-        [Parameter]
-        public bool IsSelected { get; set; }
-    
-        [Parameter]
-        public EventCallback<bool> IsSelectedChanged { get; set; }
-    
-        [Parameter, EditorRequired]
-        public CircuitPart CircuitPart { get; set; } = default!;
-#endregion
+    [Parameter]
+    public EventCallback OnDuplicate { get; set; }
+
+    [Parameter]
+    public bool IsSelected { get; set; }
+
+    [Parameter]
+    public EventCallback<bool> IsSelectedChanged { get; set; }
+
+    [Parameter, EditorRequired]
+    public CircuitPart CircuitPart { get; set; } = default!;
 
     [Parameter]
     public EventCallback<CircuitPart> OnEditText { get; set; }
 
     [Parameter]
     public EventCallback<CircuitPart> OnEditValues { get; set; }
+
+    #endregion
 
     protected virtual bool UsesPointRenderer => true;
 
@@ -77,6 +69,16 @@ public partial class CircuitPartRenderer : ComponentBase, IDisposable
     }
 
     protected virtual bool HasDragChanges => !dragStartPart.Equals(PartPosition);
+
+    private ElementReference element;
+    private readonly string elementReferenceId = $"part-{Guid.NewGuid():N}";
+    private bool wasDragged;
+    private long? dragPointerId;
+    private Point dragStartClient;
+    protected Point dragStartPart;
+    // The markup SvgImageSource was encoded from.
+    private string? encodedSvgMarkup;
+    private string? svgImageSource;
 
     public override async Task SetParametersAsync(ParameterView parameters)
     {
@@ -148,7 +150,6 @@ public partial class CircuitPartRenderer : ComponentBase, IDisposable
             state.HiddenSignalParts.Add(CircuitPart);
         }
     });
-
 
 #region Dragging
         private void StartDrag(PointerEventArgs eventArgs)

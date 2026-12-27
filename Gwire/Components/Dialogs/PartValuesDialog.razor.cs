@@ -13,6 +13,8 @@ namespace Gwire.Components.Dialogs;
 /// </summary>
 public partial class PartValuesDialog : ComponentBase, IAsyncDisposable
 {
+    #region cascade&inject&params
+
     [Inject]
     private IJSRuntime JS { get; set; } = default!;
 
@@ -24,6 +26,8 @@ public partial class PartValuesDialog : ComponentBase, IAsyncDisposable
 
     [Parameter]
     public EventCallback<CircuitPart?> PartChanged { get; set; }
+
+    #endregion
 
     private ConnectionPair[] drafts = [];
     private bool changed;

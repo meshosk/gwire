@@ -5,14 +5,18 @@ namespace Gwire.Components.SvgMenu;
 
 public partial class SvgContextSubmenu
 {
-    private ElementReference element;
-    private bool isExpanded;
-    private bool positionMenu;
+    #region cascade&inject&params
 
     [Inject] private IJSRuntime JS { get; set; } = default!;
     [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
     [Parameter, EditorRequired] public RenderFragment ChildContent { get; set; } = default!;
     [Parameter] public bool Disabled { get; set; }
+
+    #endregion
+
+    private ElementReference element;
+    private bool isExpanded;
+    private bool positionMenu;
 
     private void Toggle()
     {

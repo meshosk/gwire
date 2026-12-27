@@ -8,10 +8,14 @@ namespace Gwire.Components.Renderers;
 
 public partial class CircuitPathRenderer : IDisposable
 {
-    private readonly HashSet<BaseCircuitPart> observedParts = [];
+    #region cascade&inject&params
 
     [CascadingParameter]
     private CascadingSchemeEditorContext Context { get; set; } = default!;
+
+    #endregion
+
+    private readonly HashSet<BaseCircuitPart> observedParts = [];
 
     private ConnectionPoint? GetCircuitPoint(SourceGroundPair pair, CircuitPart terminal)
     {

@@ -5,7 +5,7 @@ namespace Gwire.Components;
 
 public partial class SvgBackground
 {
-    private ElementReference background;
+    #region cascade&inject&params
 
     [Inject]
     private IJSRuntime JS { get; set; } = default!;
@@ -21,6 +21,10 @@ public partial class SvgBackground
 
     [Parameter]
     public int Rotation { get; set; }
+
+    #endregion
+
+    private ElementReference background;
 
     protected override async Task OnAfterRenderAsync(bool firstRender) =>
         await JS.InvokeVoidAsync("gwire.fitSvgBackground", background, Source, Width, Height, Rotation);

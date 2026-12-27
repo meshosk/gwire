@@ -15,11 +15,15 @@ namespace Gwire.Components.Renderers;
 /// </summary>
 public partial class SignalRibbons : IDisposable
 {
+    #region cascade&inject&params
+
     [CascadingParameter]
     private CascadingSchemeEditorContext Context { get; set; } = default!;
 
     [Parameter, EditorRequired]
     public SignalTraceResult Trace { get; set; } = default!;
+
+    #endregion
 
     // The spectrum is sampled at this many frequencies; the ribbon width is their average.
     private const int SpectrumSamples = 32;

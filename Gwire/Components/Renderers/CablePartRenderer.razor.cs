@@ -8,10 +8,7 @@ namespace Gwire.Components.Renderers;
 
 public partial class CablePartRenderer : IDisposable
 {
-    private const float CableWidth = 4;
-    private const float OutlineWidth = 5;
-    private ElementReference elementReference;
-    private readonly string elementReferenceId = $"cable-{Guid.NewGuid():N}";
+    #region cascade&inject&params
 
     [Inject]
     private IJSRuntime JS { get; set; } = default!;
@@ -30,6 +27,8 @@ public partial class CablePartRenderer : IDisposable
 
     [Parameter, EditorRequired]
     public CablePart CablePart { get; set; } = default!;
+
+    #endregion
 
     private string CablePath => CablePart.GetPathData();
 
@@ -50,6 +49,11 @@ public partial class CablePartRenderer : IDisposable
                 .SelectMany(under => SignalPathGeometry.GetCrossings(line, CableWidth, under, CableWidth, OutlineWidth));
         }
     }
+
+    private const float CableWidth = 4;
+    private const float OutlineWidth = 5;
+    private ElementReference elementReference;
+    private readonly string elementReferenceId = $"cable-{Guid.NewGuid():N}";
 
     private Task SelectContextTarget() => Context.History.IsFrozen || IsSelected
         ? Task.CompletedTask

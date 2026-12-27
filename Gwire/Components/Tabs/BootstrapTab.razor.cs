@@ -4,9 +4,7 @@ namespace Gwire.Components.Tabs;
 
 public partial class BootstrapTab : IDisposable
 {
-    private readonly string id = $"bootstrap-tab-{Guid.NewGuid():N}";
-    private BootstrapTabs? owner;
-    private bool? previousDisabled;
+    #region cascade&inject&params
 
     [CascadingParameter]
     private BootstrapTabs? Owner
@@ -37,8 +35,14 @@ public partial class BootstrapTab : IDisposable
     [Parameter]
     public EventCallback OnClick { get; set; }
 
+    #endregion
+
     internal string TabId => $"{id}-tab";
     internal string PanelId => $"{id}-panel";
+
+    private readonly string id = $"bootstrap-tab-{Guid.NewGuid():N}";
+    private BootstrapTabs? owner;
+    private bool? previousDisabled;
 
     protected override void OnParametersSet()
     {

@@ -27,6 +27,7 @@
 - Do not edit `bin/` or `obj/`. Preserve CRLF line endings. Use en-US for code, comments, and UI.
 - Prefer existing framework and project solutions over custom code; avoid redundant fields, duplicated state, and extra abstractions.
 - Class member order: properties, fields, constructors, methods. Properties go in this order: `[Inject]`, then `[CascadingParameter]`, then `[Parameter]`, then the remaining properties.
+- Wrap the `[Inject]`, `[CascadingParameter]`, and `[Parameter]` properties in one `#region cascade&inject&params` / `#endregion` at the top of the class; the remaining properties follow after it. When you find a class that does not follow this, fix it.
 - Do not mark classes `sealed`; only classes the user explicitly says should be sealed get it.
 - Inline short single-use callbacks as lambdas where the consuming object is created.
 - Never use `async void`; return and await `Task`/`ValueTask`. Keep synchronous work synchronous; call `StateHasChanged` directly when already on the renderer context.

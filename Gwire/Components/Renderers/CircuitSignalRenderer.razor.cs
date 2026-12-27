@@ -13,12 +13,7 @@ namespace Gwire.Components.Renderers;
 /// </summary>
 public partial class CircuitSignalRenderer : IDisposable
 {
-    private readonly HashSet<BaseCircuitPart> observedParts = [];
-    private SignalTraceResult? trace;
-    // The hidden parts the current trace was computed with.
-    private HashSet<CircuitPart> tracedHiddenParts = [];
-    // A part changed while the history was frozen; traced again when it unfreezes.
-    private bool traceIsStale;
+    #region cascade&inject&params
 
     [CascadingParameter]
     private CascadingSchemeEditorContext Context { get; set; } = default!;
@@ -28,6 +23,15 @@ public partial class CircuitSignalRenderer : IDisposable
 
     [Parameter]
     public RenderFragment? ChildContent { get; set; }
+
+    #endregion
+
+    private readonly HashSet<BaseCircuitPart> observedParts = [];
+    private SignalTraceResult? trace;
+    // The hidden parts the current trace was computed with.
+    private HashSet<CircuitPart> tracedHiddenParts = [];
+    // A part changed while the history was frozen; traced again when it unfreezes.
+    private bool traceIsStale;
 
     /// <summary>
     /// Traces again only when signal mode turns on, parts are added or removed, or the hidden parts change;

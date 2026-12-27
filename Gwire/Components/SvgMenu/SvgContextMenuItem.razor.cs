@@ -5,6 +5,8 @@ namespace Gwire.Components.SvgMenu;
 
 public partial class SvgContextMenuItem
 {
+    #region cascade&inject&params
+
     [CascadingParameter]
     private SvgContextMenu Menu { get; set; } = default!;
 
@@ -22,6 +24,8 @@ public partial class SvgContextMenuItem
 
     [Parameter]
     public bool? IsChecked { get; set; }
+
+    #endregion
 
     private bool CanRun => Menu.IsOpen && !Disabled && (CanExecute?.Invoke(Menu.menuOpenPosition) ?? true);
 

@@ -6,6 +6,8 @@ namespace Gwire.Components;
 /// <summary>Shows the selected tags and lets the user add tags that exist in <see cref="AllTagsCollection"/>.</summary>
 public partial class TagPicker
 {
+    #region cascade&inject&params
+
     /// <summary>The selected tags. Changes are reported as a new list, so a parent can wrap them in an undoable edit.</summary>
     [Parameter, EditorRequired]
     public List<string> TargetCollection { get; set; } = default!;
@@ -16,6 +18,8 @@ public partial class TagPicker
     /// <summary>Every tag the user can choose from.</summary>
     [Parameter, EditorRequired]
     public IReadOnlyList<string> AllTagsCollection { get; set; } = default!;
+
+    #endregion
 
     private IReadOnlyList<string> AvailableTags => AllTagsCollection
         .Where(tag => !TargetCollection.Contains(tag, StringComparer.OrdinalIgnoreCase))

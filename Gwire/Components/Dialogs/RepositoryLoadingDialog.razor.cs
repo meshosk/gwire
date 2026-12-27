@@ -5,8 +5,7 @@ namespace Gwire.Components.Dialogs;
 
 public partial class RepositoryLoadingDialog : ComponentBase, IAsyncDisposable
 {
-    private ElementReference modalElement;
-    private IJSObjectReference? modal;
+    #region cascade&inject&params
 
     [Inject]
     private IJSRuntime JS { get; set; } = default!;
@@ -19,6 +18,11 @@ public partial class RepositoryLoadingDialog : ComponentBase, IAsyncDisposable
 
     [Parameter]
     public EventCallback ContinueRequested { get; set; }
+
+    #endregion
+
+    private ElementReference modalElement;
+    private IJSObjectReference? modal;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {

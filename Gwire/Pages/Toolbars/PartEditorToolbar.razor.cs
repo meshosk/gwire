@@ -16,6 +16,8 @@ namespace Gwire.Pages.Toolbars;
 /// </summary>
 public partial class PartEditorToolbar : IDisposable
 {
+    #region cascade&inject&params
+
     [Inject]
     private IJSRuntime JS { get; set; } = default!;
 
@@ -39,6 +41,8 @@ public partial class PartEditorToolbar : IDisposable
     /// </summary>
     [Parameter]
     public EventCallback NewPartCreated { get; set; }
+
+    #endregion
 
     private PartEditorState Model => Context.Model;
 

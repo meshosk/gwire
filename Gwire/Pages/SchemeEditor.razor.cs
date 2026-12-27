@@ -16,6 +16,8 @@ namespace Gwire.Pages;
 /// </summary>
 public partial class SchemeEditor : ComponentBase, IAsyncDisposable
 {
+    #region cascade&inject&params
+
     [Inject]
     private EditorStateService EditorStateService { get; set; } = default!;
 
@@ -33,6 +35,8 @@ public partial class SchemeEditor : ComponentBase, IAsyncDisposable
 
     [CascadingParameter(Name = "ReloadRepository")]
     public EventCallback ReloadRepository { get; set; }
+
+    #endregion
 
     /// <summary>
     /// If present, this file will be searched in the repository and opened in the scheme editor after the repository has been loaded.

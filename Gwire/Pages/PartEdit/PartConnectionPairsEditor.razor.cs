@@ -10,8 +10,12 @@ namespace Gwire.Pages.PartEdit;
 /// </summary>
 public partial class PartConnectionPairsEditor
 {
+    #region cascade&inject&params
+
     [CascadingParameter]
     private CascadingPartEditorContext Context { get; set; } = default!;
+
+    #endregion
 
     /// <summary>
     /// Two-terminal pairs edited here; potentiometers have their own editor.

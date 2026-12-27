@@ -10,6 +10,8 @@ namespace Gwire.Components;
 /// </summary>
 public partial class AiBridgeButton : IDisposable
 {
+    #region cascade&inject&params
+
     [Inject]
     private AiBridgeService AiBridge { get; set; } = default!;
 
@@ -18,6 +20,8 @@ public partial class AiBridgeButton : IDisposable
     /// </summary>
     [Parameter]
     public string? Class { get; set; }
+
+    #endregion
 
     private string ButtonClass => AiBridge.ConnectionStatus switch
     {

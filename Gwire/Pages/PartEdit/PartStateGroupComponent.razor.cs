@@ -5,8 +5,12 @@ namespace Gwire.Pages.PartEdit;
 
 public partial class PartStateGroupComponent
 {
+    #region cascade&inject&params
+
     [CascadingParameter]
     private CascadingPartEditorContext Context { get; set; } = default!;
+
+    #endregion
 
     private List<PartStateGroup> StateGroups => Context.Model.EditedPart.StateGroups;
 

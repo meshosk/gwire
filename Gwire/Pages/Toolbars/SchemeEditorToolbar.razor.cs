@@ -15,6 +15,8 @@ namespace Gwire.Pages.Toolbars;
 /// </summary>
 public partial class SchemeEditorToolbar : IAsyncDisposable
 {
+    #region cascade&inject&params
+
     [Inject]
     private IJSRuntime JS { get; set; } = default!;
 
@@ -47,6 +49,8 @@ public partial class SchemeEditorToolbar : IAsyncDisposable
     /// </summary>
     [Parameter]
     public string? OpenJson { get; set; }
+
+    #endregion
 
     private SchemeEditorState State => Context.State;
 

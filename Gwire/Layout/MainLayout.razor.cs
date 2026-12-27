@@ -7,15 +7,19 @@ namespace Gwire.Layout;
 
 public partial class MainLayout
 {
-    private bool canUseApp;
-    private bool showRepositoryLoading = true;
-    private string? repositoryError;
+    #region cascade&inject&params
 
     [Inject]
     private GwirePartsService GwireParts { get; set; } = default!;
 
     [Inject]
     private ILogger<MainLayout> Logger { get; set; } = default!;
+
+    #endregion
+
+    private bool canUseApp;
+    private bool showRepositoryLoading = true;
+    private string? repositoryError;
 
     private async Task LoadRepositoryAsync()
     {
