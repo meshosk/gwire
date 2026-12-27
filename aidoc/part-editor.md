@@ -1,6 +1,6 @@
 # Part editor
 
-Route `/part-editor`. Files in `Gwire/Pages/PartEdit/`:
+Route `/part-editor`. Files in `Gwire/Pages/PartEdit/`, plus the toolbar in `Gwire/Pages/Toolbars/`:
 
 | File | Role |
 | --- | --- |

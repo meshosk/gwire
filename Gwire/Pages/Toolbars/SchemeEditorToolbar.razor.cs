@@ -7,7 +7,7 @@ using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.JSInterop;
 using System.Text.Json;
 
-namespace Gwire.Pages;
+namespace Gwire.Pages.Toolbars;
 
 /// <summary>
 /// The scheme editor toolbar: file and repository actions, PDF export, zoom, undo/redo, share link,

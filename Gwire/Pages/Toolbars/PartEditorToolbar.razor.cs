@@ -2,13 +2,14 @@ using Gwire.Components.Dialogs.SearchDialog;
 using Gwire.Models;
 using Gwire.Models.Base;
 using Gwire.Models.Pairs;
+using Gwire.Pages.PartEdit;
 using Gwire.Serialization;
 using Gwire.Services;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.JSInterop;
 
-namespace Gwire.Pages.PartEdit;
+namespace Gwire.Pages.Toolbars;
 
 /// <summary>
 /// The part editor toolbar: file and catalog actions, undo/redo, and buttons that add points and pairs.

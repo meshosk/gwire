@@ -1,6 +1,6 @@
 # Scheme editor
 
-Route `/scheme-editor`. Files in `Gwire/Pages/`, plus the renderers in `Gwire/Components/Renderers/`:
+Route `/scheme-editor`. Files in `Gwire/Pages/`, plus the toolbar in `Gwire/Pages/Toolbars/` and the renderers in `Gwire/Components/Renderers/`:
 
 | File | Role |
 | --- | --- |
