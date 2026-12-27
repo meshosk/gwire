@@ -1,6 +1,5 @@
 using Gwire.Models;
 using Gwire.Models.Base;
-using Gwire.Models.Signal;
 using System.Text.Json.Serialization;
 using System.Numerics;
 
@@ -10,16 +9,10 @@ namespace Gwire.Models.Pairs;
 /// The two terminals of one pickup coil. Point1 is Signal and Point2 is Ground
 /// by convention; neither terminal is forced to the scheme's ground.
 /// </summary>
-public sealed class CoilPair : ConnectionPair
+public sealed class CoilPair : TwoPointPair
 {
     [JsonIgnore]
     public override string TypeName => "Coil";
-
-    [JsonRequired]
-    public ConnectionPoint Point1 { get; set; } = default!;
-
-    [JsonRequired]
-    public ConnectionPoint Point2 { get; set; } = default!;
 
     public string Color { get; set; } = "#e63946";
 
@@ -41,16 +34,6 @@ public sealed class CoilPair : ConnectionPair
         double.IsFinite(Resistance) && Resistance >= 0 && double.IsFinite(Inductance) && Inductance >= 0
             ? new Complex(Resistance, 2 * Math.PI * frequency * Inductance) : null;
 
-    public override IReadOnlyList<ConnectionPoint> GetPoints() => [Point1, Point2];
-
-    public override IEnumerable<ElectricalConnection> GetElectricalConnections()
-    {
-        if (GetImpedance(SignalSpectrum.Frequencies[0]) is not null)
-        {
-            yield return new ElectricalConnection(Point1, Point2, this);
-        }
-    }
-
     public override string GetValueText() => $"{FormatValue(Resistance, "Ω")}, {FormatValue(Inductance, "H")}";
 
     public override void CopyValuesFrom(ConnectionPair source)
@@ -58,13 +41,5 @@ public sealed class CoilPair : ConnectionPair
         var values = (CoilPair)source;
         Resistance = values.Resistance;
         Inductance = values.Inductance;
-    }
-
-    public override ConnectionPair Clone(IReadOnlyDictionary<ConnectionPoint, ConnectionPoint> clonedPoints)
-    {
-        var clone = (CoilPair)MemberwiseClone();
-        clone.Point1 = clonedPoints[Point1];
-        clone.Point2 = clonedPoints[Point2];
-        return clone;
     }
 }
