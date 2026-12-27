@@ -12,12 +12,14 @@ namespace Gwire.Services;
 internal static class SignalPathFinder
 {
     /// <summary>
-    /// The coil's pin where its signal leaves it, or null when the coil is not shown. For each output (in circuit order)
-    /// and each coil pin, checks whether a simple path (no node repeats) runs from the pin to the output's Signal pin,
-    /// through the output to its Ground pin, and on to the coil's other pin, over parts other than the coil.
+    /// The coil's pin where its signal leaves it and the output it goes through, or null when the coil is not shown.
+    /// For each output (in circuit order) and each coil pin, checks whether a simple path (no node repeats) runs from
+    /// the pin to the output's Signal pin, through the output to its Ground pin, and on to the coil's other pin, over
+    /// parts other than the coil.
     /// The first output for which exactly one pin passes decides; no pin or both pins passing means not shown.
     /// </summary>
-    public static ConnectionPoint? FindStartPin(CoilPair coil, SignalNetwork network, IReadOnlyList<OutputPair> outputs)
+    public static (ConnectionPoint Pin, OutputPair Output)? FindStartPin(
+        CoilPair coil, SignalNetwork network, IReadOnlyList<OutputPair> outputs)
     {
         foreach (var output in outputs)
         {
@@ -32,7 +34,7 @@ internal static class SignalPathFinder
             var passes2 = Passes(coil.Point2, coil.Point1, output, network, edges);
             if (passes1 != passes2)
             {
-                return passes1 ? coil.Point1 : coil.Point2;
+                return (passes1 ? coil.Point1 : coil.Point2, output);
             }
         }
         return null;

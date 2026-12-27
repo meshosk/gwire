@@ -8,7 +8,8 @@ using System.Globalization;
 namespace Gwire.Components.Renderers;
 
 /// <summary>
-/// Draws a ribbon in the coil color for each reachable coil contribution and a ring around the pins of every shown coil.
+/// Draws a ribbon in the coil color for each reachable coil contribution and a ring around the pins of every coil
+/// whose signal goes through an output, also when its signal is hidden.
 /// Renders only when it gets a new <see cref="Trace"/> or the history freezes or unfreezes (hidden while frozen): the parent
 /// re-renders on every selection or view change, and Blazor re-renders a child with an object parameter each time,
 /// although the ribbons are the same.

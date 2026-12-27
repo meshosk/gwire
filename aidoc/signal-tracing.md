@@ -33,14 +33,15 @@ Pipeline, all in `Gwire/Services`, called once per render by `CircuitSignalRende
    represents its node). Connections with an impedance are `Parts`; they connect nodes in
    the adjacency list, which excludes the coil itself (so the coil cannot close its own path).
 3. `SignalPathFinder.FindStartPin(coil, network, outputs)` decides whether the coil is shown
-   and which pin is its start pin (rule 1); a coil with none is skipped.
+   and returns its start pin and the output its signal goes through (rule 1); a coil with none is skipped.
    `SignalPathFinder.FindConnections(coil, network)` finds every part on a simple path
    between the nodes of the coil's two pins (the coil's loop), as pairs of nodes.
    `SignalPathOrientation.Rank` orders the loop's nodes from the start pin to the other pin
    (st-numbering).
 4. `SignalPropagation.Calculate` spreads the signal along the ranked loop (rules below)
-   using each part's `GetImpedance(frequency)` for 120 Hz, 1 kHz, and 5 kHz. No system of
-   equations is solved. It returns a `PointSignal` (spectrum) for every point of a loop node
+   using each part's `GetImpedance(frequency)` for 120 Hz, 1 kHz, and 5 kHz. For each
+   band the levels of all loop nodes are solved together, as one small system of equations.
+   It returns a `PointSignal` (spectrum) for every point of a loop node
    and a `SignalFlow` (start and end value) for every loop part, oriented from the start pin
    toward the other pin, and for every kept cable of a loop node (rule 1), oriented along the path (rule 2).
 5. `CircuitSignalTracer` turns this into `SignalTraceResult`: per-connection signals per
@@ -77,21 +78,24 @@ which part changes what.
    shortest path between them (BFS over the node's kept cables) gets that direction; a cable
    keeps the first direction it gets. Kept cables on no such path keep their own `From`/`To`.
 3. **Direction.** The signal always flows from the coil's start pin (rule 1) to its other
-   pin, one way. No ground. The calculation runs from the start pin; when the start pin is
+   pin, one way, whatever is grounded. The calculation runs from the start pin; when the start pin is
    `Point2` the sign is flipped (in addition to `Winding` × `Polarity`), so the phase stays
    real and a coil wired in reverse gives the opposite phase.
 4. **Strength.** The value is the signal strength in dB per band (120 Hz, 1 kHz, 5 kHz),
-   relative to the coil's open voltage. 0 dB = everything the coil gives.
+   relative to the coil's open voltage. 0 dB = everything the coil gives. It is measured from the
+   Ground pin (`Point2`) of the output the signal goes through (rule 1), so the value at the
+   output's Signal pin is what the output gets, also when the coil's other pin is not on ground
+   (coils in series).
 5. **A part changes the signal only at its output.** Its ribbon starts with the value of
-   its input node; the change shows after it:
-   out = in × Z_after(out) ÷ (Z_part + Z_after(out)), where Z_after is the impedance from the
-   node onward to the other pin (series adds, parallel combines). The circuit before a node is its
-   source (voltage and impedance, starting with the coil).
+   its input node and ends with the value of its output node, so the change shows after it. The
+   values come from the whole loop at once: in every node the currents in and out are equal, and the
+   coil is a source of its open voltage in series with its impedance.
 6. **Forks and joins.** At a fork every branch starts with the node's value. At a join the
-   incoming routes combine (Millman: weighted by their impedance).
-7. **Consumed signal.** Each part takes its share; whatever reaches the other pin is what is
-   left, usually almost nothing after the output. The way back to the coil is still drawn
-   (rule 8).
+   incoming routes combine into the node's one value, which continues into everything after it.
+   What the routes share after the join loads the coil once, not once per route.
+7. **Consumed signal.** The node of the output's Ground pin, and every loop node the signal reaches
+   only through it, is silent: the signal was used up. The way back to the coil is still drawn
+   (rule 8). A node also reachable another way keeps its value.
 8. **Display.** A ribbon is a solid line in the coil color; its width follows dB, averaged
    over the spectrum: 0 dB is the normal full width, thinnest line at
    -40 dB (`SignalSpectrum.SilentDecibels`) and below (no longer hidden). A value above 0 dB
