@@ -6,7 +6,7 @@ functions on `window.gwire`; inside, the logic is organized in classes (for exam
 
 | File | Functions | Used for |
 | --- | --- | --- |
-| `pointer-capture.js` | `enablePointerCapture`, `getSvgPoint`, `focusSchemeEditor` | Pointer capture while dragging; client-to-SVG coordinates. |
+| `pointer-capture.js` | `enablePointerCapture` | Pointer capture while dragging. |
 | `scheme-pan.js` | `enableSchemePan`, `disableSchemePan`, `setSchemeZoom`, `fitSchemeContent` | Viewport, wheel zoom, fit to scheme, pan mode, Space key. |
 | `undo-redo.js` | `enableUndoRedoShortcuts`, `disableUndoRedoShortcuts` | Ctrl/Cmd+Z/Y; Delete calls `DeleteSelectedPart` (scheme) or `DeleteSelectedPoint` (part editor). |
 | `svg-context-menu.js` | `attachSvgContextMenu`, `showSvgContextMenu`, `showSvgContextSubmenu` | Context menu opening and placement. |

@@ -111,5 +111,5 @@ Set zoom from C# with `gwire.setSchemeZoom`, not by assigning the field.
 2. Create an `IUndoableAction` in `Gwire/UndoRedo/Actions/` and run it with
    `ExecuteAction(action)` on the cascading context. It returns `false` and does nothing while
    the history is frozen, otherwise it applies the action and records it. See [undo-redo.md](undo-redo.md).
-   Exception: `PartTextDialog` and `PartValuesDialog` freeze the history themselves while open, so on save they call
+   Exception: `PartTextDialog` and `PartValuesDialog` freeze the history themselves while open (in `PartDialogBase`), so on save they call
    `action.Redo()` and `Context.History.addRedoAction(action)` directly.
