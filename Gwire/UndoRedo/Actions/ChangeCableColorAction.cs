@@ -2,6 +2,9 @@ using Gwire.Models;
 
 namespace Gwire.UndoRedo.Actions;
 
+/// <summary>
+/// Changes the color of a cable.
+/// </summary>
 public sealed class ChangeCableColorAction(CablePart cable, string before, string after) : IUndoableAction
 {
     public void Undo() => Restore(before);

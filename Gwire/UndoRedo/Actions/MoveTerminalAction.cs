@@ -4,6 +4,10 @@ using Gwire.Models.Pairs;
 
 namespace Gwire.UndoRedo.Actions;
 
+/// <summary>
+/// Moves a terminal of a measurement pair, including the change of the point it is attached to. The terminal is detached
+/// before it moves, because an attached terminal follows its point.
+/// </summary>
 public sealed class MoveTerminalAction(SourceGroundPair pair, CircuitPart terminal,
     IReadOnlyList<SourceGroundPair> pairs, Point before, Point after,
     ConnectionPoint? beforeAttachment, ConnectionPoint? afterAttachment) : IUndoableAction

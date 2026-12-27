@@ -9,6 +9,10 @@ using Microsoft.JSInterop;
 
 namespace Gwire.Components.Renderers;
 
+/// <summary>
+/// Draws one connection point and handles its pointer gestures: dragging a point of a part moves the whole part, dragging an
+/// end of a cable moves that end and connects it to the nearest part point, and a click in signal mode toggles the signal popup.
+/// </summary>
 public partial class ConnectionPointRenderer : IDisposable
 {
     #region cascade&inject&params
@@ -16,15 +20,24 @@ public partial class ConnectionPointRenderer : IDisposable
     [Inject]
     private IJSRuntime JS { get; set; } = default!;
 
+    /// <summary>
+    /// The traced signal in signal mode, otherwise null; a click opens the signal popup only when it is set.
+    /// </summary>
     [CascadingParameter]
     private SignalTraceResult? SignalTrace { get; set; }
 
     [CascadingParameter]
     private CascadingSchemeEditorContext Context { get; set; } = default!;
 
+    /// <summary>
+    /// The drawn point.
+    /// </summary>
     [Parameter, EditorRequired]
     public ConnectionPoint Point { get; set; } = default!;
 
+    /// <summary>
+    /// Whether the cable the point belongs to is selected.
+    /// </summary>
     [Parameter]
     public bool IsSelected { get; set; }
 
@@ -33,12 +46,40 @@ public partial class ConnectionPointRenderer : IDisposable
     private string PointClass => $"connection-point{(Point.IsHighlighted ? " connection-highlight" : "")}{(IsSelected ? " cable-selected" : "")}";
 
     private ElementReference element;
+
+    /// <summary>
+    /// The pointer that started the gesture; null when none is in progress.
+    /// </summary>
     private long? pointerId;
+
+    /// <summary>
+    /// Pointer position in client coordinates when the gesture started.
+    /// </summary>
     private Point startClient;
+
+    /// <summary>
+    /// Position before the drag: of the part for a part point, of the point itself for a cable end.
+    /// </summary>
     private Point startPosition;
+
+    /// <summary>
+    /// Set once the pointer moves more than 2 px; until then the gesture is a click.
+    /// </summary>
     private bool wasDragged;
+
+    /// <summary>
+    /// Connections of the cable end before the drag.
+    /// </summary>
     private ConnectionPoint[] startConnections = [];
+
+    /// <summary>
+    /// The part point the cable end was connected to before the drag; it wins when another point is equally close.
+    /// </summary>
     private ConnectionPoint? originalConnection;
+
+    /// <summary>
+    /// The highlighted part point the cable end connects to when it is dropped.
+    /// </summary>
     private ConnectionPoint? connectionTarget;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -49,6 +90,9 @@ public partial class ConnectionPointRenderer : IDisposable
         }
     }
 
+    /// <summary>
+    /// Remembers where the gesture started; it becomes a drag only in <see cref="MoveGesture"/>.
+    /// </summary>
     private void StartGesture(PointerEventArgs args)
     {
         if (args.Button != 0 || !args.IsPrimary || pointerId is not null)
@@ -66,6 +110,10 @@ public partial class ConnectionPointRenderer : IDisposable
         startClient = new Point(args);
     }
 
+    /// <summary>
+    /// Moves the part or the cable end with the pointer. The first move over 2 px starts the drag: it freezes the history and
+    /// disconnects the cable end from its part point.
+    /// </summary>
     private void MoveGesture(PointerEventArgs args)
     {
         if (pointerId != args.PointerId)
@@ -109,6 +157,10 @@ public partial class ConnectionPointRenderer : IDisposable
         }
     }
 
+    /// <summary>
+    /// Finishes the gesture: a click toggles the signal popup in signal mode, a drag connects the cable end to its target and
+    /// records the whole move as one undoable action.
+    /// </summary>
     private Task EndGesture(PointerEventArgs args)
     {
         if (pointerId != args.PointerId)
@@ -168,6 +220,9 @@ public partial class ConnectionPointRenderer : IDisposable
         }
     });
 
+    /// <summary>
+    /// Finds the nearest part point within 20 units of the dragged cable end and highlights both.
+    /// </summary>
     private void UpdateConnectionTarget()
     {
         ConnectionPoint? target = null;
@@ -197,6 +252,9 @@ public partial class ConnectionPointRenderer : IDisposable
         Point.IsHighlighted = connectionTarget is not null;
     }
 
+    /// <summary>
+    /// Rolls the gesture back when the browser cancels its pointer.
+    /// </summary>
     private void CancelGesture(PointerEventArgs args)
     {
         if (pointerId == args.PointerId)
@@ -205,6 +263,9 @@ public partial class ConnectionPointRenderer : IDisposable
         }
     }
 
+    /// <summary>
+    /// Clears the gesture state and, after a drag, unfreezes the history.
+    /// </summary>
     private void ResetGesture()
     {
         pointerId = null;
@@ -230,6 +291,9 @@ public partial class ConnectionPointRenderer : IDisposable
         }
     }
 
+    /// <summary>
+    /// Returns the part or the cable end, with its connections, to the state before the gesture.
+    /// </summary>
     private void RollBackGesture()
     {
         if (pointerId is null)
@@ -254,5 +318,8 @@ public partial class ConnectionPointRenderer : IDisposable
         }
     }
 
+    /// <summary>
+    /// Rolls back a gesture still in progress, so the history does not stay frozen.
+    /// </summary>
     public void Dispose() => RollBackGesture();
 }

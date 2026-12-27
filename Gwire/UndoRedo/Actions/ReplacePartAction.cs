@@ -11,6 +11,9 @@ public class ReplacePartAction : IUndoableAction
     private readonly RemovePartAction removeOld;
     private readonly RemovePartAction removeNew;
 
+    /// <summary>
+    /// Prepares the replacement; the new part takes the index of the old one.
+    /// </summary>
     public ReplacePartAction(Circuit circuit, SchemeEditorState editor, CircuitPart oldPart, CircuitPart newPart)
     {
         var index = circuit.Parts.IndexOf(oldPart);

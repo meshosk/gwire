@@ -3,6 +3,9 @@ using Gwire.Models.Pairs;
 
 namespace Gwire.UndoRedo.Actions;
 
+/// <summary>
+/// Adds a measurement pair to the scheme editor.
+/// </summary>
 public sealed class AddSourceGroundPairAction(List<SourceGroundPair> pairs, SourceGroundPair pair) : IUndoableAction
 {
     private readonly int index = pairs.Count;

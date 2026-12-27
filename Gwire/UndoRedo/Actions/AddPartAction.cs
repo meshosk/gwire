@@ -4,15 +4,25 @@ using Gwire.Models.Pairs;
 
 namespace Gwire.UndoRedo.Actions;
 
+/// <summary>
+/// Adds a part or a cable to the end of the scheme; the exact reverse of <see cref="RemovePartAction"/>.
+/// </summary>
 public sealed class AddPartAction : IUndoableAction
 {
     private readonly RemovePartAction removal;
 
+    /// <summary>
+    /// Prepares adding the part; the scheme changes only in <see cref="Redo"/>.
+    /// </summary>
     public AddPartAction(Circuit circuit, SchemeEditorState editor, BaseCircuitPart part)
     {
         removal = new RemovePartAction(circuit, editor, part, circuit.Parts.Count);
     }
 
+    /// <summary>
+    /// Creates the action for a new horizontal cable, 200 units long. It is centered on the position; without one it goes to a
+    /// default place, lower for every next cable.
+    /// </summary>
     public static AddPartAction CreateCable(Circuit circuit, SchemeEditorState editor, Point? position = null)
     {
         var cableNumber = circuit.Parts.OfType<CablePart>().Count() + 1;
@@ -34,6 +44,10 @@ public sealed class AddPartAction : IUndoableAction
         return new AddPartAction(circuit, editor, cable);
     }
 
+    /// <summary>
+    /// Creates the action for a copy of the selected part in its default states and with the next coil colors. The copy is
+    /// centered on the position; without one it goes to a default place, shifted for every next part.
+    /// </summary>
     public static AddPartAction CreatePart(Circuit circuit, SchemeEditorState editor, CircuitPart selectedPart, Point? position = null)
     {
         var part = selectedPart.Clone();

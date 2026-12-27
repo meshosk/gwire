@@ -6,6 +6,11 @@ using Microsoft.AspNetCore.Components;
 
 namespace Gwire.Components.Renderers;
 
+/// <summary>
+/// Draws the path of each measurement pair (<see cref="SourceGroundPair"/>): every connection reachable from the power source
+/// and, on top in the inverted color, the connections between the power source and the ground. Hidden while the history is
+/// frozen.
+/// </summary>
 public partial class CircuitPathRenderer : IDisposable
 {
     #region cascade&inject&params
@@ -15,8 +20,15 @@ public partial class CircuitPathRenderer : IDisposable
 
     #endregion
 
+    /// <summary>
+    /// The parts, cables, and terminals whose <c>Changed</c> event renders the paths again.
+    /// </summary>
     private readonly HashSet<BaseCircuitPart> observedParts = [];
 
+    /// <summary>
+    /// Finds the point of the scheme the terminal is attached to. A terminal can be attached to another terminal, so the
+    /// attachments are followed until a point of the circuit; null when there is none.
+    /// </summary>
     private ConnectionPoint? GetCircuitPoint(SourceGroundPair pair, CircuitPart terminal)
     {
         var point = pair.GetAttachment(terminal);
@@ -29,6 +41,9 @@ public partial class CircuitPathRenderer : IDisposable
         return point;
     }
 
+    /// <summary>
+    /// SVG path data of every connection reachable from the power source, each connection once.
+    /// </summary>
     private IEnumerable<string> GetPathPoints(SourceGroundPair pair)
     {
         var source = GetCircuitPoint(pair, pair.PowerSource);
@@ -62,6 +77,10 @@ public partial class CircuitPathRenderer : IDisposable
         }
     }
 
+    /// <summary>
+    /// SVG path data of the connections on any simple path from the power source to the ground, each connection once;
+    /// empty when the ground cannot be reached.
+    /// </summary>
     private IReadOnlyList<string> GetShortCircuitPathPoints(SourceGroundPair pair)
     {
         var source = GetCircuitPoint(pair, pair.PowerSource);
@@ -153,6 +172,9 @@ public partial class CircuitPathRenderer : IDisposable
         return paths;
     }
 
+    /// <summary>
+    /// Builds SVG path data through the points; between the two ends of a cable it follows the cable's route.
+    /// </summary>
     private string GetPolylinePoints(IReadOnlyList<ConnectionPoint> path)
     {
         var start = SourceGroundPair.GetPointPosition(path[0], Context.State.SourceGroundPairs);
@@ -175,11 +197,17 @@ public partial class CircuitPathRenderer : IDisposable
         return data.ToString();
     }
 
+    /// <summary>
+    /// Inverts a color in the #RRGGBB format.
+    /// </summary>
     private static string GetInvertedColor(string color) =>
         $"#{(Convert.ToInt32(color[1..], 16) ^ 0xFFFFFF):X6}";
 
     protected override void OnInitialized() => Context.History.FrozenChanged += StateHasChanged;
 
+    /// <summary>
+    /// Keeps the <c>Changed</c> subscriptions in step with the parts and terminals in the scheme.
+    /// </summary>
     protected override void OnParametersSet()
     {
         var parts = Context.State.Circuit.Parts.Concat(Context.State.SourceGroundPairs

@@ -6,6 +6,10 @@ using Microsoft.JSInterop;
 
 namespace Gwire.Components.Renderers;
 
+/// <summary>
+/// Draws one cable of the scheme with its bend points (<see cref="CableBendPoints"/>) and end points, and offers its context
+/// menu: color, add bend point, delete. Renders again when the cable reports a change.
+/// </summary>
 public partial class CablePartRenderer : IDisposable
 {
     #region cascade&inject&params
@@ -16,20 +20,35 @@ public partial class CablePartRenderer : IDisposable
     [CascadingParameter]
     private CascadingSchemeEditorContext Context { get; set; } = default!;
 
+    /// <summary>
+    /// Raised by Delete in the context menu; the parent deletes the cable.
+    /// </summary>
     [Parameter]
     public EventCallback OnDelete { get; set; }
 
+    /// <summary>
+    /// Whether the cable is selected; a selected cable has an outline and shows its bend points.
+    /// </summary>
     [Parameter]
     public bool IsSelected { get; set; }
 
+    /// <summary>
+    /// Raised with true when the user selects the cable by a click or by opening its context menu.
+    /// </summary>
     [Parameter]
     public EventCallback<bool> IsSelectedChanged { get; set; }
 
+    /// <summary>
+    /// The drawn cable.
+    /// </summary>
     [Parameter, EditorRequired]
     public CablePart CablePart { get; set; } = default!;
 
     #endregion
 
+    /// <summary>
+    /// SVG path data of the cable, including its bend points.
+    /// </summary>
     private string CablePath => CablePart.GetPathData();
 
     /// <summary>
@@ -50,15 +69,29 @@ public partial class CablePartRenderer : IDisposable
         }
     }
 
+    /// <summary>
+    /// Width of the cable line, used to compute the crossings.
+    /// </summary>
     private const float CableWidth = 4;
+
+    /// <summary>
+    /// Width of the white outline on each side of the cable where it crosses another one.
+    /// </summary>
     private const float OutlineWidth = 5;
+
     private ElementReference elementReference;
     private readonly string elementReferenceId = $"cable-{Guid.NewGuid():N}";
 
+    /// <summary>
+    /// Selects the cable when its context menu opens, unless the history is frozen.
+    /// </summary>
     private Task SelectContextTarget() => Context.History.IsFrozen || IsSelected
         ? Task.CompletedTask
         : IsSelectedChanged.InvokeAsync(true);
 
+    /// <summary>
+    /// Changes the cable color as one undoable action; an empty value means black.
+    /// </summary>
     private void ChangeColor(string? color)
     {
         if (string.IsNullOrEmpty(color))
@@ -74,9 +107,15 @@ public partial class CablePartRenderer : IDisposable
         Context.ExecuteAction(new ChangeCableColorAction(CablePart, CablePart.Color, color));
     }
 
+    /// <summary>
+    /// Whether a bend point can be added: the position is on the cable, not on a point handle, and the history is not frozen.
+    /// </summary>
     private bool CanAddBendPoint(Point position) =>
         !Context.History.IsFrozen && CablePart.FindBendPointInsertion(position) is not null;
 
+    /// <summary>
+    /// Adds a sharp bend point on the cable at the clicked position as one undoable action.
+    /// </summary>
     private void AddBendPoint(Point position)
     {
         if (CablePart.FindBendPointInsertion(position) is not { } bend)
@@ -89,6 +128,9 @@ public partial class CablePartRenderer : IDisposable
         Context.ExecuteAction(new ChangeCableRouteAction(CablePart, CablePart.BendPoints, bends));
     }
 
+    /// <summary>
+    /// Moves the <c>Changed</c> subscription to the new cable when the parameter changes.
+    /// </summary>
     public override async Task SetParametersAsync(ParameterView parameters)
     {
         var previousCablePart = CablePart;
@@ -114,6 +156,9 @@ public partial class CablePartRenderer : IDisposable
         }
     }
 
+    /// <summary>
+    /// Selects the cable on a click.
+    /// </summary>
     private Task Select() => IsSelected ? Task.CompletedTask : IsSelectedChanged.InvokeAsync(true);
 
     private void HandleChanged() => StateHasChanged();

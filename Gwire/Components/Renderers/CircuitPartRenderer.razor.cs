@@ -11,6 +11,11 @@ using System.Text;
 
 namespace Gwire.Components.Renderers;
 
+/// <summary>
+/// Draws one part of the scheme (artwork, texts, connection points), moves it by dragging, and offers its context menu:
+/// potentiometer positions, states, signal colors, texts and values, duplicate, delete. Renders again when the part reports
+/// a change. <see cref="CircuitTerminalRenderer"/> changes the dragging for the terminals of the measurement pair.
+/// </summary>
 public partial class CircuitPartRenderer : ComponentBase, IDisposable
 {
     #region cascade&inject&params
@@ -21,31 +26,58 @@ public partial class CircuitPartRenderer : ComponentBase, IDisposable
     [CascadingParameter]
     protected CascadingSchemeEditorContext Context { get; set; } = default!;
 
+    /// <summary>
+    /// Raised by Delete in the context menu; without a handler the item is not shown.
+    /// </summary>
     [Parameter]
     public EventCallback OnDelete { get; set; }
 
+    /// <summary>
+    /// Raised by Duplicate in the context menu; without a handler the item is not shown.
+    /// </summary>
     [Parameter]
     public EventCallback OnDuplicate { get; set; }
 
+    /// <summary>
+    /// Whether the part is selected; a selected part has an outline.
+    /// </summary>
     [Parameter]
     public bool IsSelected { get; set; }
 
+    /// <summary>
+    /// Raised with true when the user selects the part by a click or by opening its context menu.
+    /// </summary>
     [Parameter]
     public EventCallback<bool> IsSelectedChanged { get; set; }
 
+    /// <summary>
+    /// The drawn part.
+    /// </summary>
     [Parameter, EditorRequired]
     public CircuitPart CircuitPart { get; set; } = default!;
 
+    /// <summary>
+    /// Raised by "Edit text…"; the item is shown only for a part with a custom text and when there is a handler.
+    /// </summary>
     [Parameter]
     public EventCallback<CircuitPart> OnEditText { get; set; }
 
+    /// <summary>
+    /// Raised by "Edit values…"; the item is shown only for a part with connection pairs and when there is a handler.
+    /// </summary>
     [Parameter]
     public EventCallback<CircuitPart> OnEditValues { get; set; }
 
     #endregion
 
+    /// <summary>
+    /// Whether the points are drawn by <see cref="ConnectionPointRenderer"/>; otherwise they are plain circles without interaction.
+    /// </summary>
     protected virtual bool UsesPointRenderer => true;
 
+    /// <summary>
+    /// Position of the part in the scheme, where it is drawn and where a drag starts.
+    /// </summary>
     protected virtual Point PartPosition => CircuitPart.SchemePosition;
 
     private string PartTransform => FormattableString.Invariant($"translate({PartPosition.X} {PartPosition.Y})");
@@ -68,18 +100,38 @@ public partial class CircuitPartRenderer : ComponentBase, IDisposable
         }
     }
 
+    /// <summary>
+    /// Whether the finished drag changed anything and is recorded as an undoable action.
+    /// </summary>
     protected virtual bool HasDragChanges => !dragStartPart.Equals(PartPosition);
 
     private ElementReference element;
     private readonly string elementReferenceId = $"part-{Guid.NewGuid():N}";
+
+    /// <summary>
+    /// Set once the pointer moves more than 2 px, so the click that ends a drag does not select the part.
+    /// </summary>
     private bool wasDragged;
+
     private long? dragPointerId;
+
+    /// <summary>
+    /// Pointer position in client coordinates when the drag started.
+    /// </summary>
     private Point dragStartClient;
+
+    /// <summary>
+    /// Position of the part when the drag started.
+    /// </summary>
     protected Point dragStartPart;
+
     // The markup SvgImageSource was encoded from.
     private string? encodedSvgMarkup;
     private string? svgImageSource;
 
+    /// <summary>
+    /// Moves the <c>Changed</c> subscription to the new part when the parameter changes.
+    /// </summary>
     public override async Task SetParametersAsync(ParameterView parameters)
     {
         var previousCircuitPart = CircuitPart;
@@ -103,10 +155,16 @@ public partial class CircuitPartRenderer : ComponentBase, IDisposable
         }
     }
 
+    /// <summary>
+    /// Selects the part when its context menu opens, unless the history is frozen.
+    /// </summary>
     private Task SelectContextTarget() => Context.History.IsFrozen || IsSelected
         ? Task.CompletedTask
         : IsSelectedChanged.InvokeAsync(true);
 
+    /// <summary>
+    /// Selects the part on a click, but not on the click that ends a drag.
+    /// </summary>
     private Task Select()
     {
         var select = !wasDragged && !IsSelected;
@@ -116,6 +174,9 @@ public partial class CircuitPartRenderer : ComponentBase, IDisposable
 
     private void HandleChanged() => StateHasChanged();
 
+    /// <summary>
+    /// Switches the state group to the state as one undoable action.
+    /// </summary>
     private void SetActiveState(PartStateGroup group, PartState state)
     {
         if (!ReferenceEquals(group.ActiveState, state))
@@ -124,6 +185,9 @@ public partial class CircuitPartRenderer : ComponentBase, IDisposable
         }
     }
 
+    /// <summary>
+    /// Turns the potentiometer to one of <see cref="Potentiometer.Positions"/> (percent) as one undoable action.
+    /// </summary>
     private void SetPotentiometerPosition(Potentiometer potentiometer, int position)
     {
         if (potentiometer.Position == position || !Potentiometer.Positions.Contains(position))
@@ -133,6 +197,9 @@ public partial class CircuitPartRenderer : ComponentBase, IDisposable
         Context.ExecuteAction(new ChangePotentiometerPositionAction(CircuitPart, potentiometer, position));
     }
 
+    /// <summary>
+    /// Changes the signal color of the coil as one undoable action.
+    /// </summary>
     private void ChangeSignalColor(CoilPair coil, string? color)
     {
         if (string.IsNullOrEmpty(color) || color == coil.Color)
@@ -143,6 +210,9 @@ public partial class CircuitPartRenderer : ComponentBase, IDisposable
         Context.ExecuteAction(new ChangeCoilColorAction(CircuitPart, coil, coil.Color, color));
     }
 
+    /// <summary>
+    /// Shows or hides the signal of the part's coils in signal mode. This is editor state, not an undoable edit.
+    /// </summary>
     private Task ToggleSignal() => Context.ChangeState(state =>
     {
         if (!state.HiddenSignalParts.Remove(CircuitPart))
@@ -152,6 +222,9 @@ public partial class CircuitPartRenderer : ComponentBase, IDisposable
     });
 
 #region Dragging
+        /// <summary>
+        /// Starts dragging the part and freezes the history until the drag ends.
+        /// </summary>
         private void StartDrag(PointerEventArgs eventArgs)
     {
         if (eventArgs.Button != 0 || !eventArgs.IsPrimary || dragPointerId is not null || Context.History.IsFrozen)
@@ -166,6 +239,9 @@ public partial class CircuitPartRenderer : ComponentBase, IDisposable
         Context.History.Freeze();
         OnDragStarted();
     }
+        /// <summary>
+        /// Moves the part with the pointer, without recording an undoable action yet.
+        /// </summary>
         private void MoveDraggedPart(PointerEventArgs eventArgs)
         {
             if (dragPointerId != eventArgs.PointerId)
@@ -184,6 +260,9 @@ public partial class CircuitPartRenderer : ComponentBase, IDisposable
             }
             OnDragMoved();
         }
+    /// <summary>
+    /// Finishes the drag and records the whole move as one undoable action.
+    /// </summary>
     private void EndDrag(PointerEventArgs eventArgs)
     {
         if (dragPointerId != eventArgs.PointerId)
@@ -200,6 +279,9 @@ public partial class CircuitPartRenderer : ComponentBase, IDisposable
         ResetDrag();
     }
 
+    /// <summary>
+    /// Cancels the drag and returns the part to where it started.
+    /// </summary>
     private void CancelDrag(PointerEventArgs eventArgs)
     {
         if (dragPointerId == eventArgs.PointerId)
@@ -208,14 +290,36 @@ public partial class CircuitPartRenderer : ComponentBase, IDisposable
             ResetDrag();
         }
     }
+
+    /// <summary>
+    /// Called when a drag starts, after the start position is stored.
+    /// </summary>
     protected virtual void OnDragStarted() { }
+
+    /// <summary>
+    /// Called after every pointer move of a drag.
+    /// </summary>
     protected virtual void OnDragMoved() { }
+
+    /// <summary>
+    /// Called at the end of a drag, before <see cref="HasDragChanges"/> is checked and the action is recorded.
+    /// </summary>
     protected virtual void OnDragEnding() { }
+
+    /// <summary>
+    /// Called when a finished or canceled drag is cleaned up.
+    /// </summary>
     protected virtual void OnDragReset() { }
 
+    /// <summary>
+    /// The undoable action for the move; also used to roll back a canceled drag.
+    /// </summary>
     protected virtual IUndoableAction CreateMoveAction() =>
         new MovePartAction(CircuitPart, dragStartPart, CircuitPart.SchemePosition.Copy());
 
+    /// <summary>
+    /// Clears the drag state and unfreezes the history.
+    /// </summary>
     private void ResetDrag()
     {
         OnDragReset();
@@ -224,6 +328,9 @@ public partial class CircuitPartRenderer : ComponentBase, IDisposable
     }
 #endregion
 
+    /// <summary>
+    /// Unsubscribes from the part and cancels a drag still in progress, so the history does not stay frozen.
+    /// </summary>
     public virtual void Dispose()
     {
         CircuitPart.Changed -= HandleChanged;

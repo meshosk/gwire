@@ -12,6 +12,9 @@ public sealed class PartSnapshotAction(PartEditorState editor, PartSnapshot init
     public void Undo() => SwapSnapshot();
     public void Redo() => SwapSnapshot();
 
+    /// <summary>
+    /// Restores the stored snapshot and keeps the current state for the opposite direction.
+    /// </summary>
     private void SwapSnapshot()
     {
         var current = editor.CaptureSnapshot();

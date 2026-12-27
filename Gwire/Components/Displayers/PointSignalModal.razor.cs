@@ -7,6 +7,10 @@ using Microsoft.AspNetCore.Components;
 
 namespace Gwire.Components.Displayers;
 
+/// <summary>
+/// Signal mode popup of one connection point: the level of each coil's signal at the point and their combined signal,
+/// in decibels per band (bass, mids, treble). It is drawn inside the scheme SVG and follows its point.
+/// </summary>
 public partial class PointSignalModal
 {
     #region cascade&inject&params
@@ -14,12 +18,22 @@ public partial class PointSignalModal
     [CascadingParameter]
     private CascadingSchemeEditorContext Context { get; set; } = default!;
 
+    /// <summary>
+    /// The inspected point; the popup is placed above it.
+    /// </summary>
     [Parameter, EditorRequired]
     public ConnectionPoint Point { get; set; } = default!;
 
+    /// <summary>
+    /// The traced signals of all points by coil (<see cref="SignalTraceResult.PointSignals"/>). A point that is missing here
+    /// has no active signal.
+    /// </summary>
     [Parameter, EditorRequired]
     public IReadOnlyDictionary<ConnectionPoint, IReadOnlyDictionary<CoilPair, PointSignal>> PointSignals { get; set; } = default!;
 
+    /// <summary>
+    /// Raised by the close button; the parent removes the popup.
+    /// </summary>
     [Parameter]
     public EventCallback OnClose { get; set; }
 
@@ -56,6 +70,9 @@ public partial class PointSignalModal
         return FormattableString.Invariant($"color: color-mix(in srgb, var(--bs-danger) {red * 100:0}%, var(--bs-body-color))");
     }
 
+    /// <summary>
+    /// Formats a level relative to the coil's own signal as signed decibels; anything below -60 dB is shown as "&lt; -60 dB".
+    /// </summary>
     private static string FormatDecibels(double level)
     {
         var decibels = SignalSpectrum.ToDecibels(level);
