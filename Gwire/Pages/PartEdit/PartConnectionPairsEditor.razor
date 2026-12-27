@@ -48,5 +48,16 @@
                    @bind:set="value => Context.ChangeModel(editor => coil.Color = value)" />
         }
 
+        @if (selectedPair is Potentiometer potentiometer)
+        {
+            <label class="form-label" for="potentiometer-position">Position</label>
+            <select id="potentiometer-position" class="form-select mb-3" @bind:get="potentiometer.Position"
+                    @bind:set="value => Context.ChangeModel(editor => potentiometer.Position = value)">
+                @foreach (var position in Potentiometer.Positions)
+                {
+                    <option value="@position">@position%</option>
+                }
+            </select>
+        }
     </Fieldset>
 }

@@ -9,10 +9,9 @@ Route `/part-editor`. Files in `Gwire/Pages/PartEdit/`, plus the toolbar in `Gwi
 | `PartEditorCanvas` | Canvas: connection lines, points, the part's text and the pairs' value texts over `PartSvgBackground`; dragging points and texts. |
 | `CascadingPartEditorContext` | The editor model, cascaded from the page to the toolbar, the sidebar and the canvas: `Model`, `ChangeModel`, `Select`, `History`, `SetEditedPart`, and the shared edit methods. |
 | `PartPropertiesTab` | Part tab: name, description, value text, size, tags, SVG background. |
-| `PartPointsTab` | Points tab: point list, selected point detail and Delete, then the two editors below. |
-| `PartConnectionPairsEditor` | List, edit and delete coils, resistors, capacitors and outputs between two points. |
-| `PartPotentiometersEditor` | List, edit and delete potentiometers (A/W/B points, resistance). |
-| `PairValueFields` (`Components/`) | The value inputs of one pair (resistance, capacitance, inductance, input impedance, pot resistance) with their labels and units, used by both editors above and by the scheme's `PartValuesDialog`. Each input passes its change as an `Action` to `OnChange`; the part editor runs it with `ChangeModel`. |
+| `PartPointsTab` | Points tab: point list, selected point detail and Delete, then the pair editor below. |
+| `PartConnectionPairsEditor` | Edits the pair of the selected point: coil, resistor, capacitor, potentiometer or output. |
+| `PairValueFields` (`Components/`) | The value inputs of one pair (resistance, capacitance, inductance, input impedance, pot resistance) with their labels and units, used by the pair editor above and by the scheme's `PartValuesDialog`. Each input passes its change as an `Action` to `OnChange`; the part editor runs it with `ChangeModel`. |
 | `PartStateGroupComponent`, `PartStateComponent`, `PartPointGroupComponent` | Edit state groups, their states, and the connection groups (shorted points) of a state. |
 
 The edited part and all editor selections live in `EditorStateService.PartEditor`
@@ -80,5 +79,5 @@ Where edit logic lives: write it where the change is made (the component or page
 makes it). As soon as the same logic is needed in two places, move it into one method of
 `CascadingPartEditorContext` and call that method from both. Current shared methods:
 `DeleteSelectedPoint` (Delete key, Delete button), `TogglePointInGroup` (canvas click, "Selected point
-to group" button), `SelectState` (States tab, `SetEditedPart`), `SetPairValueShown` ("Show value" in the pairs
-and potentiometers editors; a shown text starts between the pair's points).
+to group" button), `SelectState` (States tab, `SetEditedPart`), `SetPairValueShown` ("Show value" in the pair
+editor; a shown text starts between the pair's points).
