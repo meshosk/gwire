@@ -4,7 +4,7 @@ namespace Gwire.Components.Dialogs.SearchDialog;
 /// Supplies typed data and search behavior. Pass this instance to the dialog's Options
 /// parameter and await Result. Cancellation completes Result with the default value (null for reference types).
 /// </summary>
-public sealed class SearchOptions<T> : SearchOptions
+public class SearchOptions<T> : SearchOptions
 {
     private TaskCompletionSource<T?> completion =
         new(TaskCreationOptions.RunContinuationsAsynchronously);

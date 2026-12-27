@@ -1,6 +1,6 @@
 namespace Gwire.Components.Dialogs.SearchDialog;
 
-public sealed class SearchItem<T> : SearchItem
+public class SearchItem<T> : SearchItem
 {
     public T Item { get; init; }
     private SearchOptions<T> Options { get; }
