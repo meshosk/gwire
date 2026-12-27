@@ -203,12 +203,7 @@ public partial class PartEditorToolbar : IDisposable
                 return;
             }
 
-            var savedAsCopy = savedFile is null && AvailableParts.Any(existing => !existing.IsLocal && existing.Part.Id == part.Id);
-            if (savedAsCopy)
-            {
-                part.Id = Guid.NewGuid();
-            }
-
+            var savedAsCopy = Model.Source is { IsLocal: false };
             Model.Source = await GwireParts.SavePartAsync(part);
             Context.History.Clear();
             await GwireParts.SetLastOpenedPartAsync(Model.Source);

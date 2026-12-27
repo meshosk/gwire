@@ -141,7 +141,6 @@ public partial class SavePartDialog : ComponentBase, IAsyncDisposable
             }
 
             var copy = part.Clone();
-            copy.Id = Guid.NewGuid();
             copy.Name = name;
             await GwireParts.SavePartAsync(copy);
             MessageService.Show("Part saved", $"Part saved locally as '{name}'.", MessageType.Success);

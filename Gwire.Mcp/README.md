@@ -79,7 +79,7 @@ Scheme elements are addressed by their index in the scheme (as `get_scheme` retu
 | `search_parts` | `text`, `tags` | Searches the catalog (repository parts and parts saved locally in the app). |
 | `get_part` | `catalogIndex` | Full part definition: pins, elements (coils, resistors, capacitors, outputs, potentiometers), and state groups. |
 | `create_part` | `definition`, `svgFile`, `overwrite` | Creates a part and saves it locally in the app. A local part with the same name is replaced only with `overwrite`. Returns the new `catalogIndex`. `svgFile` (optional, instead of `svgMarkup`) is read by the server. |
-| `update_part` | `catalogIndex`, `definition`, `svgFile`, `overwrite` | Saves a part built from the definition locally in place of a catalog part (a repository part stays, the result is a new local part); it keeps its Id, and without new artwork also its artwork with position and rotation. Then `repo_save_part` with `overwrite` updates its repo file. |
+| `update_part` | `catalogIndex`, `definition`, `svgFile`, `overwrite` | Saves a part built from the definition locally in place of a catalog part (a repository part stays, the result is a new local part); without new artwork it keeps its artwork with position and rotation. With an unchanged name, `repo_save_part` with `overwrite` then updates its repo file. |
 | `set_part_svg` | `catalogIndex`, `svgMarkup` or `svgFile`, `overwrite` | Replaces only the artwork of a catalog part, saved like `update_part`. |
 | `delete_local_part` | `catalogIndex` | Deletes a part saved locally in the app. |
 | `get_svg_info` | `svgFile` | viewBox, title, and pin positions from the pin marks of an SVG file, without its content (see [SVG pin marks](#svg-pin-marks)). |

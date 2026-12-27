@@ -15,7 +15,7 @@ namespace Gwire.Services.AiBridge;
 /// <see cref="AsyncCommand"/>; <see cref="AiBridgeService"/> collects <see cref="Commands"/> of all of them. The base
 /// also holds the lookups, checks, and argument readers the classes share.
 /// Catalog parts are addressed by their index in <see cref="GwirePartsService.Parts"/> (as the Add part dialog picks
-/// the object), because catalog files can share an Id (see todo.md). Pins are named by label, or by "#index" in the
+/// the object). Pins are named by label, or by "#index" in the
 /// part's points when the label is empty or not unique.
 /// </summary>
 public abstract partial class AiCommandsBase(GwirePartsService parts)

@@ -18,7 +18,7 @@ namespace Gwire.Services.AiBridge;
 /// Scheme changes are applied with the existing undoable actions and recorded in the scheme editor history, so the user
 /// can undo them and the page re-renders through <see cref="UndoRedoService.UndoRedoHistoryWrapper.Changed"/>.
 /// Scheme elements are addressed by their index in <see cref="Circuit.Parts"/> (as get_scheme returns it), because
-/// copies of the same catalog part share one <see cref="CircuitPart.Id"/>. Pins are addressed by label, or by
+/// a scheme can have several copies of the same catalog part. Pins are addressed by label, or by
 /// "#index" in the part's points when the label is empty or not unique.
 /// </summary>
 public class SchemeCommands : AiCommandsBase

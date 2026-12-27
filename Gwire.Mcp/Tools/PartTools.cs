@@ -48,7 +48,7 @@ public class PartTools(GwireAppConnection app, IConfiguration configuration)
     }
 
     [McpServerTool(Name = "update_part"),
-     Description("Saves a part built from the definition locally in place of a catalog part, like editing it in the part editor and saving locally. A local part is replaced; a repository part stays in the catalog and the result is a new local part. With a new name the part under the old name stays, and another local part with that name is replaced only with overwrite. The part keeps its Id, so repo_save_part with overwrite then updates its repo file. Without svgMarkup or svgFile the part keeps its artwork with its position and rotation (svgX, svgY, svgRotation are then ignored). Give the whole definition: pins, elements, and states that are left out are removed. Returns the catalogIndex.")]
+     Description("Saves a part built from the definition locally in place of a catalog part, like editing it in the part editor and saving locally. A local part is replaced; a repository part stays in the catalog and the result is a new local part. With a new name the part under the old name stays, and another local part with that name is replaced only with overwrite. With an unchanged name, repo_save_part with overwrite then updates its repo file. Without svgMarkup or svgFile the part keeps its artwork with its position and rotation (svgX, svgY, svgRotation are then ignored). Give the whole definition: pins, elements, and states that are left out are removed. Returns the catalogIndex.")]
     public async Task<string> UpdatePart(
         [Description(CommonTools.CatalogIndex)] int catalogIndex,
         AiPartDefinition definition,

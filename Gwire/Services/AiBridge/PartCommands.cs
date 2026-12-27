@@ -84,14 +84,13 @@ public class PartCommands : AiCommandsBase
 
     /// <summary>
     /// update_part: saves a part built from the definition locally instead of a local part, or as a local copy of a
-    /// repository part. It keeps the Id, and without new artwork (svgMarkup) also the artwork, position, and rotation.
+    /// repository part. Without new artwork (svgMarkup) it keeps the artwork, position, and rotation.
     /// With a new name the part under the old name stays, like in the part editor.
     /// </summary>
     private Task<object> UpdatePartAsync(int catalogIndex, AiPartDefinition definition, bool overwrite)
     {
         var existing = FindCatalogPart(catalogIndex);
         var part = BuildPart(definition);
-        part.Id = existing.Part.Id;
         if (string.IsNullOrEmpty(definition.SvgMarkup))
         {
             part.SvgMarkup = existing.Part.SvgMarkup;

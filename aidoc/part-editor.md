@@ -53,7 +53,7 @@ Two columns:
 - New part, open part from the catalog (`SearchDialog`), import/export `*.part.json`
   (`ObjectJsonSerializer`), import an SVG file as artwork.
 - **Save locally** (disk button) needs a name, runs `ConfirmSaveAsync`, saves with `GwirePartsService.SavePartAsync`, and clears
-  the history (see [parts-catalog.md](parts-catalog.md#saved-locally)). A repository part becomes a local copy with a new `Id`.
+  the history (see [parts-catalog.md](parts-catalog.md#saved-locally)). A repository part becomes a local copy.
 - Save and export run `ValidatePotentiometers()` first.
 - Replacing the edited part asks for confirmation when the history has entries.
 

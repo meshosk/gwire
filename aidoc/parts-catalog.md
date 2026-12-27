@@ -51,7 +51,7 @@ The disk button in both editors, "Save part locally…" in the context menu of a
   saved to. With `IsLocal` it is saved locally; null means new or imported. The models themselves do not know their file.
 - `LocalLibraryService.ConfirmSaveAsync` runs before saving. It asks before replacing another item with the same name; saving
   again under the same name does not ask. After a rename the name is checked again and the old item stays.
-- `SavePartDialog` saves a copy of a scheme part, with its values and text, under the entered name and with a new `Id`. When
+- `SavePartDialog` saves a copy of a scheme part, with its values and text, under the entered name. When
   the user does not want to replace a part with that name, the dialog opens again. The part in the scheme does not change.
 - The browser can delete the data, so the first save in a browser shows a notice (once, `IsInBrowser`) and asks for persistent
   storage. The desktop app (`gwire:` protocol) shows none. The web and the desktop app have separate data.

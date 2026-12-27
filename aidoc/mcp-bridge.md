@@ -77,10 +77,10 @@ need, so they are not registered.
   they are. The user can also click; `answer_confirmation` then returns the user's answer. While the confirmation is
   open, `AiBridgeService` refuses all other commands. If the user has another confirmation open (`IsShown`), the
   command fails, so the AI cannot answer the user's own dialog.
-- Scheme elements are addressed by their index in `Circuit.Parts`, because copies of a catalog part
-  share one `CircuitPart.Id`. Pins by label, or `#index` when the label is empty or not unique.
+- Scheme elements are addressed by their index in `Circuit.Parts`, because a scheme can have several
+  copies of a catalog part. Pins by label, or `#index` when the label is empty or not unique.
 - Catalog parts are addressed by `catalogIndex` (position in `GwirePartsService.Parts`, like the Add
-  part dialog picks the object), not by Id, because catalog files can share one Id (see `todo.md`).
+  part dialog picks the object).
 - `create_part` builds a `CircuitPart` from `AiPartDefinition` (unique non-empty pin labels, a pin in at
   most one element, tags only from `GwirePartsService.Tags`, valid potentiometers) and stores it with
   `GwirePartsService.SavePartAsync`, in IndexedDB like "Save locally"

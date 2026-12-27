@@ -19,8 +19,6 @@ public sealed class CircuitPart : BaseCircuitPart, IJsonOnDeserialized
     /// </summary>
     public List<ConnectionPair> ConnectionPairs { get; set; } = [];
 
-    public Guid Id { get; set; } = Guid.NewGuid();
-
     /// <summary>
     /// Width of the part in pixels.
     /// </summary>
