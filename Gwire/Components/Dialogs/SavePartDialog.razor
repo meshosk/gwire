@@ -1,3 +1,5 @@
+@inherits PartDialogBase
+
 <div @ref="modalElement" class="modal fade" tabindex="-1" aria-labelledby="save-part-modal-title">
     <div class="modal-dialog modal-dialog-centered">
         <form class="modal-content" @onsubmit="SaveAsync" @onsubmit:preventDefault="true">
