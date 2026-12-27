@@ -196,11 +196,6 @@ public sealed class CircuitPart : BaseCircuitPart, IJsonOnDeserialized
         ConnectionPairs.FirstOrDefault(pair => pair.Contains(point))?.Name;
 
     /// <summary>
-    /// Whether the point is a terminal of a pair and so cannot be deleted on its own.
-    /// </summary>
-    public bool IsElementPoint(ConnectionPoint point) => ConnectionPairs.Any(pair => pair.Contains(point));
-
-    /// <summary>
     /// Whether every potentiometer has a name and a positive total resistance.
     /// </summary>
     public bool HasValidPotentiometers() => ConnectionPairs.OfType<Potentiometer>().All(potentiometer => potentiometer.IsValid);
