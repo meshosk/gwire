@@ -15,6 +15,7 @@ namespace Gwire.Models.Base;
 [JsonDerivedType(typeof(ResistorPair), "resistor")]
 [JsonDerivedType(typeof(CapacitorPair), "capacitor")]
 [JsonDerivedType(typeof(Potentiometer), "potentiometer")]
+[JsonDerivedType(typeof(BalancePotentiometer), "balancePotentiometer")]
 [JsonDerivedType(typeof(OutputPair), "output")]
 public abstract class ConnectionPair
 {

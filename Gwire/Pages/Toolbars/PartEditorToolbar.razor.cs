@@ -154,6 +154,20 @@ public partial class PartEditorToolbar : IDisposable
         };
     }
 
+    private static BalancePotentiometer CreateBalancePotentiometer(CircuitPart part)
+    {
+        var position = NextPointPosition(part);
+        return new BalancePotentiometer
+        {
+            A = CreatePoint(part, "A1", position),
+            W = CreatePoint(part, "W1", new Point(position.X + 100, position.Y)),
+            B = CreatePoint(part, "B1", new Point(position.X + 200, position.Y)),
+            A2 = CreatePoint(part, "A2", new Point(position.X, position.Y + 100)),
+            W2 = CreatePoint(part, "W2", new Point(position.X + 100, position.Y + 100)),
+            B2 = CreatePoint(part, "B2", new Point(position.X + 200, position.Y + 100))
+        };
+    }
+
     /// <summary>
     /// Creates the pair for the edited part, names it by its type, adds it in one undoable edit, and selects its first point.
     /// </summary>

@@ -64,6 +64,11 @@
                     <i class="mdi mdi-knob add-element-mdi"></i>
                 </span>
             </button>
+            <button type="button" class="btn btn-sm btn-primary" @onclick="() => AddPair(CreateBalancePotentiometer)" title="Add balance potentiometer" aria-label="Add balance potentiometer">
+                <span class="add-element-icon" aria-hidden="true">
+                    <svg class="add-element-symbol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6.5" cy="12" r="5" /><circle cx="17.5" cy="12" r="5" /><path d="M6.5 12L4 9M17.5 12L20 9" /></svg>
+                </span>
+            </button>
             <button type="button" class="btn btn-sm btn-primary" @onclick="() => AddPair(CreateOutput)" title="Add output" aria-label="Add output">
                 <span class="add-element-icon" aria-hidden="true">
                     <i class="mdi mdi-audio-input-stereo-minijack add-element-mdi"></i>
