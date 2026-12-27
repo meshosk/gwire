@@ -1,5 +1,4 @@
 using Gwire.Models;
-using Gwire.Models.Base;
 using Gwire.Services;
 using Gwire.Models.Signal;
 using Gwire.Pages;
@@ -26,7 +25,7 @@ public partial class CircuitSignalRenderer : IDisposable
 
     #endregion
 
-    private readonly HashSet<BaseCircuitPart> observedParts = [];
+    private PartChangeObserver observer = default!;
     private SignalTraceResult? trace;
     // The hidden parts the current trace was computed with.
     private HashSet<CircuitPart> tracedHiddenParts = [];
@@ -37,25 +36,15 @@ public partial class CircuitSignalRenderer : IDisposable
     /// Traces again only when signal mode turns on, parts are added or removed, or the hidden parts change;
     /// changes of the parts themselves (wiring, values, states, positions) come through <see cref="HandleChanged"/>.
     /// </summary>
-    protected override void OnInitialized() => Context.History.FrozenChanged += HandleFrozenChanged;
+    protected override void OnInitialized()
+    {
+        observer = new PartChangeObserver(HandleChanged);
+        Context.History.FrozenChanged += HandleFrozenChanged;
+    }
 
     protected override void OnParametersSet()
     {
-        var parts = Enabled ? Context.State.Circuit.Parts.ToHashSet() : new HashSet<BaseCircuitPart>();
-        var partsChanged = false;
-        foreach (var part in observedParts.Except(parts).ToArray())
-        {
-            part.Changed -= HandleChanged;
-            observedParts.Remove(part);
-            partsChanged = true;
-        }
-        foreach (var part in parts.Except(observedParts))
-        {
-            part.Changed += HandleChanged;
-            observedParts.Add(part);
-            partsChanged = true;
-        }
-
+        var partsChanged = observer.Observe(Enabled ? Context.State.Circuit.Parts : []);
         if (!Enabled)
         {
             trace = null;
@@ -100,9 +89,6 @@ public partial class CircuitSignalRenderer : IDisposable
     public void Dispose()
     {
         Context.History.FrozenChanged -= HandleFrozenChanged;
-        foreach (var part in observedParts)
-        {
-            part.Changed -= HandleChanged;
-        }
+        observer.Dispose();
     }
 }

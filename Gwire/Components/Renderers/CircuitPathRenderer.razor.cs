@@ -23,7 +23,7 @@ public partial class CircuitPathRenderer : IDisposable
     /// <summary>
     /// The parts, cables, and terminals whose <c>Changed</c> event renders the paths again.
     /// </summary>
-    private readonly HashSet<BaseCircuitPart> observedParts = [];
+    private PartChangeObserver observer = default!;
 
     /// <summary>
     /// Finds the point of the scheme the terminal is attached to. A terminal can be attached to another terminal, so the
@@ -203,26 +203,17 @@ public partial class CircuitPathRenderer : IDisposable
     private static string GetInvertedColor(string color) =>
         $"#{(Convert.ToInt32(color[1..], 16) ^ 0xFFFFFF):X6}";
 
-    protected override void OnInitialized() => Context.History.FrozenChanged += StateHasChanged;
+    protected override void OnInitialized()
+    {
+        observer = new PartChangeObserver(HandleChanged);
+        Context.History.FrozenChanged += StateHasChanged;
+    }
 
     /// <summary>
     /// Keeps the <c>Changed</c> subscriptions in step with the parts and terminals in the scheme.
     /// </summary>
-    protected override void OnParametersSet()
-    {
-        var parts = Context.State.Circuit.Parts.Concat(Context.State.SourceGroundPairs
-            .SelectMany(pair => new[] { pair.PowerSource, pair.Ground })).ToHashSet();
-        foreach (var part in observedParts.Except(parts).ToArray())
-        {
-            part.Changed -= HandleChanged;
-            observedParts.Remove(part);
-        }
-        foreach (var part in parts.Except(observedParts))
-        {
-            part.Changed += HandleChanged;
-            observedParts.Add(part);
-        }
-    }
+    protected override void OnParametersSet() => observer.Observe(Context.State.Circuit.Parts.Concat(
+        Context.State.SourceGroundPairs.SelectMany(pair => new[] { pair.PowerSource, pair.Ground })));
 
     // While the history is frozen the paths are hidden; they are drawn again when it unfreezes.
     private void HandleChanged()
@@ -236,9 +227,6 @@ public partial class CircuitPathRenderer : IDisposable
     public void Dispose()
     {
         Context.History.FrozenChanged -= StateHasChanged;
-        foreach (var part in observedParts)
-        {
-            part.Changed -= HandleChanged;
-        }
+        observer.Dispose();
     }
 }

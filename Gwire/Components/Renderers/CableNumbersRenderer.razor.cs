@@ -1,5 +1,4 @@
 using Gwire.Models;
-using Gwire.Models.Base;
 using Gwire.Pages;
 using Microsoft.AspNetCore.Components;
 using System.Globalization;
@@ -25,32 +24,13 @@ public partial class CableNumbersRenderer : IDisposable
         .Where(item => item.Part is CablePart)
         .Select(item => ((CablePart)item.Part, item.Index));
 
-    private readonly HashSet<BaseCircuitPart> observedCables = [];
+    private PartChangeObserver observer = default!;
 
-    protected override void OnParametersSet()
-    {
-        var cables = Context.State.Circuit.Parts.OfType<CablePart>().ToHashSet<BaseCircuitPart>();
-        foreach (var cable in observedCables.Except(cables).ToArray())
-        {
-            cable.Changed -= HandleChanged;
-            observedCables.Remove(cable);
-        }
-        foreach (var cable in cables.Except(observedCables))
-        {
-            cable.Changed += HandleChanged;
-            observedCables.Add(cable);
-        }
-    }
+    protected override void OnInitialized() => observer = new PartChangeObserver(StateHasChanged);
+
+    protected override void OnParametersSet() => observer.Observe(Context.State.Circuit.Parts.OfType<CablePart>());
 
     private static int GetLabelWidth(int number) => 20 + 14 * number.ToString(CultureInfo.InvariantCulture).Length;
 
-    private void HandleChanged() => StateHasChanged();
-
-    public void Dispose()
-    {
-        foreach (var cable in observedCables)
-        {
-            cable.Changed -= HandleChanged;
-        }
-    }
+    public void Dispose() => observer.Dispose();
 }
