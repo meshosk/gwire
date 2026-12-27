@@ -13,8 +13,8 @@ namespace Gwire.Components.Renderers;
 
 /// <summary>
 /// Draws one part of the scheme (artwork, texts, connection points), moves it by dragging, and offers its context menu:
-/// potentiometer positions, states, signal colors, texts and values, duplicate, delete. Renders again when the part reports
-/// a change. <see cref="CircuitTerminalRenderer"/> changes the dragging for the terminals of the measurement pair.
+/// potentiometer positions, states, signal colors, texts and values, save locally, duplicate, delete. Renders again when
+/// the part reports a change. <see cref="CircuitTerminalRenderer"/> changes the dragging for the terminals of the measurement pair.
 /// </summary>
 public partial class CircuitPartRenderer : ComponentBase, IDisposable
 {
@@ -67,6 +67,12 @@ public partial class CircuitPartRenderer : ComponentBase, IDisposable
     /// </summary>
     [Parameter]
     public EventCallback<CircuitPart> OnEditValues { get; set; }
+
+    /// <summary>
+    /// Raised by "Save part locally…"; without a handler the item is not shown.
+    /// </summary>
+    [Parameter]
+    public EventCallback<CircuitPart> OnSaveLocally { get; set; }
 
     #endregion
 
