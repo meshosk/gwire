@@ -16,6 +16,8 @@ namespace Gwire.Pages;
 /// </summary>
 public partial class SchemeEditor : ComponentBase, IAsyncDisposable
 {
+    #region cascade&inject&params
+
     [Inject]
     private EditorStateService EditorStateService { get; set; } = default!;
 
@@ -34,6 +36,8 @@ public partial class SchemeEditor : ComponentBase, IAsyncDisposable
     [CascadingParameter(Name = "ReloadRepository")]
     public EventCallback ReloadRepository { get; set; }
 
+    #endregion
+
     /// <summary>
     /// If present, this file will be searched in the repository and opened in the scheme editor after the repository has been loaded.
     /// </summary>
@@ -44,6 +48,7 @@ public partial class SchemeEditor : ComponentBase, IAsyncDisposable
 
     private CircuitPart? editedTextPart;
     private CircuitPart? editedValuesPart;
+    private CircuitPart? savedPart;
 
     /// <summary>
     /// Cascaded to the toolbar, the details panel, the renderers and the dialogs. Its <see cref="CascadingSchemeEditorContext.ChangeState"/>
@@ -56,7 +61,7 @@ public partial class SchemeEditor : ComponentBase, IAsyncDisposable
     protected override void OnInitialized()
     {
         editorContext = new CascadingSchemeEditorContext(State, UndoRedoService.getHistory(HistoryIds.SchemeEditor),
-            GwireParts.CreatePartSearchOptions("Add part"), EventCallback.Factory.Create(this, StateHasChanged));
+            GwireParts.CreatePartSearchOptions("Add part"), GwireParts, EventCallback.Factory.Create(this, StateHasChanged));
         editorContext.History.Changed += HandleHistoryChanged;
         GwireParts.Changed += HandleRepositoryChanged;
         AiBridge.CommandExecuted += StateHasChanged;

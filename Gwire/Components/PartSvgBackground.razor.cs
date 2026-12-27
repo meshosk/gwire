@@ -13,11 +13,15 @@ namespace Gwire.Components;
 /// </summary>
 public partial class PartSvgBackground
 {
+    #region cascade&inject&params
+
     [CascadingParameter]
     private CascadingPartEditorContext Context { get; set; } = default!;
 
     [Parameter]
     public RenderFragment? ChildContent { get; set; }
+
+    #endregion
 
     private CircuitPart Part => Context.Model.EditedPart;
 

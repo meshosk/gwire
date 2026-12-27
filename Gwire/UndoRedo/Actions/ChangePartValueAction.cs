@@ -2,6 +2,9 @@ using Gwire.Models;
 
 namespace Gwire.UndoRedo.Actions;
 
+/// <summary>
+/// Changes the custom text shown on a part.
+/// </summary>
 public sealed class ChangePartValueAction(CircuitPart part, string after) : IUndoableAction
 {
     private readonly string? before = part.CustomTextValue;

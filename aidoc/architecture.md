@@ -13,9 +13,10 @@ WebAssembly, scoped means one instance for the whole app session):
 | Service | Responsibility |
 | --- | --- |
 | `HttpClient` | Base address = app base URL. Used by the catalog service. |
-| `GwirePartsService` | Downloads and holds catalog parts, tags, and scheme list; keeps parts the user saved locally. See [parts-catalog.md](parts-catalog.md). |
+| `LocalLibraryService` | Stores parts and schemes saved locally and what was opened last in IndexedDB; asks the confirmations before saving. See [parts-catalog.md](parts-catalog.md#saved-locally). |
+| `GwirePartsService` | Downloads and holds catalog parts, tags, and scheme list, together with the parts and schemes the user saved locally. See [parts-catalog.md](parts-catalog.md). |
 | `MessageService` | Raises toast messages (`Show(title, text, MessageType)`), displayed by `MessageToasts`. |
-| `ConfirmationService` | `await ShowAsync(title, text)` returns `ConfirmationResult`; displayed by `ConfirmationDialog`. One dialog at a time (semaphore). |
+| `ConfirmationService` | `await ShowAsync(title, text)` returns `ConfirmationResult`, `ShowNoticeAsync` has only an OK button; displayed by `ConfirmationDialog`. One dialog at a time (semaphore). |
 | `UndoRedoService` | Independent undo/redo histories keyed by `HistoryIds`. See [undo-redo.md](undo-redo.md). |
 | `EditorStateService` | Holds `SchemeEditorState` and `PartEditorState` so both editors keep their document, selection, zoom, etc. when the user navigates between pages. |
 | `SchemePdfExporter` | Calls `gwire.exportSchemePdf` in JavaScript. |
@@ -48,6 +49,9 @@ fields. Instead it reads and writes through `EditorStateService.SchemeEditor` or
 `CascadingSchemeEditorContext.State` and `CascadingPartEditorContext.Model`. Use them directly
 (`State.Zoom`), without wrapper properties.
 Only transient UI flags (dialog visible, loading spinner) stay in page fields.
+
+After a page reload only what was open last is remembered: on its first render each editor toolbar opens the
+last opened repository or local item again (`LastOpenedRestored` in the state). Unsaved changes are lost.
 
 ## Change notification
 

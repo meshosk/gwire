@@ -19,20 +19,6 @@ public sealed class CircuitPart : BaseCircuitPart, IJsonOnDeserialized
     /// </summary>
     public List<ConnectionPair> ConnectionPairs { get; set; } = [];
 
-    public Guid Id { get; set; } = Guid.NewGuid();
-
-    /// <summary>
-    /// if true part was loaded from repo
-    /// </summary>
-    [JsonIgnore]
-    public bool IsFromRepo { get; set; }
-
-    /// <summary>
-    /// Use this for gerring part name
-    /// </summary>
-    [JsonIgnore]
-    public string DisplayName => IsFromRepo ? $"*{Name}" : Name;
-
     /// <summary>
     /// Width of the part in pixels.
     /// </summary>
@@ -87,6 +73,17 @@ public sealed class CircuitPart : BaseCircuitPart, IJsonOnDeserialized
         UpdateConnectedCablePoints();
     }
 
+    /// <summary>
+    /// Center of the part's SVG background in scheme coordinates.
+    /// </summary>
+    public Point GetCenter() => new(SchemePosition.X + SvgLocalPosition.X + Width / 2f,
+        SchemePosition.Y + SvgLocalPosition.Y + Height / 2f);
+
+    /// <summary>
+    /// The <see cref="SchemePosition"/> with which the part has its center at the given place in the scheme.
+    /// </summary>
+    public Point GetPositionForCenter(Point center) => new(center.X - SvgLocalPosition.X - Width / 2f,
+        center.Y - SvgLocalPosition.Y - Height / 2f);
 
     void IJsonOnDeserialized.OnDeserialized()
     {
@@ -132,8 +129,7 @@ public sealed class CircuitPart : BaseCircuitPart, IJsonOnDeserialized
             {
                 if (connectedPoint.Owner is CablePart cable)
                 {
-                    connectedPoint.LocalPosition = new Point(SchemePosition.X + point.LocalPosition.X,
-                        SchemePosition.Y + point.LocalPosition.Y);
+                    connectedPoint.LocalPosition = point.GetSchemePosition();
                     cables.Add(cable);
                 }
             }
@@ -208,11 +204,6 @@ public sealed class CircuitPart : BaseCircuitPart, IJsonOnDeserialized
     /// </summary>
     public string? GetElementName(ConnectionPoint point) =>
         ConnectionPairs.FirstOrDefault(pair => pair.Contains(point))?.Name;
-
-    /// <summary>
-    /// Whether the point is a terminal of a pair and so cannot be deleted on its own.
-    /// </summary>
-    public bool IsElementPoint(ConnectionPoint point) => ConnectionPairs.Any(pair => pair.Contains(point));
 
     /// <summary>
     /// Whether every potentiometer has a name and a positive total resistance.

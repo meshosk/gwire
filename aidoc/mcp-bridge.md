@@ -34,7 +34,7 @@ AI client ──HTTP (MCP) http://127.0.0.1:5190/mcp──> Gwire.Mcp ──ws:/
   descriptions "catalog" means the parts and schemes loaded in the app and "repo" the local clone. It saves the app's export into
   `parts/` or `schemes/` there, named like `build_indexes.py` renames files, and overwrites only with `overwrite`.
   `repo_rebuild_indexes` runs that script in a one-off Docker container of the repository's `docker-manager`. The load tools
-  read a file there and send its JSON to the app commands `import_part` (JSON import + `SavePart`) and
+  read a file there and send its JSON to the app commands `import_part` (JSON import + `SavePartAsync`) and
   `import_scheme` (JSON import + `SetCircuit`, after the unsaved-changes confirmation).
 - `AiPartDefinition.cs` is linked from `Gwire/Services/AiBridge/Models/` (namespace `Gwire.Services.AiBridge.Models`), so the `create_part` schema and the
   app read the same shape. Keep that file free of Gwire types.
@@ -70,20 +70,25 @@ need, so they are not registered.
   `EditorStateService.SchemeEditor` and scheme history, because the page may not be open.
 - `connect` behaves like adding a cable and dragging both ends: `AddPartAction.CreateCable`, then a
   `MoveCablePointAction` per end (and `ChangeCableColorAction`), each its own history entry.
-- `new_scheme` and `import_scheme` use `CascadingSchemeEditorContext.SetCircuit` (shared with the toolbar). When
+- `new_scheme`, `load_local_scheme`, and `import_scheme` use `CascadingSchemeEditorContext.SetCircuit` (shared with the toolbar). When
   `HasUnsavedChanges`, they show a confirmation through `ConfirmationService` and return `confirmationShown` without
   waiting, because the bridge executes one request at a time. The AI answers with `answer_confirmation` (`yes`/`no`,
   `ConfirmationService.AnswerAsync`), after asking the user unless all the changes are its own; the app cannot tell whose
   they are. The user can also click; `answer_confirmation` then returns the user's answer. While the confirmation is
   open, `AiBridgeService` refuses all other commands. If the user has another confirmation open (`IsShown`), the
   command fails, so the AI cannot answer the user's own dialog.
-- Scheme elements are addressed by their index in `Circuit.Parts`, because copies of a catalog part
-  share one `CircuitPart.Id`. Pins by label, or `#index` when the label is empty or not unique.
+- Scheme elements are addressed by their index in `Circuit.Parts`, because a scheme can have several
+  copies of a catalog part. Pins by label, or `#index` when the label is empty or not unique.
 - Catalog parts are addressed by `catalogIndex` (position in `GwirePartsService.Parts`, like the Add
-  part dialog picks the object), not by Id, because catalog files can share one Id (see `todo.md`).
+  part dialog picks the object).
 - `create_part` builds a `CircuitPart` from `AiPartDefinition` (unique non-empty pin labels, a pin in at
   most one element, tags only from `GwirePartsService.Tags`, valid potentiometers) and stores it with
-  `GwirePartsService.SavePart`, in memory like "Save locally". The part editor is not involved.
+  `GwirePartsService.SavePartAsync`, in IndexedDB like "Save locally"
+  ([parts-catalog.md](parts-catalog.md#saved-locally)). The part editor is not involved.
+- Commands that save locally show no popups: a used name is an error unless `overwrite` is true, and in a browser the
+  result has a `warning` that the browser can delete the data. `update_part` and `set_part_svg` on a repository part create
+  a local part and leave the repository one in the catalog.
+- A scheme is saved locally only with `save_local_scheme`; building it changes just the open scheme.
   An element can show its value text (`showValue`, center `valueX`/`valueY`, default between its pins);
   `get_part` reports it as `value` (text and center) or null.
 - Testing tools only read: `trace_path` uses `ConnectionPoint.FindPathTo` (same connectivity as the
@@ -96,8 +101,8 @@ need, so they are not registered.
 | Area | Class | Tools |
 | --- | --- | --- |
 | Common | `CommonTools` | `list_tags`, `move_file_to` |
-| Catalog | `PartTools` | `search_parts`, `get_part`, `create_part`, `update_part`, `set_part_svg`, `get_svg_info`, `export_part` |
-| Scheme | `SchemeTools` | `get_scheme`, `new_scheme`, `answer_confirmation`, `set_scheme_details`, `add_part`, `move_part`, `remove_element`, `replace_part`, `get_cable_route`, `set_cable_route`, `connect`, `attach_cable`, `set_part_state`, `set_pot_position`, `set_part_value`, `export_scheme` |
+| Catalog | `PartTools` | `search_parts`, `get_part`, `create_part`, `update_part`, `set_part_svg`, `delete_local_part`, `get_svg_info`, `export_part` |
+| Scheme | `SchemeTools` | `get_scheme`, `new_scheme`, `list_local_schemes`, `save_local_scheme`, `load_local_scheme`, `delete_local_scheme`, `answer_confirmation`, `set_scheme_details`, `add_part`, `move_part`, `remove_element`, `replace_part`, `get_cable_route`, `set_cable_route`, `connect`, `attach_cable`, `set_part_state`, `set_pot_position`, `set_part_value`, `export_scheme` |
 | Testing | `SchemeTools` | `trace_path`, `get_signal`, `get_point_signal`, `check_scheme` |
 | Repo (optional) | `RepoTools` | `repo_find_tags`, `repo_add_tags`, `repo_remove_tags`, `repo_rename_tag`, `repo_rebuild_indexes`, `repo_list_files`, `repo_load_part`, `repo_load_scheme`, `repo_save_part`, `repo_save_scheme` |
 

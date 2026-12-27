@@ -5,6 +5,8 @@ namespace Gwire.Pages.PartEdit;
 
 public partial class PartPointGroupComponent
 {
+    #region cascade&inject&params
+
     [CascadingParameter]
     private CascadingPartEditorContext Context { get; set; } = default!;
 
@@ -13,6 +15,8 @@ public partial class PartPointGroupComponent
 
     [Parameter]
     public EventCallback<ConnectionGroup> OnRemove { get; set; }
+
+    #endregion
 
     private Task AddRemovePointToGroup() => Context.Model.SelectedPointInEditor is { } selectedPoint
         ? Context.TogglePointInGroup(Group, selectedPoint)

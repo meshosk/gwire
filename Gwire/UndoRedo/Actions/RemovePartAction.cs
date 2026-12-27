@@ -4,6 +4,10 @@ using Gwire.Models.Pairs;
 
 namespace Gwire.UndoRedo.Actions;
 
+/// <summary>
+/// Removes a part or a cable from the scheme with its connections. Undo puts it back at the same index and restores its
+/// connections, the ends of the connected cables, and the attached measurement terminals.
+/// </summary>
 public sealed class RemovePartAction : IUndoableAction
 {
     private readonly Circuit circuit;
@@ -14,11 +18,18 @@ public sealed class RemovePartAction : IUndoableAction
     private readonly (ConnectionPoint Point, Point Position)[] cablePositions;
     private readonly (SourceGroundPair Pair, CircuitPart Terminal, ConnectionPoint Attachment)[] terminalAttachments;
 
+    /// <summary>
+    /// Prepares removing a part that is in the scheme.
+    /// </summary>
     public RemovePartAction(Circuit circuit, SchemeEditorState editor, BaseCircuitPart part)
         : this(circuit, editor, part, circuit.Parts.IndexOf(part))
     {
     }
 
+    /// <summary>
+    /// Prepares removing a part at the given index. The part does not have to be in the scheme yet, which
+    /// <see cref="AddPartAction"/> and <see cref="ReplacePartAction"/> use to add a part by undoing its removal.
+    /// </summary>
     internal RemovePartAction(Circuit circuit, SchemeEditorState editor, BaseCircuitPart part, int index)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(index);

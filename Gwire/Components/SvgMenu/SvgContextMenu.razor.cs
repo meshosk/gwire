@@ -7,15 +7,7 @@ namespace Gwire.Components.SvgMenu;
 
 public partial class SvgContextMenu : IAsyncDisposable
 {
-    // Keep the .NET receiver alive until any pending attachment has completed and its listener is detached.
-    private readonly SemaphoreSlim subscriptionLock = new(1, 1);
-    private ElementReference overlay;
-    private DotNetObjectReference<SvgContextMenu>? receiver;
-    private IJSObjectReference? subscription;
-    private string? attachedTarget;
-    private Point pointerPosition;
-    private bool focusMenu;
-    private bool disposed;
+    #region cascade&inject&params
 
     [Inject]
     private IJSRuntime JS { get; set; } = default!;
@@ -30,7 +22,20 @@ public partial class SvgContextMenu : IAsyncDisposable
     [Parameter, EditorRequired]
     public string Target { get; set; } = string.Empty;
 
+    #endregion
+
     internal bool IsOpen { get; private set; }
+
+    // Keep the .NET receiver alive until any pending attachment has completed and its listener is detached.
+    private readonly SemaphoreSlim subscriptionLock = new(1, 1);
+    private ElementReference overlay;
+    private DotNetObjectReference<SvgContextMenu>? receiver;
+    private IJSObjectReference? subscription;
+    private string? attachedTarget;
+    private Point pointerPosition;
+    private bool focusMenu;
+    private bool disposed;
+
     internal Point menuOpenPosition;
 
     [JSInvokable]

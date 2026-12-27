@@ -55,8 +55,7 @@ reading older versions; users and the catalog repository have existing files.
 
 ## What is not serialized
 
-`[JsonIgnore]` properties: `CircuitPart.IsFromRepo`, `DisplayName`,
-`ConnectionPoint.IsHighlighted`, `ConnectionPair.TypeName`, `Potentiometer.IsValid`,
+`[JsonIgnore]` properties: `ConnectionPoint.IsHighlighted`, `ConnectionPair.TypeName`, `Potentiometer.IsValid`,
 `CableBendPoint.Position`. Editor state (`SchemeEditorState`, `PartEditorState`,
 `SourceGroundPair`) is never saved.
 

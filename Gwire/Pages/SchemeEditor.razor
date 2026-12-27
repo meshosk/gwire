@@ -41,6 +41,7 @@
                                     OnDuplicate="() => DuplicatePart(part)"
                                     OnEditText="value => editedTextPart = value"
                                     OnEditValues="value => editedValuesPart = value"
+                                    OnSaveLocally="value => savedPart = value"
                                                      @bind-IsSelected:get="ReferenceEquals(part, State.SelectedPart)"
                                                      @bind-IsSelected:set="value => SetPartSelection(part, value)" />
                             }
@@ -86,6 +87,7 @@
 
     <PartTextDialog @bind-Part="editedTextPart" />
     <PartValuesDialog @bind-Part="editedValuesPart" />
+    <SavePartDialog @bind-Part="savedPart" />
 
     <SearchDialog Options="editorContext.PartSearchOptions" @bind-Visible="editorContext.PartSearchIsShown" />
 </CascadingValue>

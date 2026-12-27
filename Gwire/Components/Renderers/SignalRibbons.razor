@@ -2,11 +2,11 @@
 @* Hidden while the history is frozen (dragging, dialogs); drawn again after. *@
 @if (!Context.History.IsFrozen)
 {
-    @foreach (var coil in Trace.Connections.SelectMany(connection => connection.Coils).Distinct())
+    @foreach (var coil in Trace.Coils)
     {
         @foreach (var point in coil.GetPoints())
         {
-            var position = SignalPathGeometry.GetPosition(point);
+            var position = point.GetSchemePosition();
             <circle cx="@position.X" cy="@position.Y" r="15" class="signal-coil-ring" style="stroke: @coil.Color" aria-hidden="true" />
         }
     }

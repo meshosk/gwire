@@ -9,12 +9,3 @@ window.gwire.enablePointerCapture = (element) => {
         }
     });
 };
-
-window.gwire.getSvgPoint = (element, clientX, clientY) => {
-    const position = new DOMPoint(clientX, clientY).matrixTransform(element.getScreenCTM().inverse());
-    return { x: position.x, y: position.y };
-};
-
-window.gwire.focusSchemeEditor = (element) => {
-    element.closest(".scheme-editor")?.focus({ preventScroll: true });
-};

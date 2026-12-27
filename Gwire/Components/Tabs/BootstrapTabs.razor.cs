@@ -4,10 +4,7 @@ namespace Gwire.Components.Tabs;
 
 public partial class BootstrapTabs
 {
-    private readonly List<BootstrapTab> tabs = [];
-    private BootstrapTab? activeTab => tabs.ElementAtOrDefault(ActiveIndex) is { Disabled: false } selected
-        ? selected
-        : tabs.FirstOrDefault(tab => !tab.Disabled);
+    #region cascade&inject&params
 
     [Parameter]
     public int ActiveIndex { get; set; }
@@ -20,6 +17,14 @@ public partial class BootstrapTabs
 
     [Parameter]
     public RenderFragment? ChildContent { get; set; }
+
+    #endregion
+
+    private BootstrapTab? activeTab => tabs.ElementAtOrDefault(ActiveIndex) is { Disabled: false } selected
+        ? selected
+        : tabs.FirstOrDefault(tab => !tab.Disabled);
+
+    private readonly List<BootstrapTab> tabs = [];
 
     internal void Register(BootstrapTab tab)
     {

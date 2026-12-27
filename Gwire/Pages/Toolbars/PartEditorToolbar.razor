@@ -6,6 +6,9 @@
     <button type="button" class="btn btn-sm btn-outline-primary" @onclick="NewPart" title="New part" aria-label="New part">
         <i class="fa-solid fa-file-circle-plus" aria-hidden="true"></i>
     </button>
+    <button type="button" class="btn btn-sm btn-outline-primary" @onclick="SavePartToService" title="@(Context.Model.Source is { IsLocal: false } ? "Save as own copy locally" : "Save locally")" aria-label="@(Context.Model.Source is { IsLocal: false } ? "Save as own copy locally" : "Save locally")">
+        <i class="fa-solid fa-floppy-disk" aria-hidden="true"></i>
+    </button>
     <div class="btn-group btn-group-sm" role="group" aria-label="Part files">
         <button type="button" class="btn btn-sm btn-outline-primary" @onclick="LoadSelectedPart"
                 disabled="@(!AvailableParts.Any() || PartSearchIsShown)" title="Get part from repo" aria-label="Get part from repo">
@@ -20,9 +23,6 @@
         </button>
 
     </div>
-    <button type="button" class="btn btn-sm btn-outline-primary" @onclick="SavePartToService" title="@(Context.Model.EditedPart.IsFromRepo ? "Save as own copy locally" : "Save locally")" aria-label="@(Context.Model.EditedPart.IsFromRepo ? "Save as own copy locally" : "Save locally")">
-        <i class="fa-solid fa-floppy-disk" aria-hidden="true"></i>
-    </button>
     <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="ReloadRepository"
             title="Reload repository data" aria-label="Reload repository data">
         <i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i>
@@ -35,18 +35,7 @@
             <i class="fa-solid fa-rotate-right" aria-hidden="true"></i>
         </button>
     </div>
-    <a class="btn btn-sm btn-outline-primary ms-auto" href="https://github.com/meshosk/gwire/wiki/"
-       target="_blank" rel="noopener noreferrer" title="Help" aria-label="Help (opens in a new tab)">
-        <i class="fa-solid fa-circle-question" aria-hidden="true"></i>
-    </a>
-    <a class="btn btn-sm btn-outline-primary ms-2" href="https://github.com/meshosk/gwire"
-       target="_blank" rel="noopener noreferrer" title="GitHub repository" aria-label="GitHub repository (opens in a new tab)">
-        <i class="fa-brands fa-github" aria-hidden="true"></i>
-    </a>
-    <a class="btn btn-sm btn-outline-warning ms-2" href="https://buymeacoffee.com/meshosk"
-       target="_blank" rel="noopener noreferrer" title="Support the project" aria-label="Support the project (opens in a new tab)">
-        <i class="fa-solid fa-mug-hot" aria-hidden="true"></i>
-    </a>
+    <ToolbarLinks Class="ms-auto" />
     </div>
     <div class="d-flex flex-wrap align-items-center gap-2" role="group" aria-label="Add elements">
         <div class="btn-group btn-group-sm" role="group" aria-label="Add points and pairs">

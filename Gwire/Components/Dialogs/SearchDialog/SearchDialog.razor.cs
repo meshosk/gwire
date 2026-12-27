@@ -1,26 +1,11 @@
 using Microsoft.AspNetCore.Components;
-using Microsoft.AspNetCore.Components.Web;
 using Microsoft.JSInterop;
 
 namespace Gwire.Components.Dialogs.SearchDialog;
 
 public partial class SearchDialog : ComponentBase, IAsyncDisposable
 {
-    private readonly string titleId = $"search-title-{Guid.NewGuid():N}";
-    private readonly string inputId = $"search-input-{Guid.NewGuid():N}";
-    private readonly string suggestionsId = $"search-tags-{Guid.NewGuid():N}";
-    private ElementReference modalElement;
-    private IJSObjectReference? module;
-    private DotNetObjectReference<SearchDialog>? receiver;
-    private IReadOnlyList<SearchItem> results = [];
-    private SearchItem? selectedMatch;
-    private int? activeResultIndex;
-    private bool focusRequested;
-    private string draftValue = string.Empty;
-    private bool showTagSuggestions;
-    private int activeTagSuggestionIndex;
-    private bool responding;
-    private bool showRequested;
+    #region cascade&inject&params
 
     [Inject]
     private IJSRuntime JS { get; set; } = default!;
@@ -34,14 +19,20 @@ public partial class SearchDialog : ComponentBase, IAsyncDisposable
     [Parameter]
     public EventCallback<bool> VisibleChanged { get; set; }
 
-    private IReadOnlyList<string> TagSuggestions => draftValue.StartsWith('#')
-        ? Options.AvailableTags
-            .Where(tag => !Options.Tags.Contains(tag, StringComparer.OrdinalIgnoreCase))
-            .Where(tag => tag.Contains(draftValue[1..].Trim(), StringComparison.OrdinalIgnoreCase))
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .Take(8)
-            .ToList()
-        : [];
+    #endregion
+
+    private readonly string titleId = $"search-title-{Guid.NewGuid():N}";
+    private ElementReference modalElement;
+    private IJSObjectReference? module;
+    private DotNetObjectReference<SearchDialog>? receiver;
+    private List<string> tags = [];
+    private List<string> textTerms = [];
+    private IReadOnlyList<SearchItem> results = [];
+    private SearchItem? selectedMatch;
+    private int? activeResultIndex;
+    private bool focusRequested;
+    private bool responding;
+    private bool showRequested;
 
     public override async Task SetParametersAsync(ParameterView parameters)
     {
@@ -57,7 +48,9 @@ public partial class SearchDialog : ComponentBase, IAsyncDisposable
         {
             responding = false;
             selectedMatch = null;
-            ClearFilters();
+            tags = [];
+            textTerms = [];
+            UpdateResults();
         }
         else if (module is not null)
         {
@@ -104,18 +97,6 @@ public partial class SearchDialog : ComponentBase, IAsyncDisposable
         {
             case "ArrowDown":
             case "ArrowUp":
-                if (showTagSuggestions)
-                {
-                    var suggestions = TagSuggestions;
-                    if (suggestions.Count > 0)
-                    {
-                        activeTagSuggestionIndex = (activeTagSuggestionIndex +
-                            (key == "ArrowDown" ? 1 : -1) + suggestions.Count) % suggestions.Count;
-                        StateHasChanged();
-                    }
-                    return;
-                }
-
                 if (results.Count == 0)
                 {
                     return;
@@ -124,7 +105,6 @@ public partial class SearchDialog : ComponentBase, IAsyncDisposable
                 activeResultIndex = activeResultIndex is { } current
                     ? Math.Clamp(current + (key == "ArrowDown" ? 1 : -1), 0, results.Count - 1)
                     : key == "ArrowDown" ? 0 : results.Count - 1;
-                CloseTagSuggestions();
                 focusRequested = true;
                 StateHasChanged();
                 break;
@@ -153,10 +133,10 @@ public partial class SearchDialog : ComponentBase, IAsyncDisposable
     {
         activeResultIndex = null;
         focusRequested = Visible && !showRequested;
-        var hasFilters = Options.Tags.Count > 0 || Options.TextTerms.Count > 0;
+        var hasFilters = tags.Count > 0 || textTerms.Count > 0;
         results = hasFilters
             ? Options.TextItems
-                .Select(item => (Item: item, Score: item.Relevance(Options.Tags, Options.TextTerms)))
+                .Select(item => (Item: item, Score: item.Relevance(tags, textTerms)))
                 .Where(match => match.Score > 0)
                 .OrderByDescending(match => match.Score)
                 .Take(10)
@@ -164,85 +144,6 @@ public partial class SearchDialog : ComponentBase, IAsyncDisposable
                 .ToList()
             : Options.TextItems;
         StateHasChanged();
-    }
-
-    private void ResetTagSuggestions()
-    {
-        activeResultIndex = null;
-        activeTagSuggestionIndex = 0;
-        showTagSuggestions = draftValue.StartsWith('#');
-    }
-
-    private void CloseTagSuggestions() => showTagSuggestions = false;
-
-    private void HandleKeyDown(KeyboardEventArgs args)
-    {
-        if (responding || args.Key != "Enter")
-        {
-            return;
-        }
-
-        if (draftValue.StartsWith('#'))
-        {
-            var suggestions = TagSuggestions;
-            if (suggestions.Count > 0)
-            {
-                AddTag(suggestions[Math.Clamp(activeTagSuggestionIndex, 0, suggestions.Count - 1)]);
-            }
-        }
-        else
-        {
-            var term = draftValue.Trim();
-            if (term.Length == 0)
-            {
-                return;
-            }
-
-            if (!Options.TextTerms.Contains(term, StringComparer.OrdinalIgnoreCase))
-            {
-                Options.TextTerms.Add(term);
-            }
-            ClearInput();
-        }
-    }
-
-    private void AddTag(string tag)
-    {
-        if (responding || !TagSuggestions.Contains(tag, StringComparer.OrdinalIgnoreCase))
-        {
-            return;
-        }
-
-        Options.Tags.Add(tag);
-        ClearInput();
-    }
-
-    private void ClearInput()
-    {
-        draftValue = string.Empty;
-        CloseTagSuggestions();
-        activeTagSuggestionIndex = 0;
-        UpdateResults();
-    }
-
-    private void ClearFilters()
-    {
-        Options.Tags.Clear();
-        Options.TextTerms.Clear();
-        ClearInput();
-    }
-
-    private void RemoveTag(string tag)
-    {
-        Options.Tags.Remove(tag);
-        activeTagSuggestionIndex = 0;
-        UpdateResults();
-    }
-
-    private void RemoveTextTerm(string term)
-    {
-        Options.TextTerms.Remove(term);
-        UpdateResults();
     }
 
     private async Task SelectAsync(SearchItem match)

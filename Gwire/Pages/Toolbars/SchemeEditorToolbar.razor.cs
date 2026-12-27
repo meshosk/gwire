@@ -7,7 +7,7 @@ using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.JSInterop;
 using System.Text.Json;
 
-namespace Gwire.Pages;
+namespace Gwire.Pages.Toolbars;
 
 /// <summary>
 /// The scheme editor toolbar: file and repository actions, PDF export, zoom, undo/redo, share link,
@@ -15,6 +15,8 @@ namespace Gwire.Pages;
 /// </summary>
 public partial class SchemeEditorToolbar : IAsyncDisposable
 {
+    #region cascade&inject&params
+
     [Inject]
     private IJSRuntime JS { get; set; } = default!;
 
@@ -48,6 +50,8 @@ public partial class SchemeEditorToolbar : IAsyncDisposable
     [Parameter]
     public string? OpenJson { get; set; }
 
+    #endregion
+
     private SchemeEditorState State => Context.State;
 
     private int ZoomPercentage => (int)MathF.Round(State.Zoom * 100);
@@ -76,9 +80,18 @@ public partial class SchemeEditorToolbar : IAsyncDisposable
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (firstRender && OpenJson is not null)
+        if (!firstRender)
+        {
+            return;
+        }
+
+        if (OpenJson is not null)
         {
             await OpenJsonSchemeAsync(OpenJson);
+        }
+        else if (!State.LastOpenedRestored)
+        {
+            await RestoreLastOpenedSchemeAsync();
         }
     }
 
@@ -111,10 +124,48 @@ public partial class SchemeEditorToolbar : IAsyncDisposable
         await Context.SetCircuit(new Circuit(), null);
     }
 
+    /// <summary>
+    /// The disk button: saves the scheme locally after the name and the confirmations of
+    /// <see cref="LocalLibraryService.ConfirmSaveAsync"/> are checked.
+    /// </summary>
+    private async Task SaveSchemeAsync()
+    {
+        if (Context.History.IsFrozen)
+        {
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(State.Circuit.Name))
+        {
+            MessageService.Show("Scheme not saved", "Enter a scheme name before saving.", MessageType.Warning);
+            await Context.ChangeState(state => state.ShowDetails = true);
+            return;
+        }
+
+        try
+        {
+            if (!await GwireParts.LocalLibrary.ConfirmSaveAsync(LocalLibraryService.Schemes,
+                ObjectJsonSerializer.CreateFileName(State.Circuit.Name, "scheme"), State.Source is { IsLocal: true } source ? source.File : null) || Context.History.IsFrozen)
+            {
+                return;
+            }
+
+            await Context.SaveLocallyAsync();
+            MessageService.Show("Scheme saved", "Scheme saved locally.", MessageType.Success);
+        }
+        catch (Exception exception) when (exception is JsonException or IOException)
+        {
+            Logger.LogError(exception, "Saving the scheme locally failed.");
+            MessageService.Show("Scheme not saved", "The scheme could not be saved. The storage may be full or not available; export the scheme as JSON instead.", MessageType.Danger);
+        }
+    }
+
     private Task ImportSchemeAsync(InputFileChangeEventArgs eventArgs) =>
         ImportSchemeAsync(() => Task.FromResult(eventArgs.File.OpenReadStream()), null);
 
-    private async Task ImportSchemeAsync(Func<Task<Stream>> openJsonStream, string? repositorySchemeFile)
+    /// <param name="openJsonStream">Opens the scheme JSON.</param>
+    /// <param name="scheme">The repository or local scheme the JSON belongs to, or null for a file of the user.</param>
+    private async Task ImportSchemeAsync(Func<Task<Stream>> openJsonStream, GwireSchemeInfo? scheme)
     {
         if (Context.History.IsFrozen)
         {
@@ -149,7 +200,7 @@ public partial class SchemeEditorToolbar : IAsyncDisposable
             return;
         }
 
-        await Context.SetCircuit(circuit, repositorySchemeFile);
+        await Context.SetCircuit(circuit, scheme);
         await JS.InvokeVoidAsync("gwire.fitSchemeContent", Context.EditorElement);
         MessageService.Show("Scheme imported", "Scheme imported successfully.", MessageType.Success);
     }
@@ -230,11 +281,11 @@ public partial class SchemeEditorToolbar : IAsyncDisposable
             return;
         }
 
-        await LoadRepositorySchemeAsync(scheme);
+        await LoadSchemeAsync(scheme);
     }
 
     private void ShowShareLink() =>
-        shareLink = $"{Navigation.BaseUri}?page=scheme-editor&open-json={Uri.EscapeDataString(State.RepositorySchemeFile!)}";
+        shareLink = $"{Navigation.BaseUri}?page=scheme-editor&open-json={Uri.EscapeDataString(State.Source!.File)}";
 
     private async Task OpenJsonSchemeAsync(string file)
     {
@@ -247,17 +298,35 @@ public partial class SchemeEditorToolbar : IAsyncDisposable
             return;
         }
 
-        var scheme = GwireParts.Schemes.FirstOrDefault(info => info.File == file);
+        var scheme = GwireParts.Schemes.FirstOrDefault(info => !info.IsLocal && info.File == file);
         if (scheme is null)
         {
             return;
         }
 
-        await LoadRepositorySchemeAsync(scheme);
+        await LoadSchemeAsync(scheme);
         StateHasChanged();
+        if (State.Source is { IsLocal: false } source && source.File == file)
+        {
+            // Without open-json in the address, a reload opens the last opened scheme instead of this one again.
+            Navigation.NavigateTo("?page=scheme-editor", replace: true);
+        }
     }
 
-    private async Task LoadRepositorySchemeAsync(GwireSchemeInfo scheme)
+    /// <summary>
+    /// Opens the scheme that was open before the app was reloaded, unless the AI already changed the empty one.
+    /// </summary>
+    private async Task RestoreLastOpenedSchemeAsync()
+    {
+        State.LastOpenedRestored = true;
+        if (!Context.HasUnsavedChanges && await GwireParts.FindLastOpenedSchemeAsync() is { } scheme)
+        {
+            await LoadSchemeAsync(scheme);
+            StateHasChanged();
+        }
+    }
+
+    private async Task LoadSchemeAsync(GwireSchemeInfo scheme)
     {
         isLoadingScheme = true;
         try
@@ -266,7 +335,7 @@ public partial class SchemeEditorToolbar : IAsyncDisposable
             {
                 await JS.InvokeVoidAsync("gwire.showPdfExportProgress", progressModal);
                 return await GwireParts.LoadSchemeAsync(scheme);
-            }, scheme.File);
+            }, scheme);
         }
         finally
         {

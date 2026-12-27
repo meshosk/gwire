@@ -5,10 +5,7 @@ namespace Gwire.Components.Dialogs;
 
 public partial class ShareLinkDialog : ComponentBase, IAsyncDisposable
 {
-    private ElementReference modalElement;
-    private IJSObjectReference? module;
-    private DotNetObjectReference<ShareLinkDialog>? receiver;
-    private bool showRequested;
+    #region cascade&inject&params
 
     [Inject]
     private IJSRuntime JS { get; set; } = default!;
@@ -18,6 +15,13 @@ public partial class ShareLinkDialog : ComponentBase, IAsyncDisposable
 
     [Parameter]
     public EventCallback<string?> LinkChanged { get; set; }
+
+    #endregion
+
+    private ElementReference modalElement;
+    private IJSObjectReference? module;
+    private DotNetObjectReference<ShareLinkDialog>? receiver;
+    private bool showRequested;
 
     public override async Task SetParametersAsync(ParameterView parameters)
     {

@@ -18,7 +18,7 @@ namespace Gwire.Services.AiBridge;
 /// Scheme changes are applied with the existing undoable actions and recorded in the scheme editor history, so the user
 /// can undo them and the page re-renders through <see cref="UndoRedoService.UndoRedoHistoryWrapper.Changed"/>.
 /// Scheme elements are addressed by their index in <see cref="Circuit.Parts"/> (as get_scheme returns it), because
-/// copies of the same catalog part share one <see cref="CircuitPart.Id"/>. Pins are addressed by label, or by
+/// a scheme can have several copies of the same catalog part. Pins are addressed by label, or by
 /// "#index" in the part's points when the label is empty or not unique.
 /// </summary>
 public class SchemeCommands : AiCommandsBase
@@ -38,7 +38,7 @@ public class SchemeCommands : AiCommandsBase
     /// not be open. It has no page to re-render; <see cref="AiBridgeService.CommandExecuted"/> does that.
     /// </summary>
     private CascadingSchemeEditorContext Scheme => scheme ??= new CascadingSchemeEditorContext(editorState.SchemeEditor,
-        undoRedo.getHistory(HistoryIds.SchemeEditor), PartsService.CreatePartSearchOptions("Add part"), EventCallback.Empty);
+        undoRedo.getHistory(HistoryIds.SchemeEditor), PartsService.CreatePartSearchOptions("Add part"), PartsService, EventCallback.Empty);
 
     private Circuit Circuit => editorState.SchemeEditor.Circuit;
 
@@ -87,6 +87,10 @@ public class SchemeCommands : AiCommandsBase
         Command("set_part_value", args => SetPartValue(RequiredInt(args, "index"), OptionalString(args, "value") ?? string.Empty));
         AsyncCommand("export_scheme", _ => ExportSchemeAsync());
         AsyncCommand("import_scheme", args => ImportSchemeAsync(RequiredString(args, "content")));
+        Command("list_local_schemes", _ => ListLocalSchemes());
+        AsyncCommand("save_local_scheme", args => SaveLocalSchemeAsync(OptionalBool(args, "overwrite")));
+        AsyncCommand("load_local_scheme", args => LoadLocalSchemeAsync(RequiredString(args, "file")));
+        AsyncCommand("delete_local_scheme", args => DeleteLocalSchemeAsync(RequiredString(args, "file")));
         AsyncCommand("answer_confirmation", args => AnswerConfirmationAsync(RequiredString(args, "answer")));
         Command("trace_path", args => TracePath(RequiredInt(args, "fromIndex"), RequiredString(args, "fromPin"),
             RequiredInt(args, "toIndex"), RequiredString(args, "toPin")));
@@ -111,7 +115,7 @@ public class SchemeCommands : AiCommandsBase
             {
                 entry.index,
                 name = entry.part.Name,
-                center = GetCenter(entry.part),
+                center = entry.part.GetCenter(),
                 value = entry.part.CustomTextValue,
                 stateGroups = entry.part.StateGroups.Where(group => group.States.Count > 0).Select(group => new
                 {
@@ -182,17 +186,70 @@ public class SchemeCommands : AiCommandsBase
     }
 
     /// <summary>
+    /// list_local_schemes: the schemes saved locally.
+    /// </summary>
+    private object ListLocalSchemes() => PartsService.Schemes.Where(info => info.IsLocal)
+        .Select(info => new { file = info.File, name = info.Name, description = info.Description, tags = info.Tags })
+        .ToList();
+
+    /// <summary>
+    /// save_local_scheme: saves the open scheme locally, like the disk button.
+    /// </summary>
+    /// <exception cref="AiBridgeException">The editor is busy, or the name is empty or used by another local scheme.</exception>
+    private async Task<object> SaveLocalSchemeAsync(bool overwrite)
+    {
+        EnsureNotFrozen();
+        await EnsureCanSaveLocallyAsync(LocalLibraryService.Schemes, "scheme", Circuit.Name,
+            editorState.SchemeEditor.Source is { IsLocal: true } source ? source.File : null, overwrite);
+        await Scheme.SaveLocallyAsync();
+        return new { file = editorState.SchemeEditor.Source!.File, warning = LocalSaveWarning };
+    }
+
+    /// <summary>
+    /// load_local_scheme: opens a scheme saved locally; shows a confirmation first when the open scheme has unsaved changes.
+    /// </summary>
+    /// <exception cref="AiBridgeException">No local scheme has the file name, the editor is busy, or another confirmation is open.</exception>
+    private async Task<object> LoadLocalSchemeAsync(string file)
+    {
+        var scheme = FindLocalScheme(file);
+        await using var stream = await PartsService.LoadSchemeAsync(scheme);
+        var circuit = await ObjectJsonSerializer.ImportAsync<Circuit>(stream);
+        return await ReplaceSchemeAsync("open a locally saved scheme", circuit, scheme);
+    }
+
+    /// <summary>
+    /// delete_local_scheme: deletes a scheme saved locally. When it is open in the editor, it stays there unsaved.
+    /// </summary>
+    /// <exception cref="AiBridgeException">No local scheme has the file name.</exception>
+    private async Task<object> DeleteLocalSchemeAsync(string file)
+    {
+        await PartsService.DeleteLocalSchemeAsync(FindLocalScheme(file).File);
+        if (editorState.SchemeEditor.Source is { IsLocal: true } source && source.File == file)
+        {
+            editorState.SchemeEditor.Source = null;
+        }
+        return new { deleted = file };
+    }
+
+    /// <exception cref="AiBridgeException">No local scheme has the file name.</exception>
+    private GwireSchemeInfo FindLocalScheme(string file) =>
+        PartsService.Schemes.FirstOrDefault(info => info.IsLocal && info.File == file)
+            ?? throw new AiBridgeException($"No local scheme has the file name '{file}'. Use list_local_schemes.");
+
+    /// <summary>
     /// Replaces the open scheme. When it has unsaved changes, shows a confirmation and returns without waiting for the
     /// answer; the scheme is replaced after the user or the AI (answer_confirmation) answers yes.
     /// </summary>
     /// <param name="action">What the AI wants to do, for the confirmation text.</param>
+    /// <param name="circuit">The new scheme.</param>
+    /// <param name="source">The local scheme it was opened from, or null.</param>
     /// <exception cref="AiBridgeException">The editor is busy or another confirmation is open.</exception>
-    private async Task<object> ReplaceSchemeAsync(string action, Circuit circuit)
+    private async Task<object> ReplaceSchemeAsync(string action, Circuit circuit, GwireSchemeInfo? source = null)
     {
         EnsureNotFrozen();
         if (!Scheme.HasUnsavedChanges)
         {
-            await Scheme.SetCircuit(circuit, null);
+            await Scheme.SetCircuit(circuit, source);
             return new { };
         }
         if (confirmation.IsShown)
@@ -200,7 +257,7 @@ public class SchemeCommands : AiCommandsBase
             throw new AiBridgeException("The user has another confirmation open in the app. Ask the user to answer it, then try again.");
         }
 
-        schemeReplacement = ReplaceSchemeAfterConfirmationAsync(action, circuit);
+        schemeReplacement = ReplaceSchemeAfterConfirmationAsync(action, circuit, source);
         return new
         {
             confirmationShown = true,
@@ -214,14 +271,14 @@ public class SchemeCommands : AiCommandsBase
     /// Shows the confirmation, waits for the answer, and replaces the scheme when it is yes.
     /// </summary>
     /// <exception cref="AiBridgeException">The editor is busy.</exception>
-    private async Task<ConfirmationResult> ReplaceSchemeAfterConfirmationAsync(string action, Circuit circuit)
+    private async Task<ConfirmationResult> ReplaceSchemeAfterConfirmationAsync(string action, Circuit circuit, GwireSchemeInfo? source)
     {
         var result = await confirmation.ShowAsync("Unsaved changes",
             $"The AI wants to {action}. This scheme has unsaved changes. Do you want to discard them?");
         if (result == ConfirmationResult.YES)
         {
             EnsureNotFrozen();
-            await Scheme.SetCircuit(circuit, null);
+            await Scheme.SetCircuit(circuit, source);
             SchemeReplaced?.Invoke();
         }
         return result;
@@ -256,7 +313,7 @@ public class SchemeCommands : AiCommandsBase
     /// </summary>
     private object AddPart(int catalogIndex, float x, float y)
     {
-        var catalogPart = FindCatalogPart(catalogIndex);
+        var catalogPart = FindCatalogPart(catalogIndex).Part;
         Execute(AddPartAction.CreatePart(Circuit, editorState.SchemeEditor, catalogPart, new Point(x, y)));
         return new { index = Circuit.Parts.Count - 1 };
     }
@@ -267,8 +324,7 @@ public class SchemeCommands : AiCommandsBase
     private object MovePart(int index, float x, float y)
     {
         var part = GetCircuitPart(index);
-        var after = new Point(x - part.SvgLocalPosition.X - part.Width / 2f, y - part.SvgLocalPosition.Y - part.Height / 2f);
-        Execute(new MovePartAction(part, part.SchemePosition.Copy(), after));
+        Execute(new MovePartAction(part, part.SchemePosition.Copy(), part.GetPositionForCenter(new Point(x, y))));
         return new { };
     }
 
@@ -325,8 +381,8 @@ public class SchemeCommands : AiCommandsBase
         }
         EnsureNotFrozen();
 
-        var start = GetSchemePosition(from);
-        var end = GetSchemePosition(to);
+        var start = from.GetSchemePosition();
+        var end = to.GetSchemePosition();
         Execute(AddPartAction.CreateCable(Circuit, editorState.SchemeEditor, new Point((start.X + end.X) / 2, (start.Y + end.Y) / 2)));
         var cable = (CablePart)Circuit.Parts[^1];
         ConnectCableEnd(cable.Points[0], from);
@@ -347,11 +403,9 @@ public class SchemeCommands : AiCommandsBase
     private object ReplacePart(int index, int catalogIndex)
     {
         var oldPart = GetCircuitPart(index);
-        var newPart = FindCatalogPart(catalogIndex).Clone();
+        var newPart = FindCatalogPart(catalogIndex).Part.Clone();
         newPart.ResetStates();
-        newPart.SchemePosition = new Point(
-            oldPart.SchemePosition.X + oldPart.SvgLocalPosition.X + oldPart.Width / 2f - newPart.SvgLocalPosition.X - newPart.Width / 2f,
-            oldPart.SchemePosition.Y + oldPart.SvgLocalPosition.Y + oldPart.Height / 2f - newPart.SvgLocalPosition.Y - newPart.Height / 2f);
+        newPart.SchemePosition = newPart.GetPositionForCenter(oldPart.GetCenter());
         newPart.CustomTextValue = oldPart.CustomTextValue;
         foreach (var pair in newPart.ConnectionPairs)
         {
@@ -663,20 +717,4 @@ public class SchemeCommands : AiCommandsBase
         element = point.Owner.Name,
         pin = PinName(point)
     };
-
-    /// <summary>
-    /// The center of a part in scheme coordinates.
-    /// </summary>
-    private static object GetCenter(CircuitPart part) => new
-    {
-        x = part.SchemePosition.X + part.SvgLocalPosition.X + part.Width / 2f,
-        y = part.SchemePosition.Y + part.SvgLocalPosition.Y + part.Height / 2f
-    };
-
-    /// <summary>
-    /// The position of a pin in scheme coordinates.
-    /// </summary>
-    private static Point GetSchemePosition(ConnectionPoint point) => point.Owner is CircuitPart part
-        ? new Point(part.SchemePosition.X + point.LocalPosition.X, part.SchemePosition.Y + point.LocalPosition.Y)
-        : point.LocalPosition.Copy();
 }

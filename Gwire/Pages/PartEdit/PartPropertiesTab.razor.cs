@@ -11,6 +11,8 @@ namespace Gwire.Pages.PartEdit;
 /// </summary>
 public partial class PartPropertiesTab
 {
+    #region cascade&inject&params
+
     [Inject]
     private GwirePartsService GwireParts { get; set; } = default!;
 
@@ -19,6 +21,8 @@ public partial class PartPropertiesTab
 
     [CascadingParameter]
     private CascadingPartEditorContext Context { get; set; } = default!;
+
+    #endregion
 
     private CircuitPart Part => Context.Model.EditedPart;
 

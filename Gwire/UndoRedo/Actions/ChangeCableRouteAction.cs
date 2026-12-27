@@ -11,6 +11,9 @@ public sealed class ChangeCableRouteAction : IUndoableAction
     private readonly CableBendPoint[] before;
     private readonly CableBendPoint[] after;
 
+    /// <summary>
+    /// Copies both lists of bend points, so later changes of the cable do not affect the action.
+    /// </summary>
     public ChangeCableRouteAction(CablePart cable, IEnumerable<CableBendPoint> before, IEnumerable<CableBendPoint> after)
     {
         this.cable = cable;
@@ -18,6 +21,9 @@ public sealed class ChangeCableRouteAction : IUndoableAction
         this.after = after.ToArray();
     }
 
+    /// <summary>
+    /// Whether the bend points differ; an action without changes is not worth recording.
+    /// </summary>
     public bool HasChanges => !before.SequenceEqual(after);
 
     public void Undo() => Restore(before);

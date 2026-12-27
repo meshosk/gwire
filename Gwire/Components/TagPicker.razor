@@ -1,26 +1,48 @@
-<div class="mb-3">
-    <label for="@inputId" class="form-label">Tags</label>
-    @if (TargetCollection.Count > 0)
+<div class="@(TextTerms is null ? "mb-3" : null)">
+    @if (TextTerms is null)
+    {
+        <label for="@inputId" class="form-label">Tags</label>
+    }
+    @if (HasFilters)
     {
         <div class="d-flex flex-wrap gap-2 mb-2">
             @foreach (var tag in TargetCollection)
             {
                 <span class="badge text-bg-secondary d-flex align-items-center gap-1">
-                    @tag
+                    @(TextTerms is null ? tag : $"#{tag}")
                     <button type="button" class="btn-close btn-close-white" aria-label="Remove @tag tag" @onclick="() => RemoveTag(tag)"></button>
+                </span>
+            }
+            @foreach (var term in TextTerms ?? [])
+            {
+                <span class="badge text-bg-primary d-flex align-items-center gap-1">
+                    @term
+                    <button type="button" class="btn-close btn-close-white" aria-label="Remove @term text filter" @onclick="() => RemoveTextTerm(term)"></button>
                 </span>
             }
         </div>
     }
+    @if (TextTerms is not null)
+    {
+        <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+            <label for="@inputId" class="form-label mb-0">Search</label>
+            @if (HasFilters)
+            {
+                <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="ClearFilters">
+                    <i class="fa-solid fa-filter-circle-xmark me-1" aria-hidden="true"></i>Clear all filters
+                </button>
+            }
+        </div>
+    }
     <div class="position-relative" @onkeydown="HandleKeyDown">
-        <input class="form-control" id="@inputId" placeholder="Search existing tags" autocomplete="off"
+        <input class="form-control" id="@inputId" placeholder="@(TextTerms is null ? "Search existing tags" : "Enter text or #tag")" autocomplete="off"
                role="combobox" aria-autocomplete="list" aria-controls="@OptionsId"
                aria-expanded="@(showSuggestions && Suggestions.Count > 0 ? "true" : "false")"
                aria-activedescendant="@(showSuggestions && Suggestions.Count > 0 ? $"{OptionsId}-{activeSuggestionIndex}" : null)"
                @bind="draft" @bind:event="oninput" @bind:after="ResetSuggestions"
                @onfocus="ResetSuggestions" @onblur="CloseSuggestions"
                onkeydown="if (['ArrowDown', 'ArrowUp', 'Enter'].includes(event.key)) event.preventDefault();"
-               disabled="@(AvailableTags.Count == 0)" />
+               disabled="@(TextTerms is null && AvailableTags.Count == 0)" />
         @if (showSuggestions)
         {
             var suggestions = Suggestions;

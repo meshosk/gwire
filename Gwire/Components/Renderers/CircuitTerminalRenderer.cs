@@ -13,12 +13,12 @@ namespace Gwire.Components.Renderers;
 /// </summary>
 public sealed class CircuitTerminalRenderer : CircuitPartRenderer
 {
-    private readonly HashSet<BaseCircuitPart> observedParts = [];
-    private ConnectionPoint? dragStartAttachment;
-    private ConnectionPoint? connectionTarget;
+    #region cascade&inject&params
 
     [Parameter, EditorRequired]
     public SourceGroundPair Pair { get; set; } = default!;
+
+    #endregion
 
     protected override bool UsesPointRenderer => false;
 
@@ -27,26 +27,20 @@ public sealed class CircuitTerminalRenderer : CircuitPartRenderer
     protected override bool HasDragChanges => base.HasDragChanges ||
         !ReferenceEquals(dragStartAttachment, Pair.GetAttachment(CircuitPart));
 
+    private PartChangeObserver observer = default!;
+    private ConnectionPoint? dragStartAttachment;
+    private ConnectionPoint? connectionTarget;
+
+    protected override void OnInitialized() => observer = new PartChangeObserver(StateHasChanged);
+
     public override async Task SetParametersAsync(ParameterView parameters)
     {
         await base.SetParametersAsync(parameters);
 
-        var parts = Context.State.Circuit.Parts.Concat(Context.State.SourceGroundPairs
+        observer.Observe(Context.State.Circuit.Parts.Concat(Context.State.SourceGroundPairs
             .SelectMany(pair => new[] { pair.PowerSource, pair.Ground }))
-            .Where(part => !ReferenceEquals(part, CircuitPart)).ToHashSet();
-        foreach (var part in observedParts.Except(parts).ToArray())
-        {
-            part.Changed -= HandleChanged;
-            observedParts.Remove(part);
-        }
-        foreach (var part in parts.Except(observedParts))
-        {
-            part.Changed += HandleChanged;
-            observedParts.Add(part);
-        }
+            .Where(part => !ReferenceEquals(part, CircuitPart)));
     }
-
-    private void HandleChanged() => StateHasChanged();
 
     protected override void OnDragStarted()
     {
@@ -112,10 +106,7 @@ public sealed class CircuitTerminalRenderer : CircuitPartRenderer
 
     public override void Dispose()
     {
-        foreach (var part in observedParts)
-        {
-            part.Changed -= HandleChanged;
-        }
+        observer.Dispose();
         base.Dispose();
     }
 }

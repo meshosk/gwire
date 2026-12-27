@@ -10,25 +10,30 @@ namespace Gwire.Services.AiBridge;
 
 /// <summary>
 /// AI bridge commands for the parts catalog in <see cref="GwirePartsService"/>: search_parts, get_part, create_part,
-/// update_part, export_part, import_part (repo_load_part on the MCP server), and set_part_svg.
+/// update_part, export_part, import_part (repo_load_part on the MCP server), set_part_svg, and delete_local_part.
 /// </summary>
 public class PartCommands : AiCommandsBase
 {
+    private readonly EditorStateService editorState;
+
     /// <summary>
     /// Registers the catalog tools.
     /// </summary>
-    public PartCommands(GwirePartsService parts) : base(parts)
+    public PartCommands(EditorStateService editorState, GwirePartsService parts) : base(parts)
     {
+        this.editorState = editorState;
         Command("search_parts", args => SearchParts(OptionalString(args, "text"), OptionalStrings(args, "tags")));
         Command("get_part", args => GetPart(RequiredInt(args, "catalogIndex")));
-        Command("create_part", args => CreatePart(args.GetProperty("definition").Deserialize<AiPartDefinition>(JsonOptions)
-            ?? throw new AiBridgeException("Missing argument 'definition'.")));
-        Command("update_part", args => UpdatePart(RequiredInt(args, "catalogIndex"),
+        AsyncCommand("create_part", args => SavePartAsync(BuildPart(args.GetProperty("definition").Deserialize<AiPartDefinition>(JsonOptions)
+            ?? throw new AiBridgeException("Missing argument 'definition'.")), null, OptionalBool(args, "overwrite")));
+        AsyncCommand("update_part", args => UpdatePartAsync(RequiredInt(args, "catalogIndex"),
             args.GetProperty("definition").Deserialize<AiPartDefinition>(JsonOptions)
-            ?? throw new AiBridgeException("Missing argument 'definition'.")));
+            ?? throw new AiBridgeException("Missing argument 'definition'."), OptionalBool(args, "overwrite")));
         AsyncCommand("export_part", args => ExportPartAsync(RequiredInt(args, "catalogIndex")));
-        AsyncCommand("import_part", args => ImportPartAsync(RequiredString(args, "content")));
-        Command("set_part_svg", args => SetPartSvg(RequiredInt(args, "catalogIndex"), RequiredString(args, "svgMarkup")));
+        AsyncCommand("import_part", args => ImportPartAsync(RequiredString(args, "content"), OptionalBool(args, "overwrite")));
+        AsyncCommand("set_part_svg", args => SetPartSvgAsync(RequiredInt(args, "catalogIndex"), RequiredString(args, "svgMarkup"),
+            OptionalBool(args, "overwrite")));
+        AsyncCommand("delete_local_part", args => DeleteLocalPartAsync(RequiredInt(args, "catalogIndex")));
     }
 
     /// <summary>
@@ -38,7 +43,7 @@ public class PartCommands : AiCommandsBase
     private object SearchParts(string? text, List<string>? tags)
     {
         var terms = (text ?? string.Empty).Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        return PartsService.Parts.Select((part, catalogIndex) => (part, catalogIndex))
+        return PartsService.Parts.Select((info, catalogIndex) => (part: info.Part, info.IsLocal, catalogIndex))
             .Where(entry => (tags ?? []).All(tag => entry.part.Tags.Contains(tag, StringComparer.OrdinalIgnoreCase)))
             .Where(entry => terms.All(term => entry.part.Name.Contains(term, StringComparison.OrdinalIgnoreCase)
                 || entry.part.Description.Contains(term, StringComparison.OrdinalIgnoreCase)))
@@ -49,7 +54,7 @@ public class PartCommands : AiCommandsBase
                 name = entry.part.Name,
                 description = entry.part.Description,
                 tags = entry.part.Tags,
-                fromRepository = entry.part.IsFromRepo,
+                fromRepository = !entry.IsLocal,
                 pins = entry.part.Points.Select(PinName)
             })
             .ToList();
@@ -58,36 +63,41 @@ public class PartCommands : AiCommandsBase
     /// <summary>
     /// get_part: the full definition of a catalog part.
     /// </summary>
-    private object GetPart(int catalogIndex) => DescribePart(FindCatalogPart(catalogIndex), catalogIndex);
-
-    /// <summary>
-    /// Builds the part and saves it to the catalog with <see cref="GwirePartsService.SavePart"/> (in memory, like
-    /// "Save locally" in the part editor), so add_part can use it at once.
-    /// </summary>
-    private object CreatePart(AiPartDefinition definition)
+    private object GetPart(int catalogIndex)
     {
-        var part = BuildPart(definition);
-        PartsService.SavePart(part);
-        return new { catalogIndex = PartsService.Parts.FindIndex(p => p.Id == part.Id) };
+        var info = FindCatalogPart(catalogIndex);
+        return DescribePart(info.Part, !info.IsLocal, catalogIndex);
     }
 
     /// <summary>
-    /// update_part: replaces a catalog part with a part built from the definition and saves it like "Save locally". The
-    /// part keeps its Id, and without new artwork (svgMarkup) also its artwork, position, and rotation.
+    /// Saves the part locally with <see cref="GwirePartsService.SavePartAsync"/>, like "Save locally" in the part editor,
+    /// so add_part can use it at once. Returns its catalogIndex.
     /// </summary>
-    private object UpdatePart(int catalogIndex, AiPartDefinition definition)
+    /// <param name="existing">The catalog part it was made from; a local one is replaced when the name stays. Null for a new part.</param>
+    /// <exception cref="AiBridgeException">The name is used by another local part and <paramref name="overwrite"/> is false.</exception>
+    private async Task<object> SavePartAsync(CircuitPart part, GwirePartInfo? existing, bool overwrite)
+    {
+        await EnsureCanSaveLocallyAsync(LocalLibraryService.Parts, "part", part.Name,
+            existing is { IsLocal: true } ? existing.File : null, overwrite);
+        return new { catalogIndex = PartsService.Parts.IndexOf(await PartsService.SavePartAsync(part)), warning = LocalSaveWarning };
+    }
+
+    /// <summary>
+    /// update_part: saves a part built from the definition locally instead of a local part, or as a local copy of a
+    /// repository part. Without new artwork (svgMarkup) it keeps the artwork, position, and rotation.
+    /// With a new name the part under the old name stays, like in the part editor.
+    /// </summary>
+    private Task<object> UpdatePartAsync(int catalogIndex, AiPartDefinition definition, bool overwrite)
     {
         var existing = FindCatalogPart(catalogIndex);
         var part = BuildPart(definition);
-        part.Id = existing.Id;
         if (string.IsNullOrEmpty(definition.SvgMarkup))
         {
-            part.SvgMarkup = existing.SvgMarkup;
-            part.SvgLocalPosition = existing.SvgLocalPosition;
-            part.SvgRotation = existing.SvgRotation;
+            part.SvgMarkup = existing.Part.SvgMarkup;
+            part.SvgLocalPosition = existing.Part.SvgLocalPosition;
+            part.SvgRotation = existing.Part.SvgRotation;
         }
-        PartsService.SavePart(part);
-        return new { catalogIndex = PartsService.Parts.FindIndex(p => p.Id == part.Id) };
+        return SavePartAsync(part, existing, overwrite);
     }
 
     /// <summary>
@@ -183,44 +193,61 @@ public class PartCommands : AiCommandsBase
     /// </summary>
     private Task<object> ExportPartAsync(int catalogIndex)
     {
-        var part = FindCatalogPart(catalogIndex);
+        var part = FindCatalogPart(catalogIndex).Part;
         return ExportAsync(part, part.Name, "part");
     }
 
     /// <summary>
-    /// set_part_svg: replaces the artwork of a catalog part and saves it like "Save locally"; the rest of the part stays.
+    /// set_part_svg: replaces the artwork of a catalog part and saves it like update_part; the rest of the part stays.
     /// </summary>
-    private object SetPartSvg(int catalogIndex, string svgMarkup)
+    private Task<object> SetPartSvgAsync(int catalogIndex, string svgMarkup, bool overwrite)
     {
-        var part = FindCatalogPart(catalogIndex).Clone();
+        var existing = FindCatalogPart(catalogIndex);
+        var part = existing.Part.Clone();
         part.SvgMarkup = svgMarkup;
-        PartsService.SavePart(part);
-        return new { };
+        return SavePartAsync(part, existing, overwrite);
     }
 
     /// <summary>
-    /// import_part: reads part JSON like the part editor's import and saves it to the catalog like "Save locally", so it
-    /// replaces a part with the same Id. Returns its catalogIndex.
+    /// delete_local_part: deletes a part saved locally. When it is open in the part editor, it stays there unsaved.
+    /// </summary>
+    /// <exception cref="AiBridgeException">The part is from the repository.</exception>
+    private async Task<object> DeleteLocalPartAsync(int catalogIndex)
+    {
+        var info = FindCatalogPart(catalogIndex);
+        if (!info.IsLocal)
+        {
+            throw new AiBridgeException("The part is from the repository. Only parts saved locally can be deleted.");
+        }
+
+        await PartsService.DeleteLocalPartAsync(info.File);
+        if (editorState.PartEditor.Source is { IsLocal: true } source && source.File == info.File)
+        {
+            editorState.PartEditor.Source = null;
+        }
+        return new { deleted = info.File };
+    }
+
+    /// <summary>
+    /// import_part: reads part JSON like the part editor's import and saves it like "Save locally". Returns its catalogIndex.
     /// </summary>
     /// <exception cref="InvalidDataException">The JSON is not a valid part.</exception>
-    private async Task<object> ImportPartAsync(string content)
+    private async Task<object> ImportPartAsync(string content, bool overwrite)
     {
         await using var stream = new MemoryStream(Encoding.UTF8.GetBytes(content));
-        var part = await ObjectJsonSerializer.ImportAsync<CircuitPart>(stream);
-        PartsService.SavePart(part);
-        return new { catalogIndex = PartsService.Parts.FindIndex(saved => saved.Id == part.Id) };
+        return await SavePartAsync(await ObjectJsonSerializer.ImportAsync<CircuitPart>(stream), null, overwrite);
     }
 
     /// <summary>
     /// Describes a part: pins, elements, and state groups with the pins each state connects.
     /// </summary>
-    private static object DescribePart(CircuitPart part, int catalogIndex) => new
+    private static object DescribePart(CircuitPart part, bool fromRepository, int catalogIndex) => new
     {
         catalogIndex,
         name = part.Name,
         description = part.Description,
         tags = part.Tags,
-        fromRepository = part.IsFromRepo,
+        fromRepository,
         width = part.Width,
         height = part.Height,
         customTextValue = part.CustomTextValue,

@@ -5,6 +5,8 @@ namespace Gwire.Pages.PartEdit;
 
 public partial class PartStateComponent
 {
+    #region cascade&inject&params
+
     [CascadingParameter]
     private CascadingPartEditorContext Context { get; set; } = default!;
 
@@ -16,6 +18,8 @@ public partial class PartStateComponent
 
     [Parameter]
     public EventCallback<PartState> OnRemove { get; set; }
+
+    #endregion
 
     /// <summary>
     /// The connection group tab follows the active connection group, whose points canvas clicks toggle.

@@ -21,6 +21,12 @@ class SearchDialog extends ConfirmationModal {
             return;
         }
 
+        // The tag picker moves in its suggestions itself while they are open.
+        if (event.key.startsWith("Arrow") && event.target.matches("input") &&
+            this.element.querySelector('[role="listbox"]')) {
+            return;
+        }
+
         // Intercept navigation before Bootstrap handles Escape or Blazor handles the input's Enter key.
         event.preventDefault();
         event.stopImmediatePropagation();

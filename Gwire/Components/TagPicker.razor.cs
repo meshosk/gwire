@@ -3,9 +3,14 @@ using Microsoft.AspNetCore.Components.Web;
 
 namespace Gwire.Components;
 
-/// <summary>Shows the selected tags and lets the user add tags that exist in <see cref="AllTagsCollection"/>.</summary>
+/// <summary>
+/// Shows the selected tags and lets the user add tags that exist in <see cref="AllTagsCollection"/>.
+/// With <see cref="TextTerms"/> set it is a search filter: "#" suggests tags, any other text is added as a text term.
+/// </summary>
 public partial class TagPicker
 {
+    #region cascade&inject&params
+
     /// <summary>The selected tags. Changes are reported as a new list, so a parent can wrap them in an undoable edit.</summary>
     [Parameter, EditorRequired]
     public List<string> TargetCollection { get; set; } = default!;
@@ -17,12 +22,25 @@ public partial class TagPicker
     [Parameter, EditorRequired]
     public IReadOnlyList<string> AllTagsCollection { get; set; } = default!;
 
+    /// <summary>The entered text terms, or null when only tags can be picked. Changes are reported as a new list.</summary>
+    [Parameter]
+    public List<string>? TextTerms { get; set; }
+
+    [Parameter]
+    public EventCallback<List<string>> TextTermsChanged { get; set; }
+
+    #endregion
+
+    private bool HasFilters => TargetCollection.Count > 0 || TextTerms is { Count: > 0 };
+
+    private bool IsTagDraft => TextTerms is null || draft.StartsWith('#');
+
     private IReadOnlyList<string> AvailableTags => AllTagsCollection
         .Where(tag => !TargetCollection.Contains(tag, StringComparer.OrdinalIgnoreCase))
         .ToList();
 
     private IReadOnlyList<string> Suggestions => AvailableTags
-        .Where(tag => tag.Contains(draft.Trim(), StringComparison.OrdinalIgnoreCase))
+        .Where(tag => tag.Contains((TextTerms is null ? draft : draft.TrimStart('#')).Trim(), StringComparison.OrdinalIgnoreCase))
         .Take(8)
         .ToList();
 
@@ -39,7 +57,7 @@ public partial class TagPicker
     private void ResetSuggestions()
     {
         activeSuggestionIndex = 0;
-        showSuggestions = true;
+        showSuggestions = IsTagDraft;
     }
 
     private void CloseSuggestions() => showSuggestions = false;
@@ -54,6 +72,15 @@ public partial class TagPicker
 
         if (eventArgs.Key is not ("ArrowDown" or "ArrowUp" or "Enter"))
         {
+            return;
+        }
+
+        if (!IsTagDraft)
+        {
+            if (eventArgs.Key == "Enter")
+            {
+                await AddTextTerm();
+            }
             return;
         }
 
@@ -93,6 +120,26 @@ public partial class TagPicker
         }
 
         await TargetCollectionChanged.InvokeAsync([.. TargetCollection, tag]);
+        ClearDraft();
+    }
+
+    private async Task AddTextTerm()
+    {
+        var term = draft.Trim();
+        if (TextTerms is null || term.Length == 0)
+        {
+            return;
+        }
+
+        if (!TextTerms.Contains(term, StringComparer.OrdinalIgnoreCase))
+        {
+            await TextTermsChanged.InvokeAsync([.. TextTerms, term]);
+        }
+        ClearDraft();
+    }
+
+    private void ClearDraft()
+    {
         draft = string.Empty;
         ResetSuggestions();
     }
@@ -102,5 +149,15 @@ public partial class TagPicker
         var tags = TargetCollection.ToList();
         tags.Remove(tag);
         return TargetCollectionChanged.InvokeAsync(tags);
+    }
+
+    private Task RemoveTextTerm(string term) =>
+        TextTermsChanged.InvokeAsync((TextTerms ?? []).Where(existing => existing != term).ToList());
+
+    private async Task ClearFilters()
+    {
+        await TargetCollectionChanged.InvokeAsync([]);
+        await TextTermsChanged.InvokeAsync([]);
+        ClearDraft();
     }
 }

@@ -6,8 +6,8 @@
     position: absolute;
     top: 0;
     left: 100%;
-    width: 12rem;
-    min-width: 0;
+    width: max-content;
+    min-width: 12rem;
     margin: 0;
     overflow-y: auto;
 }

@@ -5,6 +5,8 @@ namespace Gwire.Components;
 /// <summary>Bordered fieldset whose content can be collapsed and expanded from its legend.</summary>
 public partial class Fieldset
 {
+    #region cascade&inject&params
+
     [Parameter, EditorRequired]
     public string Title { get; set; } = string.Empty;
 
@@ -17,6 +19,8 @@ public partial class Fieldset
 
     [Parameter]
     public RenderFragment? ChildContent { get; set; }
+
+    #endregion
 
     private bool collapsed;
 

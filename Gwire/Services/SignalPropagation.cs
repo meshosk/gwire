@@ -21,19 +21,22 @@ internal static class SignalPropagation
     /// <summary>
     /// The signal flows from the node of the coil's start pin (where it leaves the coil, see
     /// <see cref="SignalPathFinder.FindStartPin"/>) to the node of its other pin; its phase follows the coil's
-    /// Winding × Polarity, flipped when the start pin is Point2. A part changes the signal only at its output: each
-    /// node sees the circuit before it as a source (Millman of the routes that join in it, starting with the coil) and
-    /// the impedance from it onward to the other pin (Z_after) as its load. A cable never changes the signal; it shows
-    /// the value of its node. Only cables between the node's terminals (where loop parts attach, the start pin, the
-    /// other pin) are kept; a cable on the shortest path from where the signal enters the node to where it leaves
-    /// points along that path.
+    /// Winding × Polarity, flipped when the start pin is Point2. The levels of all loop nodes are solved together: in
+    /// every node the currents in and out are equal, with the coil as a source in series with its impedance. They are
+    /// measured from the Ground pin of the output the signal goes through; that node and everything the signal reaches
+    /// only through it is silent. A part changes the signal only at its output; routes that join in a node share the
+    /// node's level. A cable never changes the signal; it shows the value of its node. Only cables between the node's
+    /// terminals (where loop parts attach, the start pin, the other pin) are kept; a cable on the shortest path from
+    /// where the signal enters the node to where it leaves points along that path.
     /// </summary>
     public static (IReadOnlyDictionary<ConnectionPoint, PointSignal> PointSignals, IReadOnlyList<SignalFlow> Flows) Calculate(
-        CoilPair coil, ConnectionPoint start, SignalNetwork network, IReadOnlyList<(ConnectionPoint From, ConnectionPoint To)> paths)
+        CoilPair coil, ConnectionPoint start, OutputPair output, SignalNetwork network,
+        IReadOnlyList<(ConnectionPoint From, ConnectionPoint To)> paths)
     {
         var end = ReferenceEquals(start, coil.Point1) ? coil.Point2 : coil.Point1;
         var source = network.Nodes[start];
         var ground = network.Nodes[end];
+        var outputGround = network.Nodes[output.Point2];
 
         // Orient the coil's loop from the start pin to the other pin; every node is visited after all nodes that feed it.
         var rank = SignalPathOrientation.Rank(source, ground, paths);
@@ -54,6 +57,24 @@ internal static class SignalPropagation
             outgoing[from].Add((part, to));
         }
 
+        // The nodes the signal reaches without going through the output's Ground pin; the others are silent.
+        var heard = new HashSet<ConnectionPoint> { source };
+        var pending = new Queue<ConnectionPoint>([source]);
+        while (pending.TryDequeue(out var node))
+        {
+            foreach (var (from, to) in paths)
+            {
+                var next = ReferenceEquals(from, node) ? to : ReferenceEquals(to, node) ? from : null;
+                if (next != null && !ReferenceEquals(next, outputGround) && heard.Add(next))
+                {
+                    pending.Enqueue(next);
+                }
+            }
+        }
+
+        // The nodes with an unknown level: the equations hold the coil's other pin at 0.
+        var indexes = order.Where(node => !ReferenceEquals(node, ground)).Select((node, index) => (node, index))
+            .ToDictionary(entry => entry.node, entry => entry.index);
         var bands = SignalSpectrum.Frequencies.Count;
         var levels = order.ToDictionary(node => node, _ => new Complex[bands]);
         var reversed = (coil.Winding == CoilWindingDirection.CW) ^ (coil.Polarity == CoilPolarity.South)
@@ -62,29 +83,49 @@ internal static class SignalPropagation
         for (var band = 0; band < bands; band++)
         {
             var frequency = SignalSpectrum.Frequencies[band];
-            Complex ImpedanceOf(ElectricalConnection connection) => connection.GetImpedance(frequency) ?? Complex.Zero;
-
-            // Z_after: the impedance from each node onward to the other pin, from it (0) backwards; parts in series add
-            // up, branches combine in parallel.
-            var after = new Dictionary<ConnectionPoint, Complex>();
-            foreach (var node in order.Reverse())
+            // One equation per unknown node: the currents through its parts add up to the current from the coil, which is
+            // in the last column.
+            var equations = new Complex[indexes.Count, indexes.Count + 1];
+            foreach (var (from, branches) in outgoing)
             {
-                after[node] = Parallel(outgoing[node].Select(branch => ImpedanceOf(branch.Connection) + after[branch.To]))
-                    ?? Complex.Zero;
+                foreach (var (connection, to) in branches)
+                {
+                    // The other pin is last in the order, so no part leaves it.
+                    var admittance = Complex.One / (connection.GetImpedance(frequency) ?? Complex.Zero);
+                    var row = indexes[from];
+                    equations[row, row] += admittance;
+                    if (indexes.TryGetValue(to, out var column))
+                    {
+                        equations[column, column] += admittance;
+                        equations[row, column] -= admittance;
+                        equations[column, row] -= admittance;
+                    }
+                }
             }
 
-            // Forward: the routes that join in a node combine into its source; its level is what that source gives
-            // across Z_after, and every part leaving it is a route with that level and the part's impedance.
-            var sources = order.ToDictionary(node => node, _ => new List<(Complex Voltage, Complex Impedance)>());
-            sources[source].Add((sign, coil.GetImpedance(frequency) ?? Complex.Zero));
-            foreach (var node in order)
+            var startRow = indexes[source];
+            var coilImpedance = coil.GetImpedance(frequency) ?? Complex.Zero;
+            if (IsZero(coilImpedance))
             {
-                var (voltage, impedance) = CombineSources(sources[node]);
-                levels[node][band] = Divide(voltage, impedance, after[node]);
-                foreach (var (connection, to) in outgoing[node])
+                // A coil with no valid impedance holds its start node at the full signal.
+                for (var column = 0; column < indexes.Count; column++)
                 {
-                    sources[to].Add((levels[node][band], ImpedanceOf(connection)));
+                    equations[startRow, column] = Complex.Zero;
                 }
+                equations[startRow, startRow] = Complex.One;
+                equations[startRow, indexes.Count] = sign;
+            }
+            else
+            {
+                equations[startRow, startRow] += Complex.One / coilImpedance;
+                equations[startRow, indexes.Count] = sign / coilImpedance;
+            }
+
+            var solution = Solve(equations);
+            var reference = indexes.TryGetValue(outputGround, out var groundRow) ? solution[groundRow] : Complex.Zero;
+            foreach (var node in heard)
+            {
+                levels[node][band] = (indexes.TryGetValue(node, out var row) ? solution[row] : Complex.Zero) - reference;
             }
         }
 
@@ -159,36 +200,51 @@ internal static class SignalPropagation
     }
 
     /// <summary>
-    /// The voltage a source gives across a load.
+    /// Solves linear equations (one per row, the right side in the last column) by Gaussian elimination with partial
+    /// pivoting. Changes the array. An unknown the equations do not determine is 0.
     /// </summary>
-    private static Complex Divide(Complex voltage, Complex sourceImpedance, Complex load) =>
-        IsZero(sourceImpedance + load) ? Complex.Zero : voltage * load / (sourceImpedance + load);
-
-    /// <summary>
-    /// Sources joined in one node, combined into one (Millman): weighted by their admittance. Sources with no impedance
-    /// decide alone; after merging cables into nodes only a coil with no valid impedance is such a source.
-    /// </summary>
-    private static (Complex Voltage, Complex Impedance) CombineSources(List<(Complex Voltage, Complex Impedance)> sources)
+    private static Complex[] Solve(Complex[,] equations)
     {
-        var shorted = sources.Where(source => IsZero(source.Impedance)).ToArray();
-        if (shorted.Length > 0)
+        var count = equations.GetLength(0);
+        for (var pivot = 0; pivot < count; pivot++)
         {
-            return (shorted.Aggregate(Complex.Zero, (sum, source) => sum + source.Voltage) / shorted.Length, Complex.Zero);
+            var best = pivot;
+            for (var row = pivot + 1; row < count; row++)
+            {
+                if (equations[row, pivot].Magnitude > equations[best, pivot].Magnitude)
+                {
+                    best = row;
+                }
+            }
+            if (equations[best, pivot] == Complex.Zero)
+            {
+                continue;
+            }
+            for (var column = pivot; column <= count; column++)
+            {
+                (equations[pivot, column], equations[best, column]) = (equations[best, column], equations[pivot, column]);
+            }
+            for (var row = pivot + 1; row < count; row++)
+            {
+                var factor = equations[row, pivot] / equations[pivot, pivot];
+                for (var column = pivot; column <= count; column++)
+                {
+                    equations[row, column] -= factor * equations[pivot, column];
+                }
+            }
         }
-        var admittance = sources.Aggregate(Complex.Zero, (sum, source) => sum + Complex.One / source.Impedance);
-        var current = sources.Aggregate(Complex.Zero, (sum, source) => sum + source.Voltage / source.Impedance);
-        return (current / admittance, Complex.One / admittance);
-    }
 
-    /// <summary>
-    /// Impedances in parallel; null when there are none, zero when any of them is zero.
-    /// </summary>
-    private static Complex? Parallel(IEnumerable<Complex> impedances)
-    {
-        var all = impedances.ToArray();
-        return all.Length == 0 ? null
-            : all.Any(IsZero) ? Complex.Zero
-            : Complex.One / all.Aggregate(Complex.Zero, (total, impedance) => total + Complex.One / impedance);
+        var solution = new Complex[count];
+        for (var row = count - 1; row >= 0; row--)
+        {
+            var value = equations[row, count];
+            for (var column = row + 1; column < count; column++)
+            {
+                value -= equations[row, column] * solution[column];
+            }
+            solution[row] = equations[row, row] == Complex.Zero ? Complex.Zero : value / equations[row, row];
+        }
+        return solution;
     }
 
     private static bool IsZero(Complex value) => value.Magnitude < 1e-9;

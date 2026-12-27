@@ -6,16 +6,17 @@ functions on `window.gwire`; inside, the logic is organized in classes (for exam
 
 | File | Functions | Used for |
 | --- | --- | --- |
-| `pointer-capture.js` | `enablePointerCapture`, `getSvgPoint`, `focusSchemeEditor` | Pointer capture while dragging; client-to-SVG coordinates. |
+| `pointer-capture.js` | `enablePointerCapture` | Pointer capture while dragging. |
 | `scheme-pan.js` | `enableSchemePan`, `disableSchemePan`, `setSchemeZoom`, `fitSchemeContent` | Viewport, wheel zoom, fit to scheme, pan mode, Space key. |
 | `undo-redo.js` | `enableUndoRedoShortcuts`, `disableUndoRedoShortcuts` | Ctrl/Cmd+Z/Y; Delete calls `DeleteSelectedPart` (scheme) or `DeleteSelectedPoint` (part editor). |
 | `svg-context-menu.js` | `attachSvgContextMenu`, `showSvgContextMenu`, `showSvgContextSubmenu` | Context menu opening and placement. |
 | `svg-background.js` | `fitSvgBackground` | Fitting part artwork. |
 | `file-download.js` | `downloadFileFromStream` | Saving exports (`DotNetStreamReference`). |
 | `scheme-pdf-export.js` | `exportSchemePdf`, `showPdfExportProgress`, `hidePdfExportProgress` | PDF export with jsPDF, progress modal. |
-| `confirmation-modal.js`, `part-text-modal.js` | ES module exports | Imported as modules, not global. |
+| `indexed-db.js` | ES module exports | IndexedDB storage of local parts and schemes, imported by `LocalLibraryService`. |
+| `confirmation-modal.js`, `part-text-modal.js` | ES module exports | Imported as modules, not global. `part-text-modal.js` focuses the text input (`PartTextDialog`, `SavePartDialog`). |
 
-Collocated modules: `SearchDialog.razor.js`, `RepositoryLoadingDialog.razor.js`.
+Collocated module: `SearchDialog.razor.js`.
 
 ## Rules
 

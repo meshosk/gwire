@@ -12,8 +12,12 @@ namespace Gwire.Pages.PartEdit;
 /// </summary>
 public partial class PartEditorCanvas
 {
+    #region cascade&inject&params
+
     [CascadingParameter]
     private CascadingPartEditorContext Context { get; set; } = default!;
+
+    #endregion
 
     /// <summary>
     /// False when undo or redo replaced the edited part during the drag; the drag is then dropped on pointer up.

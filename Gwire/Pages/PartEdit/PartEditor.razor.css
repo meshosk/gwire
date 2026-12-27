@@ -21,11 +21,6 @@
     border-right: 1px solid var(--bs-border-color);
 }
 
-.part-name-input {
-    max-width: 22rem;
-}
-
-.point-panel,
-.state-panel {
+.point-panel {
     min-width: 0;
 }

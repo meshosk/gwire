@@ -40,11 +40,14 @@ are in [AGENTS.md](../AGENTS.md) and win where they overlap. Related:
 
 - Toast: `MessageService.Show(title, text, MessageType.…)`.
 - Confirm: `await ConfirmationService.ShowAsync(title, text) == ConfirmationResult.YES`.
+- Notice with only OK: `await ConfirmationService.ShowNoticeAsync(title, text)`.
 - Pick from a list: `SearchOptions<T>(relevance, text)` created once in `OnInitialized` and reused (the dialog
-  keeps the last search); parts and schemes: `GwireParts.CreatePartSearchOptions(title)` /
+  does not keep the last search, every opening starts empty); parts and schemes: `GwireParts.CreatePartSearchOptions(title)` /
   `CreateSchemeSearchOptions()`,
   `<SearchDialog Options="…" @bind-Visible="…" />`, then `await options.Result` (null on cancel).
 - SVG context menu: `<SvgContextMenu Target="#selector">` with `SvgContextMenuItem` and
   `SvgContextSubmenu`, rendered through the `svg-context-menu` section in the canvas.
 - Tags: `<TagPicker @bind-TargetCollection="…" AllTagsCollection="GwireParts.Tags" />`. It reports
   changes as a new list; the part editor binds with `:get`/`:set` and `ChangeModel` so they are undoable.
+  With `@bind-TextTerms` it becomes a search filter (`#` suggests tags, other text is added as a text term);
+  `SearchDialog` uses it this way.

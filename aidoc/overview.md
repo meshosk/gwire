@@ -27,14 +27,14 @@ client. See [build-and-deploy.md](build-and-deploy.md).
 | --- | --- |
 | `Program.cs`, `App.razor`, `_Imports.razor` | Startup, DI registration, router. |
 | `Layout/` | `MainLayout`: top toolbar, repository loading dialog, global toasts and confirmation dialog. |
-| `Pages/` | Routable pages: `SchemeEditor` (`/scheme-editor`), `PartEdit/PartEditor` (`/part-editor`) and its sub-editors, `Home` (redirects to the scheme editor), `Info`, `NotFound`. |
+| `Pages/` | Routable pages: `SchemeEditor` (`/scheme-editor`), `PartEdit/PartEditor` (`/part-editor`) and its sub-editors, `Home` (redirects to the scheme editor), `NotFound`. The editor toolbars are in `Toolbars/`. |
 | `Components/Renderers/` | SVG renderers used on the scheme canvas: parts, cables, bend points, source/ground terminals, path and signal overlays. |
 | `Components/Dialogs/` | Dialogs: confirmation dialog, search dialog, part text dialog, share link dialog, repository loading dialog. |
 | `Components/Displayers/` | Overlays: toasts, point signal popup. |
 | `Components/SvgMenu/` | Right-click context menu rendered inside the SVG. |
 | `Components/Tabs/` | `BootstrapTabs` / `BootstrapTab` wrapper used by the part editor. |
 | `Components/` (root) | `PartSvgBackground` (part editor canvas: grid, artwork, crop rectangle), `SvgBackground` (part artwork), `Fieldset` (collapsible fieldset used by the part editor sidebar), `TagPicker` (tag selection with suggestions, used by both editors). |
-| `Models/` | Domain model and editor state. `Models/Base/` holds the abstract part, points, states, and the abstract `ConnectionPair`. `Models/Pairs/` holds its subclasses (including `Potentiometer`), coil enums, and `SourceGroundPair`. `Models/Signal/` holds the signal spectrum and trace result types. See [domain-model.md](domain-model.md). |
+| `Models/` | Domain model and editor state. `Models/Base/` holds the abstract part, points, states, and the abstract `ConnectionPair` and `TwoPointPair`. `Models/Pairs/` holds the concrete pairs (including `Potentiometer`), coil enums, and `SourceGroundPair`. `Models/Signal/` holds the signal spectrum and trace result types. See [domain-model.md](domain-model.md). |
 | `Services/` | Injectable services (catalog, messages, confirmation, undo/redo, editor state, PDF export, AI bridge in `Services/AiBridge/`) and the static signal-calculation classes. |
 | `UndoRedo/` | `IUndoableAction`, history ids, and one class per undoable scheme action. |
 | `Serialization/` | JSON import/export for parts and schemes. |

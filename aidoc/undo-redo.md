@@ -31,7 +31,7 @@ Every user edit in both editors must be undoable. The implementation is in
   Every `Freeze()` must be balanced by `Unfreeze()`, normally in a `finally` block.
   UI elements disable themselves with `disabled="@history.IsFrozen"` and handlers return
   early when frozen.
-- `Clear()` is called when a new document is loaded. `HasEntries` drives the
+- `Clear()` is called when a new document is loaded and after saving locally. `HasEntries` drives the
   "unsaved changes" confirmation.
 
 ## Scheme editor actions
@@ -43,8 +43,8 @@ One class per kind of change in `Gwire/UndoRedo/Actions/`, each implementing
 `RemovePartAction`), `RemovePartAction` (restores index, connections, cable positions, and
 source/ground attachments), `MovePartAction`, `MoveCablePointAction`,
 `ChangeCableRouteAction`, `ChangeCableColorAction`, `ChangeCoilColorAction`,
-`ChangePairColorAction`, `ChangePairValuesAction`, `ChangePartStateAction`, `ChangePartValueAction`,
-`ChangePotentiometerPositionAction`, `MoveTerminalAction`, `AddSourceGroundPairAction`.
+`ChangePairValuesAction`, `ChangePartStateAction`, `ChangePartValueAction`,
+`ChangePotentiometerPositionAction`, `MoveTerminalAction`.
 
 When you add an action:
 

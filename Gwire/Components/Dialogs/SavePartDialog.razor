@@ -1,0 +1,20 @@
+@inherits PartDialogBase
+
+<div @ref="modalElement" class="modal fade" tabindex="-1" aria-labelledby="save-part-modal-title">
+    <div class="modal-dialog modal-dialog-centered">
+        <form class="modal-content" @onsubmit="SaveAsync" @onsubmit:preventDefault="true">
+            <div class="modal-header">
+                <h5 class="modal-title" id="save-part-modal-title">Save part under name</h5>
+                <button type="button" class="btn-close" aria-label="Close" @onclick="CancelAsync" disabled="@responding"></button>
+            </div>
+            <div class="modal-body">
+                <label class="form-label" for="save-part-name">Name</label>
+                <input id="save-part-name" class="form-control" @bind="draftName" @bind:event="oninput" disabled="@responding" />
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" @onclick="CancelAsync" disabled="@responding">No</button>
+                <button type="submit" class="btn btn-primary" disabled="@(responding || string.IsNullOrWhiteSpace(draftName))">Yes</button>
+            </div>
+        </form>
+    </div>
+</div>

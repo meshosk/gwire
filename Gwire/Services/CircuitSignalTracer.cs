@@ -13,7 +13,7 @@ public static class CircuitSignalTracer
 {
     public static IReadOnlyList<SignalConnection> Trace(Circuit circuit) => TraceWithPoints(circuit).Connections;
 
-    /// <param name="hiddenParts">Parts whose coils are left out.</param>
+    /// <param name="hiddenParts">Parts whose coils are only listed in <see cref="SignalTraceResult.Coils"/>.</param>
     public static SignalTraceResult TraceWithPoints(Circuit circuit, IReadOnlySet<CircuitPart>? hiddenParts = null)
     {
         var connections = new Dictionary<(ConnectionPoint From, ConnectionPoint To),
@@ -21,18 +21,23 @@ public static class CircuitSignalTracer
         var reverseFlow = new Dictionary<(ConnectionPoint From, ConnectionPoint To), HashSet<CoilPair>>();
         var pointSignals = new Dictionary<ConnectionPoint, Dictionary<CoilPair, PointSignal>>();
         var outputs = circuit.Parts.OfType<CircuitPart>().SelectMany(part => part.ConnectionPairs).OfType<OutputPair>().ToList();
-        foreach (var coil in circuit.Parts.OfType<CircuitPart>().Where(part => hiddenParts?.Contains(part) != true)
-                     .SelectMany(part => part.ConnectionPairs).OfType<CoilPair>())
+        var coils = new List<CoilPair>();
+        foreach (var (part, coil) in circuit.Parts.OfType<CircuitPart>()
+                     .SelectMany(part => part.ConnectionPairs.OfType<CoilPair>().Select(coil => (part, coil))))
         {
             var network = new SignalNetwork(circuit, coil);
             // A coil whose signal does not go through an output is not shown.
-            var start = SignalPathFinder.FindStartPin(coil, network, outputs);
-            if (start is null)
+            if (SignalPathFinder.FindStartPin(coil, network, outputs) is not { } start)
+            {
+                continue;
+            }
+            coils.Add(coil);
+            if (hiddenParts?.Contains(part) == true)
             {
                 continue;
             }
             var paths = SignalPathFinder.FindConnections(coil, network);
-            var (points, flows) = SignalPropagation.Calculate(coil, start, network, paths);
+            var (points, flows) = SignalPropagation.Calculate(coil, start.Pin, start.Output, network, paths);
             foreach (var (point, signal) in points)
             {
                 if (!pointSignals.TryGetValue(point, out var signals))
@@ -49,6 +54,7 @@ public static class CircuitSignalTracer
         }
 
         return new SignalTraceResult(
+            coils,
             connections.Select(connection => new SignalConnection(
                     connection.Key.From, connection.Key.To, connection.Value.Start, connection.Value.End)
                 {
