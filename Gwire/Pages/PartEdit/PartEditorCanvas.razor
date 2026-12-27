@@ -37,12 +37,16 @@
 
         @foreach (var potentiometer in Context.Model.EditedPart.ConnectionPairs.OfType<Potentiometer>())
         {
-            var wiper = PositionOf(potentiometer.W);
-            @foreach (var point in new[] { potentiometer.A, potentiometer.B })
+            @* Every section has three terminals with the wiper in the middle; a balance potentiometer has two sections. *@
+            @foreach (var section in potentiometer.GetPoints().Chunk(3))
             {
-                var end = PositionOf(point);
-                <line x1="@end.X" y1="@end.Y" x2="@wiper.X" y2="@wiper.Y" class="connection-line-outline" />
-                <line x1="@end.X" y1="@end.Y" x2="@wiper.X" y2="@wiper.Y" class="connection-line" />
+                var wiper = PositionOf(section[1]);
+                @foreach (var point in new[] { section[0], section[2] })
+                {
+                    var end = PositionOf(point);
+                    <line x1="@end.X" y1="@end.Y" x2="@wiper.X" y2="@wiper.Y" class="connection-line-outline" />
+                    <line x1="@end.X" y1="@end.Y" x2="@wiper.X" y2="@wiper.Y" class="connection-line" />
+                }
             }
         }
 

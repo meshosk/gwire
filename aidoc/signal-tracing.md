@@ -115,7 +115,7 @@ combined with `Combine`; `Bass`/`Mids`/`Treble` are magnitudes.
 
 Element models used by the calculation: every coil is its `Resistance` in series with its
 `Inductance` (`CoilPair.GetImpedance`, default a typical single coil, 6 kΩ and 2.5 H, set per coil pair in the part editor), resistors are real, capacitors are `-j/(2πfC)`, potentiometer segments are
-resistors proportional to the wiper position, and wires/closed contacts are 0 Ω.
+resistors proportional to the wiper position (for a balance potentiometer see [domain-model.md](domain-model.md#key-types)), and wires/closed contacts are 0 Ω.
 
 ## When changing this area
 

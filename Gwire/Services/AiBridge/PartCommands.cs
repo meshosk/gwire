@@ -286,7 +286,7 @@ public class PartCommands : AiCommandsBase
         OutputPair output => new { type = "output", name = output.Name, pins = output.GetPoints().Select(PinName), inputImpedance = output.InputImpedance, value = DescribeValue(output) },
         Potentiometer potentiometer => new
         {
-            type = "potentiometer", name = potentiometer.Name, pins = potentiometer.GetPoints().Select(PinName),
+            type = potentiometer is BalancePotentiometer ? "balancePotentiometer" : "potentiometer", name = potentiometer.Name, pins = potentiometer.GetPoints().Select(PinName),
             resistance = potentiometer.Resistance, position = potentiometer.Position, value = DescribeValue(potentiometer)
         },
         _ => new { type = pair.TypeName.ToLowerInvariant(), name = pair.Name, pins = pair.GetPoints().Select(PinName) }
@@ -305,7 +305,7 @@ public class PartCommands : AiCommandsBase
     private static ConnectionPair CreateElement(AiElementDefinition element, Func<string, ConnectionPoint> getPin)
     {
         var type = element.Type.Trim().ToLowerInvariant();
-        var expectedPins = type == "potentiometer" ? 3 : 2;
+        var expectedPins = type switch { "potentiometer" => 3, "balancepotentiometer" => 6, _ => 2 };
         if (element.Pins.Count != expectedPins)
         {
             throw new AiBridgeException($"A {type} element needs {expectedPins} pins.");
@@ -347,23 +347,33 @@ public class PartCommands : AiCommandsBase
                 Point2 = second,
                 InputImpedance = element.InputImpedance ?? 1_000_000
             },
-            "potentiometer" => CreatePotentiometer(element, first, second, getPin(element.Pins[2])),
+            "potentiometer" => CreatePotentiometer(element, new Potentiometer { A = first, W = second, B = getPin(element.Pins[2]) }),
+            "balancepotentiometer" => CreatePotentiometer(element, new BalancePotentiometer
+            {
+                A = first,
+                W = second,
+                B = getPin(element.Pins[2]),
+                A2 = getPin(element.Pins[3]),
+                W2 = getPin(element.Pins[4]),
+                B2 = getPin(element.Pins[5])
+            }),
             _ => throw new AiBridgeException($"Unknown element type '{element.Type}'.")
         };
     }
 
     /// <summary>
-    /// Creates a potentiometer element on the pins A, wiper, and B.
+    /// Fills the values of a new potentiometer or balance potentiometer that already has its pins.
     /// </summary>
     /// <exception cref="AiBridgeException">The name or resistance is invalid.</exception>
-    private static Potentiometer CreatePotentiometer(AiElementDefinition element, ConnectionPoint a, ConnectionPoint w, ConnectionPoint b)
+    private static Potentiometer CreatePotentiometer(AiElementDefinition element, Potentiometer potentiometer)
     {
-        var potentiometer = new Potentiometer { Name = element.Name, Resistance = element.Resistance ?? 0, A = a, W = w, B = b };
+        potentiometer.Name = element.Name;
+        potentiometer.Resistance = element.Resistance ?? 0;
         if (!potentiometer.IsValid)
         {
             throw new AiBridgeException("A potentiometer needs a name and a positive resistance.");
         }
-        potentiometer.Position = ValidatePosition(element.Position ?? 100);
+        potentiometer.Position = ValidatePosition(element.Position ?? potentiometer.Position);
         return potentiometer;
     }
 
