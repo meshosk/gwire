@@ -22,18 +22,6 @@ public sealed class CircuitPart : BaseCircuitPart, IJsonOnDeserialized
     public Guid Id { get; set; } = Guid.NewGuid();
 
     /// <summary>
-    /// if true part was loaded from repo
-    /// </summary>
-    [JsonIgnore]
-    public bool IsFromRepo { get; set; }
-
-    /// <summary>
-    /// Use this for gerring part name
-    /// </summary>
-    [JsonIgnore]
-    public string DisplayName => IsFromRepo ? $"*{Name}" : Name;
-
-    /// <summary>
     /// Width of the part in pixels.
     /// </summary>
     public int Width { get; set; } = 500;

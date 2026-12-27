@@ -56,7 +56,7 @@ public class AiBridgeService
     {
         this.logger = logger;
         commonCommands = new CommonCommands(parts);
-        partCommands = new PartCommands(parts);
+        partCommands = new PartCommands(editorState, parts);
         schemeCommands = new SchemeCommands(editorState, undoRedo, parts, confirmation);
         schemeCommands.SchemeReplaced += () => CommandExecuted?.Invoke();
         // A tool name registered twice throws here.
@@ -179,7 +179,7 @@ public class AiBridgeService
             return JsonSerializer.SerializeToUtf8Bytes(new { id, ok = true, result }, AiCommandsBase.JsonOptions);
         }
         catch (Exception exception) when (exception is AiBridgeException or JsonException or KeyNotFoundException
-            or InvalidOperationException or InvalidDataException or ArgumentException or FormatException)
+            or InvalidOperationException or InvalidDataException or ArgumentException or FormatException or IOException)
         {
             logger.LogWarning(exception, "AI bridge command failed.");
             return JsonSerializer.SerializeToUtf8Bytes(new { id, ok = false, error = exception.Message }, AiCommandsBase.JsonOptions);

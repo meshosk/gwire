@@ -53,9 +53,38 @@ public abstract partial class AiCommandsBase(GwirePartsService parts)
     /// Returns the catalog part with the given index.
     /// </summary>
     /// <exception cref="AiBridgeException">No catalog part has the index.</exception>
-    protected CircuitPart FindCatalogPart(int catalogIndex) => catalogIndex >= 0 && catalogIndex < PartsService.Parts.Count
+    protected GwirePartInfo FindCatalogPart(int catalogIndex) => catalogIndex >= 0 && catalogIndex < PartsService.Parts.Count
         ? PartsService.Parts[catalogIndex]
         : throw new AiBridgeException($"No catalog part has the index {catalogIndex}. Use search_parts.");
+
+    /// <summary>
+    /// Checks that a part or scheme can be saved locally: it has a name, and the name is not used by another local item
+    /// unless it may be replaced.
+    /// </summary>
+    /// <param name="store">The store of <see cref="LocalLibraryService"/>.</param>
+    /// <param name="kind">"part" or "scheme".</param>
+    /// <param name="savedFile">The file name it is already saved under, or null.</param>
+    /// <exception cref="AiBridgeException">The name is empty or used.</exception>
+    protected async Task EnsureCanSaveLocallyAsync(string store, string kind, string name, string? savedFile, bool overwrite)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            throw new AiBridgeException($"The {kind} needs a name before it can be saved locally.");
+        }
+
+        var file = ObjectJsonSerializer.CreateFileName(name, kind);
+        if (!overwrite && file != savedFile && await PartsService.LocalLibrary.ExistsAsync(store, file))
+        {
+            throw new AiBridgeException($"'{file}' is already saved locally. Call again with overwrite true to replace it, or use another name.");
+        }
+    }
+
+    /// <summary>
+    /// The warning returned after saving locally in a browser, where the user is warned with a popup; null in the desktop app.
+    /// </summary>
+    protected string? LocalSaveWarning => PartsService.LocalLibrary.IsInBrowser
+        ? "Saved only in this browser, which can delete it. Tell the user to export important work as JSON or use the desktop app."
+        : null;
 
     /// <summary>The file name the app would download (the MCP server saves the file) and the JSON content.</summary>
     protected static async Task<object> ExportAsync<T>(T value, string name, string kind)
@@ -138,6 +167,11 @@ public abstract partial class AiCommandsBase(GwirePartsService parts)
         GetArgument(args, name) is { } value && value.TryGetInt32(out var number)
             ? number
             : throw new AiBridgeException($"Missing or invalid integer argument '{name}'.");
+
+    /// <summary>
+    /// Returns the named boolean argument, or false when it is missing.
+    /// </summary>
+    protected static bool OptionalBool(JsonElement args, string name) => GetArgument(args, name)?.GetBoolean() ?? false;
 
     /// <summary>
     /// Returns the named number argument.

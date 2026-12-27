@@ -30,6 +30,9 @@ public partial class PartEditorToolbar : IDisposable
     [Inject]
     private ConfirmationService ConfirmationService { get; set; } = default!;
 
+    [Inject]
+    private ILogger<PartEditorToolbar> Logger { get; set; } = default!;
+
     [CascadingParameter]
     private CascadingPartEditorContext Context { get; set; } = default!;
 
@@ -46,16 +49,31 @@ public partial class PartEditorToolbar : IDisposable
 
     private PartEditorState Model => Context.Model;
 
-    private IEnumerable<CircuitPart> AvailableParts => GwireParts.Parts;
+    private IEnumerable<GwirePartInfo> AvailableParts => GwireParts.Parts;
 
     private bool PartSearchIsShown;
 
-    private SearchOptions<CircuitPart> partSearchOptions = default!;
+    private SearchOptions<GwirePartInfo> partSearchOptions = default!;
 
     protected override void OnInitialized()
     {
         GwireParts.Changed += HandleRepositoryChanged;
         partSearchOptions = GwireParts.CreatePartSearchOptions("Open part");
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || Model.LastOpenedRestored)
+        {
+            return;
+        }
+
+        // Open the part that was open before the app was reloaded.
+        Model.LastOpenedRestored = true;
+        if (await GwireParts.FindLastOpenedPartAsync() is { } info && !Context.History.HasEntries)
+        {
+            await Context.SetEditedPart(info.Part.Clone(), info);
+        }
     }
 
     private void HandleRepositoryChanged() => StateHasChanged();
@@ -158,31 +176,49 @@ public partial class PartEditorToolbar : IDisposable
         return true;
     }
 
+    /// <summary>
+    /// The disk button: saves the part locally after the name and the confirmations of
+    /// <see cref="LocalLibraryService.ConfirmSaveAsync"/> are checked. A repository part becomes the user's own copy.
+    /// </summary>
     private async Task SavePartToService()
     {
         if (!ValidatePotentiometers())
         {
             return;
         }
-        var savedAsCopy = Model.EditedPart.IsFromRepo || AvailableParts.Any(existing => existing.IsFromRepo && existing.Id == Model.EditedPart.Id);
-        var partToSave = Model.EditedPart;
-        if (savedAsCopy)
+
+        var part = Model.EditedPart;
+        if (string.IsNullOrWhiteSpace(part.Name))
         {
-            partToSave = Model.EditedPart.Clone();
-            partToSave.Id = Guid.NewGuid();
-            partToSave.IsFromRepo = false;
+            MessageService.Show("Part not saved", "Enter a part name before saving.", MessageType.Warning);
+            return;
         }
 
-        GwireParts.SavePart(partToSave);
-        if (savedAsCopy)
+        var savedFile = Model.Source is { IsLocal: true } source ? source.File : null;
+        try
         {
-            await Context.SetEditedPart(partToSave);
-        }
-        else
-        {
+            if (!await GwireParts.LocalLibrary.ConfirmSaveAsync(LocalLibraryService.Parts,
+                ObjectJsonSerializer.CreateFileName(part.Name, "part"), savedFile))
+            {
+                return;
+            }
+
+            var savedAsCopy = savedFile is null && AvailableParts.Any(existing => !existing.IsLocal && existing.Part.Id == part.Id);
+            if (savedAsCopy)
+            {
+                part.Id = Guid.NewGuid();
+            }
+
+            Model.Source = await GwireParts.SavePartAsync(part);
             Context.History.Clear();
+            await GwireParts.SetLastOpenedPartAsync(Model.Source);
+            MessageService.Show("Part saved", savedAsCopy ? "Part saved locally as your own copy." : "Part saved locally.", MessageType.Success);
         }
-        MessageService.Show("Part saved", savedAsCopy ? "Part saved as your own copy." : "Part saved to the parts service.", MessageType.Success);
+        catch (IOException exception)
+        {
+            Logger.LogError(exception, "Saving the part locally failed.");
+            MessageService.Show("Part not saved", "The part could not be saved. The storage may be full or not available; export the part as JSON instead.", MessageType.Danger);
+        }
     }
 
     private async Task NewPart()
@@ -192,7 +228,7 @@ public partial class PartEditorToolbar : IDisposable
             return;
         }
 
-        await Context.SetEditedPart(new CircuitPart());
+        await Context.SetEditedPart(new CircuitPart(), null);
         await NewPartCreated.InvokeAsync();
         await Context.Select(editor => editor.ActiveTabIndex = 0);
     }
@@ -206,13 +242,13 @@ public partial class PartEditorToolbar : IDisposable
 
         PartSearchIsShown = true;
         StateHasChanged();
-        var part = await partSearchOptions.Result;
-        if (part is null || !await ConfirmDiscardChangesAsync())
+        var info = await partSearchOptions.Result;
+        if (info is null || !await ConfirmDiscardChangesAsync())
         {
             return;
         }
 
-        await Context.SetEditedPart(part.Clone());
+        await Context.SetEditedPart(info.Part.Clone(), info);
         MessageService.Show("Part loaded", "Part loaded for editing.", MessageType.Success);
     }
 
@@ -226,7 +262,7 @@ public partial class PartEditorToolbar : IDisposable
                 return;
             }
 
-            await Context.SetEditedPart(part);
+            await Context.SetEditedPart(part, null);
             MessageService.Show("Part imported", "Part imported successfully.", MessageType.Success);
         }
         catch (Exception exception) when (exception is InvalidDataException or IOException)

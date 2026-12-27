@@ -14,14 +14,19 @@ public sealed class ConfirmationService
     /// <summary>Raised by <see cref="AnswerAsync"/>; the dialog closes with the result, as if its button was clicked.</summary>
     public event Func<ConfirmationResult, Task>? AnswerRequested;
 
-    public async Task<ConfirmationResult> ShowAsync(string title, string text)
+    /// <summary>Shows a question with the buttons Yes and No and waits for the answer.</summary>
+    public Task<ConfirmationResult> ShowAsync(string title, string text) => ShowAsync(new ConfirmationRequest(title, text));
+
+    /// <summary>Shows a notice with only an OK button and waits until it is closed.</summary>
+    public Task ShowNoticeAsync(string title, string text) => ShowAsync(new ConfirmationRequest(title, text) { IsNotice = true });
+
+    private async Task<ConfirmationResult> ShowAsync(ConfirmationRequest request)
     {
         await dialogLock.WaitAsync();
         try
         {
             var show = ConfirmationShown
                 ?? throw new InvalidOperationException("No confirmation modal is available.");
-            var request = new ConfirmationRequest(title, text);
             show(request);
             return await request.Result;
         }

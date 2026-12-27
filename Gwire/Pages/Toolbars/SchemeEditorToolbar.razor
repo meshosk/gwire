@@ -6,10 +6,13 @@
         <button type="button" class="btn btn-sm btn-outline-primary me-2" @onclick="NewScheme" disabled="@Context.History.IsFrozen" title="New scheme" aria-label="New scheme">
             <i class="fa-solid fa-file-circle-plus" aria-hidden="true"></i>
         </button>
+        <button type="button" class="btn btn-sm btn-outline-primary me-2" @onclick="SaveSchemeAsync" disabled="@Context.History.IsFrozen" title="Save locally" aria-label="Save locally">
+            <i class="fa-solid fa-floppy-disk" aria-hidden="true"></i>
+        </button>
         <div class="input-group input-group-sm scheme-editor-zoom me-2" role="group" aria-label="Zoom">
             <button type="button" class="btn btn-sm btn-outline-primary" @onclick="SearchSchemesAsync"
                     disabled="@(GwireParts.Schemes.Count == 0 || Context.History.IsFrozen || SchemeSearchIsShown)" 
-                    title="Get scheme from repo" aria-label="Get scheme from repo">
+                    title="Open scheme" aria-label="Open scheme">
                 <i class="fa-solid fa-cloud-arrow-down"  aria-hidden="true"></i>
             </button>
             <label class="btn btn-sm btn-outline-primary @(Context.History.IsFrozen ? "disabled" : null)" for="scheme-import" title="Import JSON" aria-label="Import JSON">
@@ -58,7 +61,7 @@
             </button>
         </div>
         <button type="button" class="btn btn-sm btn-outline-primary ms-auto" @onclick="ShowShareLink"
-                disabled="@(State.RepositorySchemeFile is null || Context.HasUnsavedChanges || Context.History.IsFrozen)" title="Generate share link" aria-label="Generate share link">
+                disabled="@(State.Source is not { IsLocal: false } || Context.HasUnsavedChanges || Context.History.IsFrozen)" title="Generate share link" aria-label="Generate share link">
             <i class="fa-solid fa-share-nodes" aria-hidden="true"></i>
         </button>
         <ToolbarLinks Class="ms-2" />
@@ -113,7 +116,7 @@
             <div class="modal-body text-center py-4" role="status">
                 <div class="spinner-border text-primary mb-3" aria-hidden="true"></div>
                 <h2 class="h5" id="pdf-export-title">@(isLoadingScheme ? "Loading scheme…" : "Exporting PDF…")</h2>
-                <p class="mb-0 text-body-secondary" id="pdf-export-description">@(isLoadingScheme ? "Please wait while the selected scheme is being loaded from the repository." : "Please wait while your PDF is being prepared.")</p>
+                <p class="mb-0 text-body-secondary" id="pdf-export-description">@(isLoadingScheme ? "Please wait while the scheme is being loaded." : "Please wait while your PDF is being prepared.")</p>
             </div>
         </div>
     </div>

@@ -16,7 +16,7 @@ namespace Gwire.Pages;
 /// Actions recorded in the history re-render the page through <see cref="UndoRedoService.UndoRedoHistoryWrapper.Changed"/>.
 /// </summary>
 public class CascadingSchemeEditorContext(SchemeEditorState state, UndoRedoService.UndoRedoHistoryWrapper history,
-    SearchOptions<CircuitPart> partSearchOptions, EventCallback changed)
+    SearchOptions<GwirePartInfo> partSearchOptions, GwirePartsService gwireParts, EventCallback changed)
 {
     /// <summary>The scheme, the selection, the zoom, and the source-ground pairs.</summary>
     public SchemeEditorState State { get; } = state;
@@ -31,7 +31,7 @@ public class CascadingSchemeEditorContext(SchemeEditorState state, UndoRedoServi
     public ElementReference EditorElement { get; set; }
 
     /// <summary>The options of the "Add part" search dialog rendered by the page; created once and reused.</summary>
-    public SearchOptions<CircuitPart> PartSearchOptions { get; } = partSearchOptions;
+    public SearchOptions<GwirePartInfo> PartSearchOptions { get; } = partSearchOptions;
 
     /// <summary>Whether the "Add part" search dialog is shown.</summary>
     public bool PartSearchIsShown { get; set; }
@@ -69,21 +69,28 @@ public class CascadingSchemeEditorContext(SchemeEditorState state, UndoRedoServi
 
     /// <summary>
     /// Replaces the scheme (new, imported, opened from the repository, or created by the AI bridge), clears the history,
-    /// and resets the measurement pair, the analysis overlays, and the selection.
+    /// and resets the measurement pair, the analysis overlays, and the selection. Remembers the scheme as the last opened.
     /// </summary>
-    public Task SetCircuit(Circuit circuit, string? repositorySchemeFile)
+    /// <param name="circuit">The new scheme.</param>
+    /// <param name="source">The repository or local scheme it was opened from, or null.</param>
+    public async Task SetCircuit(Circuit circuit, GwireSchemeInfo? source)
     {
-        var partIndex = 0;
-        foreach (var part in circuit.Parts.OfType<CircuitPart>().Where(part => part.ConnectionPairs.OfType<CoilPair>().Any()))
+        // A scheme saved locally keeps the coil colors the user chose.
+        if (source is not { IsLocal: true })
         {
-            part.SetCoilColors(partIndex++);
+            var partIndex = 0;
+            foreach (var part in circuit.Parts.OfType<CircuitPart>().Where(part => part.ConnectionPairs.OfType<CoilPair>().Any()))
+            {
+                part.SetCoilColors(partIndex++);
+            }
         }
 
         History.Clear();
-        return ChangeState(state =>
+        await ChangeState(state =>
         {
+            state.LastOpenedRestored = true;
             state.Circuit = circuit;
-            state.RepositorySchemeFile = repositorySchemeFile;
+            state.Source = source;
             state.UnchangedSchemeDetails = (circuit.Name, circuit.Description, circuit.Tags.ToArray());
             state.SourceGroundPairs.Clear();
             state.SourceGroundPairs.Add(new SourceGroundPair());
@@ -92,6 +99,34 @@ public class CascadingSchemeEditorContext(SchemeEditorState state, UndoRedoServi
             state.HiddenSignalParts.Clear();
             state.SelectedPart = null;
         });
+        await gwireParts.SetLastOpenedSchemeAsync(source);
+    }
+
+    /// <summary>
+    /// Saves the scheme locally (toolbar, AI bridge) and clears the history, so it has no unsaved changes. The share link
+    /// is no longer available, because the local scheme can differ from the repository one.
+    /// </summary>
+    /// <exception cref="IOException">The storage is not available or full; the scheme and the history stay.</exception>
+    public async Task SaveLocallyAsync()
+    {
+        GwireSchemeInfo saved;
+        History.Freeze();
+        try
+        {
+            saved = await gwireParts.SaveSchemeAsync(State.Circuit);
+        }
+        finally
+        {
+            History.Unfreeze();
+        }
+
+        History.Clear();
+        await ChangeState(state =>
+        {
+            state.Source = saved;
+            state.UnchangedSchemeDetails = (state.Circuit.Name, state.Circuit.Description, state.Circuit.Tags.ToArray());
+        });
+        await gwireParts.SetLastOpenedSchemeAsync(saved);
     }
 
     /// <summary>Adds a cable (toolbar, canvas context menu).</summary>
@@ -120,6 +155,6 @@ public class CascadingSchemeEditorContext(SchemeEditorState state, UndoRedoServi
             return;
         }
 
-        ExecuteAction(AddPartAction.CreatePart(State.Circuit, State, selectedPart, position));
+        ExecuteAction(AddPartAction.CreatePart(State.Circuit, State, selectedPart.Part, position));
     }
 }

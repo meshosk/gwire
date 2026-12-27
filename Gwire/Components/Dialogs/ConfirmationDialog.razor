@@ -9,8 +9,15 @@
             </div>
             <div class="modal-body" id="confirmation-modal-text">@request?.Text</div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" @onclick="() => RespondAsync(ConfirmationResult.NO)" disabled="@responding">No</button>
-                <button type="button" class="btn btn-primary" @onclick="() => RespondAsync(ConfirmationResult.YES)" disabled="@responding">Yes</button>
+                @if (request is { IsNotice: true })
+                {
+                    <button type="button" class="btn btn-primary" @onclick="() => RespondAsync(ConfirmationResult.YES)" disabled="@responding">OK</button>
+                }
+                else
+                {
+                    <button type="button" class="btn btn-secondary" @onclick="() => RespondAsync(ConfirmationResult.NO)" disabled="@responding">No</button>
+                    <button type="button" class="btn btn-primary" @onclick="() => RespondAsync(ConfirmationResult.YES)" disabled="@responding">Yes</button>
+                }
             </div>
         </div>
     </div>

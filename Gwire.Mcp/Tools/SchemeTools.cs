@@ -31,11 +31,37 @@ public class SchemeTools(GwireAppConnection app)
         app.CallAsync("new_scheme", new { name, description, tags }, cancellationToken);
 
     [McpServerTool(Name = "answer_confirmation", Destructive = true),
-     Description("Answers the confirmation about unsaved changes that new_scheme or repo_load_scheme showed in the app. yes discards the changes and replaces the scheme (cannot be undone); no keeps the open scheme. If you made all the unsaved changes yourself in this conversation, answer without asking. If the user made some of them or you are not sure, ask the user first. The user can also click the answer in the app; then this returns the user's answer instead of yours.")]
+     Description("Answers the confirmation about unsaved changes that new_scheme, load_local_scheme, or repo_load_scheme showed in the app. yes discards the changes and replaces the scheme (cannot be undone); no keeps the open scheme. If you made all the unsaved changes yourself in this conversation, answer without asking. If the user made some of them or you are not sure, ask the user first. The user can also click the answer in the app; then this returns the user's answer instead of yours.")]
     public Task<string> AnswerConfirmation(
         [Description("yes or no.")] string answer,
         CancellationToken cancellationToken) =>
         app.CallAsync("answer_confirmation", new { answer }, cancellationToken);
+
+    [McpServerTool(Name = "list_local_schemes", ReadOnly = true),
+     Description("Lists the schemes saved locally in the app: file, name, description, and tags.")]
+    public Task<string> ListLocalSchemes(CancellationToken cancellationToken) =>
+        app.CallAsync("list_local_schemes", new { }, cancellationToken);
+
+    [McpServerTool(Name = "save_local_scheme"),
+     Description("Saves the open scheme locally in the app under its name, so it stays after a reload; clears its undo history. Call it when a scheme you built is finished. Another local scheme with the same name is replaced only with overwrite. Returns the file name, and a warning when the app runs in a browser, which can delete the data.")]
+    public Task<string> SaveLocalScheme(
+        [Description("Replace another local scheme with the same name.")] bool overwrite,
+        CancellationToken cancellationToken) =>
+        app.CallAsync("save_local_scheme", new { overwrite }, cancellationToken);
+
+    [McpServerTool(Name = "load_local_scheme", Destructive = true),
+     Description("Opens a scheme saved locally in the app. If the open scheme has unsaved changes, the app shows a confirmation and the scheme is replaced only after it is answered; see answer_confirmation.")]
+    public Task<string> LoadLocalScheme(
+        [Description("File name, as list_local_schemes returns it.")] string file,
+        CancellationToken cancellationToken) =>
+        app.CallAsync("load_local_scheme", new { file }, cancellationToken);
+
+    [McpServerTool(Name = "delete_local_scheme", Destructive = true),
+     Description("Deletes a scheme saved locally in the app; cannot be undone. If the user made the scheme or you are not sure, ask the user first. If it is open in the editor, it stays open, unsaved.")]
+    public Task<string> DeleteLocalScheme(
+        [Description("File name, as list_local_schemes returns it.")] string file,
+        CancellationToken cancellationToken) =>
+        app.CallAsync("delete_local_scheme", new { file }, cancellationToken);
 
     [McpServerTool(Name = "set_scheme_details"),
      Description("Changes the scheme name, description, or tags. Omitted values stay. Not recorded in the undo history, like the details panel.")]

@@ -9,6 +9,7 @@ builder.RootComponents.Add<App>("#app");
 builder.RootComponents.Add<HeadOutlet>("head::after");
 
 builder.Services.AddScoped(sp => new HttpClient { BaseAddress = new Uri(builder.HostEnvironment.BaseAddress) });
+builder.Services.AddScoped<LocalLibraryService>();
 builder.Services.AddScoped<GwirePartsService>();
 builder.Services.AddScoped<MessageService>();
 builder.Services.AddScoped<ConfirmationService>();

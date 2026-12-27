@@ -1,5 +1,6 @@
 using Gwire.Models.Base;
 using Gwire.Models.Pairs;
+using Gwire.Services;
 
 namespace Gwire.Models;
 
@@ -17,9 +18,14 @@ public sealed class SchemeEditorState
     public Circuit Circuit { get; set; } = new();
 
     /// <summary>
-    /// The repository file of the scheme loaded from the repository, or null when the scheme did not come from it.
+    /// The repository or local scheme this one was opened from or saved to, or null for a new or imported scheme.
     /// </summary>
-    public string? RepositorySchemeFile { get; set; }
+    public GwireSchemeInfo? Source { get; set; }
+
+    /// <summary>
+    /// Whether the scheme opened last before a reload was already looked up, or another one was set since.
+    /// </summary>
+    public bool LastOpenedRestored { get; set; }
 
     /// <summary>
     /// The part or cable selected on the canvas, or null when nothing is selected.

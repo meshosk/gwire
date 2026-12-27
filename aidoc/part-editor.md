@@ -52,9 +52,8 @@ Two columns:
 
 - New part, open part from the catalog (`SearchDialog`), import/export `*.part.json`
   (`ObjectJsonSerializer`), import an SVG file as artwork.
-- **Save locally** calls `GwirePartsService.SavePart`, which stores a clone in memory
-  for this session only (there is no persistent storage). A part that came from the
-  catalog (`IsFromRepo`) is saved as a copy with a new `Id`.
+- **Save locally** (disk button) needs a name, runs `ConfirmSaveAsync`, saves with `GwirePartsService.SavePartAsync`, and clears
+  the history (see [parts-catalog.md](parts-catalog.md#saved-locally)). A repository part becomes a local copy with a new `Id`.
 - Save and export run `ValidatePotentiometers()` first.
 - Replacing the edited part asks for confirmation when the history has entries.
 
@@ -72,7 +71,7 @@ Two columns:
 - `History` (read-only property, the part editor history): the toolbar and the shortcuts use it directly
   for undo, redo, `CanUndo`/`CanRedo`, `HasEntries` and `Clear` after saving. The page subscribes to
   `History.Changed` and re-renders, so an undo or redo refreshes everything.
-- `SetEditedPart` (new, opened, imported or saved-as-copy part; clears the history).
+- `SetEditedPart` (new, opened or imported part, with the `GwirePartInfo` it was opened from; clears the history and remembers the part as last opened).
 
 There is no history freezing in the part editor and no `Disabled` state for its controls.
 How a change becomes a history entry: [undo-redo.md](undo-redo.md#part-editor-snapshots).

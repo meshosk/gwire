@@ -1,4 +1,5 @@
 using Gwire.Models.Base;
+using Gwire.Services;
 
 namespace Gwire.Models;
 
@@ -11,6 +12,16 @@ public sealed class PartEditorState
     /// The part currently being edited, including its points, states, and SVG background.
     /// </summary>
     public CircuitPart EditedPart { get; set; } = new();
+
+    /// <summary>
+    /// The repository or local part the edited part was opened from or saved to, or null for a new or imported part.
+    /// </summary>
+    public GwirePartInfo? Source { get; set; }
+
+    /// <summary>
+    /// Whether the part opened last before a reload was already looked up, or another one was set since.
+    /// </summary>
+    public bool LastOpenedRestored { get; set; }
 
     /// <summary>
     /// The connection point selected for editing, or null when no point is selected.

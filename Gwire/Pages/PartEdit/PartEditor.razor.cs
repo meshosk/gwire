@@ -23,6 +23,9 @@ public partial class PartEditor : ComponentBase, IAsyncDisposable
     [Inject]
     private UndoRedoService UndoRedoService { get; set; } = default!;
 
+    [Inject]
+    private GwirePartsService GwireParts { get; set; } = default!;
+
     [CascadingParameter(Name = "ReloadRepository")]
     public EventCallback ReloadRepository { get; set; }
 
@@ -56,7 +59,7 @@ public partial class PartEditor : ComponentBase, IAsyncDisposable
     protected override void OnInitialized()
     {
         editorContext = new CascadingPartEditorContext(EditorStateService.PartEditor,
-            UndoRedoService.getHistory(HistoryIds.PartEditor),
+            UndoRedoService.getHistory(HistoryIds.PartEditor), GwireParts,
             EventCallback.Factory.Create(this, StateHasChanged));
         // Undo and redo from the toolbar or the keyboard replace the edited part; re-render everything.
         editorContext.History.Changed += StateHasChanged;

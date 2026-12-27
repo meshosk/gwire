@@ -40,6 +40,7 @@ are in [AGENTS.md](../AGENTS.md) and win where they overlap. Related:
 
 - Toast: `MessageService.Show(title, text, MessageType.…)`.
 - Confirm: `await ConfirmationService.ShowAsync(title, text) == ConfirmationResult.YES`.
+- Notice with only OK: `await ConfirmationService.ShowNoticeAsync(title, text)`.
 - Pick from a list: `SearchOptions<T>(relevance, text)` created once in `OnInitialized` and reused (the dialog
   does not keep the last search, every opening starts empty); parts and schemes: `GwireParts.CreatePartSearchOptions(title)` /
   `CreateSchemeSearchOptions()`,

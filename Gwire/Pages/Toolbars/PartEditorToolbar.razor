@@ -6,6 +6,9 @@
     <button type="button" class="btn btn-sm btn-outline-primary" @onclick="NewPart" title="New part" aria-label="New part">
         <i class="fa-solid fa-file-circle-plus" aria-hidden="true"></i>
     </button>
+    <button type="button" class="btn btn-sm btn-outline-primary" @onclick="SavePartToService" title="@(Context.Model.Source is { IsLocal: false } ? "Save as own copy locally" : "Save locally")" aria-label="@(Context.Model.Source is { IsLocal: false } ? "Save as own copy locally" : "Save locally")">
+        <i class="fa-solid fa-floppy-disk" aria-hidden="true"></i>
+    </button>
     <div class="btn-group btn-group-sm" role="group" aria-label="Part files">
         <button type="button" class="btn btn-sm btn-outline-primary" @onclick="LoadSelectedPart"
                 disabled="@(!AvailableParts.Any() || PartSearchIsShown)" title="Get part from repo" aria-label="Get part from repo">
@@ -20,9 +23,6 @@
         </button>
 
     </div>
-    <button type="button" class="btn btn-sm btn-outline-primary" @onclick="SavePartToService" title="@(Context.Model.EditedPart.IsFromRepo ? "Save as own copy locally" : "Save locally")" aria-label="@(Context.Model.EditedPart.IsFromRepo ? "Save as own copy locally" : "Save locally")">
-        <i class="fa-solid fa-floppy-disk" aria-hidden="true"></i>
-    </button>
     <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="ReloadRepository"
             title="Reload repository data" aria-label="Reload repository data">
         <i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i>

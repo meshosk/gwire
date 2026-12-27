@@ -15,7 +15,8 @@ namespace Gwire.Pages.PartEdit;
 /// After every change <c>changed</c> runs; it is created with the page as receiver, so the page and every
 /// component that takes this context re-render.
 /// </summary>
-public class CascadingPartEditorContext(PartEditorState state, UndoRedoService.UndoRedoHistoryWrapper history, EventCallback changed)
+public class CascadingPartEditorContext(PartEditorState state, UndoRedoService.UndoRedoHistoryWrapper history,
+    GwirePartsService gwireParts, EventCallback changed)
 {
     /// <summary>The edited part and the editor selection (point, state group, state, connection group, tab).</summary>
     public PartEditorState Model => state;
@@ -66,13 +67,17 @@ public class CascadingPartEditorContext(PartEditorState state, UndoRedoService.U
     }
 
     /// <summary>
-    /// Replaces the edited part (new, opened, imported, or saved as a copy), clears the history,
-    /// and selects the first state of the first state group.
+    /// Replaces the edited part (new, opened, or imported), clears the history, and selects the first state of the
+    /// first state group. Remembers the part as the last opened.
     /// </summary>
-    public Task SetEditedPart(CircuitPart part)
+    /// <param name="part">The new edited part.</param>
+    /// <param name="source">The repository or local part it was opened from, or null.</param>
+    public async Task SetEditedPart(CircuitPart part, GwirePartInfo? source)
     {
         History.Clear();
+        state.LastOpenedRestored = true;
         state.EditedPart = part;
+        state.Source = source;
 
         if (part.Width <= 0)
         {
@@ -86,7 +91,8 @@ public class CascadingPartEditorContext(PartEditorState state, UndoRedoService.U
 
         state.SelectedPointInEditor = null;
         state.ActiveStateGroupIndex = 0;
-        return SelectState(state.ActiveStateGroupInEditor.States.FirstOrDefault());
+        await SelectState(state.ActiveStateGroupInEditor.States.FirstOrDefault());
+        await gwireParts.SetLastOpenedPartAsync(source);
     }
 
     /// <summary>

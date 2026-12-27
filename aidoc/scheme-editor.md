@@ -5,14 +5,14 @@ Route `/scheme-editor`. Files in `Gwire/Pages/`, plus the toolbar in `Gwire/Page
 | File | Role |
 | --- | --- |
 | `SchemeEditor.razor` / `.razor.cs` / `.razor.css` | Page: creates the context, lays out toolbar, details panel, canvas, canvas context menu, `PartTextDialog`, `PartValuesDialog` and the "Add part" `SearchDialog`; keyboard shortcuts; zoom and viewport callbacks from `scheme-pan.js`; delete, duplicate, selection. |
-| `SchemeEditorToolbar` | Toolbar (in the layout's `editor-toolbar` section, with its own `CascadingValue` of the context): new, open from the repository (also `?open-json=` on start, passed by the page as `OpenJson`), import/export JSON, PDF export and the progress modal, reload, zoom, undo/redo, share link, toggles. |
+| `SchemeEditorToolbar` | Toolbar (in the layout's `editor-toolbar` section, with its own `CascadingValue` of the context): new, save locally, open from the repository or the local ones (also `?open-json=` on start, passed by the page as `OpenJson`), import/export JSON, PDF export and the progress modal, reload, zoom, undo/redo, share link, toggles. |
 | `SchemeDetailsPanel` | Details panel: name, description, tags. |
 | `CascadingSchemeEditorContext` | Cascaded from the page to everything above: `State`, `History`, `EditorElement`, `ExecuteAction`, `ChangeState`, and the shared `AddCable`, `ToggleSourceGroundPair`, `SearchPartsAsync`. |
 
 ## What the page does
 
-- Toolbar (rendered into the layout's `editor-toolbar` section): new scheme, open scheme
-  from the catalog, import/export JSON, export PDF, reload catalog, pan mode toggle,
+- Toolbar (rendered into the layout's `editor-toolbar` section): new scheme, save locally, open scheme
+  from the catalog or saved locally, import/export JSON, export PDF, reload catalog, pan mode toggle,
   undo/redo, zoom controls, details panel (name, description, tags), add cable, add part,
   measurement pair toggle, signal mode toggle, cable numbers toggle (`ShowCableNumbers`: each cable shows its
   index in `Circuit.Parts`, the number the MCP tools use, in a label outlined in the cable color at the middle of
@@ -26,7 +26,11 @@ Route `/scheme-editor`. Files in `Gwire/Pages/`, plus the toolbar in `Gwire/Page
 - Before replacing the current scheme (new, import, open from catalog) the page calls
   `ConfirmDiscardChangesAsync()`, which asks only when `CascadingSchemeEditorContext.HasUnsavedChanges`
   (history entries or changed details). The scheme is then replaced with
-  `CascadingSchemeEditorContext.SetCircuit`, which the AI bridge's `new_scheme` uses too.
+  `CascadingSchemeEditorContext.SetCircuit`, which the AI bridge's `new_scheme` uses too. It sets the default coil
+  colors, except in a scheme saved locally.
+- The disk button needs a scheme name, runs `ConfirmSaveAsync`, and saves with `CascadingSchemeEditorContext.SaveLocallyAsync`,
+  which clears the history and sets `SchemeEditorState.Source` to the local scheme (see [parts-catalog.md](parts-catalog.md#saved-locally)).
+- After a scheme from `?open-json=` is opened, the parameter is removed from the address, so a reload opens the last opened scheme.
 
 The document and view settings live in `EditorStateService.SchemeEditor`
 (`SchemeEditorState`), not in page fields. See [architecture.md](architecture.md#state-that-survives-navigation).

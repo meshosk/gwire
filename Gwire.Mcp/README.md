@@ -58,7 +58,7 @@ the AI model, so it is `unknown`. Failed calls are logged again as warnings with
 Terms used by the tools:
 
 - **catalog**: the parts and schemes currently loaded in the app (from the parts repository on GitHub, plus parts
-  created or saved locally in this session). `catalogIndex` and `list_tags` refer to it.
+  and schemes saved locally in the app). `catalogIndex` and `list_tags` refer to it.
 - **repo**: the local clone of the parts repository (`RepoPath`), which the app reads only after it is pushed and
   the catalog is reloaded. The `repo_*` tools work on it.
 
@@ -76,11 +76,12 @@ Scheme elements are addressed by their index in the scheme (as `get_scheme` retu
 
 | Tool | Parameters | What it does |
 | --- | --- | --- |
-| `search_parts` | `text`, `tags` | Searches the catalog (repository parts and parts created in this session). |
+| `search_parts` | `text`, `tags` | Searches the catalog (repository parts and parts saved locally in the app). |
 | `get_part` | `catalogIndex` | Full part definition: pins, elements (coils, resistors, capacitors, outputs, potentiometers), and state groups. |
-| `create_part` | `definition`, `svgFile` | Creates a part and saves it in the app's catalog for this session. Returns the new `catalogIndex`. `svgFile` (optional, instead of `svgMarkup`) is read by the server. |
-| `update_part` | `catalogIndex`, `definition`, `svgFile` | Replaces a catalog part with a part built from the definition; it keeps its Id, and without new artwork also its artwork with position and rotation. Then `repo_save_part` with `overwrite` updates its repo file. |
-| `set_part_svg` | `catalogIndex`, `svgMarkup` or `svgFile` | Replaces only the artwork of a catalog part. |
+| `create_part` | `definition`, `svgFile`, `overwrite` | Creates a part and saves it locally in the app. A local part with the same name is replaced only with `overwrite`. Returns the new `catalogIndex`. `svgFile` (optional, instead of `svgMarkup`) is read by the server. |
+| `update_part` | `catalogIndex`, `definition`, `svgFile`, `overwrite` | Saves a part built from the definition locally in place of a catalog part (a repository part stays, the result is a new local part); it keeps its Id, and without new artwork also its artwork with position and rotation. Then `repo_save_part` with `overwrite` updates its repo file. |
+| `set_part_svg` | `catalogIndex`, `svgMarkup` or `svgFile`, `overwrite` | Replaces only the artwork of a catalog part, saved like `update_part`. |
+| `delete_local_part` | `catalogIndex` | Deletes a part saved locally in the app. |
 | `get_svg_info` | `svgFile` | viewBox, title, and pin positions from the pin marks of an SVG file, without its content (see [SVG pin marks](#svg-pin-marks)). |
 | `export_part` | `catalogIndex` | Saves the part as `*.part.json` in `export_part/` next to the server and returns the path. |
 
@@ -90,6 +91,10 @@ Scheme elements are addressed by their index in the scheme (as `get_scheme` retu
 | --- | --- | --- |
 | `get_scheme` | | The scheme currently open in the app's scheme editor, as it is at the moment of the call (including unsaved changes), as a JSON object: details, parts with states, pot positions and pin connections, and cables with their number of bends. |
 | `new_scheme` | `name`, `description`, `tags` | Replaces the open scheme with a new empty one; when there are unsaved changes, the app shows a confirmation first (see `answer_confirmation`). |
+| `list_local_schemes` | | Schemes saved locally in the app: `file`, `name`, `description`, `tags`. |
+| `save_local_scheme` | `overwrite` | Saves the open scheme locally in the app under its name; another scheme with that name is replaced only with `overwrite`. |
+| `load_local_scheme` | `file` | Opens a scheme saved locally; when there are unsaved changes, the app shows a confirmation first (see `answer_confirmation`). |
+| `delete_local_scheme` | `file` | Deletes a scheme saved locally in the app. |
 | `answer_confirmation` | `answer` | Answers the confirmation about unsaved changes with `yes` (discard them and replace the scheme) or `no` (keep the scheme). The AI asks the user first, unless it made all the changes itself. If the user already clicked in the app, returns the user's answer. |
 | `set_scheme_details` | `name`, `description`, `tags` | Changes the scheme name, description, or tags. |
 | `add_part` | `catalogIndex`, `x`, `y` | Places a catalog part with its center at x, y. Returns the element index. |
@@ -124,7 +129,7 @@ Scheme elements are addressed by their index in the scheme (as `get_scheme` retu
 | `repo_rename_tag` | `from`, `to` | Renames a tag in `tags.json`, the parts, the schemes, and `schemes-index.json`; merges with an existing tag. |
 | `repo_rebuild_indexes` | | Runs `docker-manager/build_indexes.py` once in Docker (image `gwire-catalog-manager`, built from `docker-manager`): renames the files and rewrites `parts-index.json` and `schemes-index.json`. Needs Docker. |
 | `repo_list_files` | `kind`, `filter` | Lists only these files: `parts` (`parts/*.part.json`), `schemes` (`schemes/*.scheme.json`), and `svgs` (`*.svg` under `source/`, recursive, relative to it); `kind` picks one, `filter` is a lowercase substring. |
-| `repo_load_part` | `file` | Loads `<repo>/parts/<file>` into the app's catalog (replaces a part with the same Id) and returns its `catalogIndex`. |
+| `repo_load_part` | `file`, `overwrite` | Loads `<repo>/parts/<file>` into the app and saves it locally (a local part with the same name is replaced only with `overwrite`) and returns its `catalogIndex`. |
 | `repo_load_scheme` | `file` | Opens `<repo>/schemes/<file>` in the scheme editor; when there are unsaved changes, the app shows a confirmation first (see `answer_confirmation`). |
 | `repo_save_part` | `catalogIndex`, `overwrite` | Saves a catalog part as `<repo>/parts/<name>.part.json` and returns the path. |
 | `repo_save_scheme` | `overwrite` | Saves the open scheme as `<repo>/schemes/<name>.scheme.json` and returns the path. |

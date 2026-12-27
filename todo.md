@@ -15,6 +15,5 @@ in the catalog, so it should be a catalog id instead:
 
 Current uses of `Id` to switch over:
 
-- `GwirePartsService.SavePart` (find an existing part to replace)
 - `PartEditorToolbar.SavePartToService` (repository part is saved as a copy with a new id)
 - AI bridge `partId` in `search_parts`, `get_part`, `add_part`, `create_part` (`AiBridgeCommands.cs`)
