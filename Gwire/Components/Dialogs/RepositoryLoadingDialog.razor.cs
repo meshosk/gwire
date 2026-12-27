@@ -6,7 +6,7 @@ namespace Gwire.Components.Dialogs;
 public partial class RepositoryLoadingDialog : ComponentBase, IAsyncDisposable
 {
     private ElementReference modalElement;
-    private IJSObjectReference? module;
+    private IJSObjectReference? modal;
 
     [Inject]
     private IJSRuntime JS { get; set; } = default!;
@@ -24,18 +24,19 @@ public partial class RepositoryLoadingDialog : ComponentBase, IAsyncDisposable
     {
         if (firstRender)
         {
-            module = await JS.InvokeAsync<IJSObjectReference>("import", "./Components/Dialogs/RepositoryLoadingDialog.razor.js");
-            await module.InvokeVoidAsync("show", modalElement);
+            modal = await JS.InvokeAsync<IJSObjectReference>("bootstrap.Modal.getOrCreateInstance", modalElement);
+            await modal.InvokeVoidAsync("show");
             await LoadRequested.InvokeAsync();
         }
     }
 
     public async ValueTask DisposeAsync()
     {
-        if (module is not null)
+        if (modal is not null)
         {
-            await module.InvokeVoidAsync("dispose", modalElement);
-            await module.DisposeAsync();
+            await modal.InvokeVoidAsync("hide");
+            await modal.InvokeVoidAsync("dispose");
+            await modal.DisposeAsync();
         }
     }
 }

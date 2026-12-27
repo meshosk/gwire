@@ -15,7 +15,7 @@ functions on `window.gwire`; inside, the logic is organized in classes (for exam
 | `scheme-pdf-export.js` | `exportSchemePdf`, `showPdfExportProgress`, `hidePdfExportProgress` | PDF export with jsPDF, progress modal. |
 | `confirmation-modal.js`, `part-text-modal.js` | ES module exports | Imported as modules, not global. |
 
-Collocated modules: `SearchDialog.razor.js`, `RepositoryLoadingDialog.razor.js`.
+Collocated module: `SearchDialog.razor.js`.
 
 ## Rules
 

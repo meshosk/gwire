@@ -1,4 +1,4 @@
-<div @ref="modalElement" class="modal" tabindex="-1" aria-labelledby="repository-loading-title" aria-describedby="repository-loading-description">
+<div @ref="modalElement" class="modal" tabindex="-1" data-bs-backdrop="static" data-bs-keyboard="false" aria-labelledby="repository-loading-title" aria-describedby="repository-loading-description">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content" aria-busy="@(Error is null ? "true" : "false")">
             <div class="modal-body text-center py-4" role="status" aria-live="polite">
