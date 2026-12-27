@@ -55,8 +55,7 @@ public sealed class AddPartAction : IUndoableAction
         AssignCoilColors(circuit, part);
         if (position is { } center)
         {
-            part.SchemePosition = new Point(center.X - part.SvgLocalPosition.X - part.Width / 2f,
-                center.Y - part.SvgLocalPosition.Y - part.Height / 2f);
+            part.SchemePosition = part.GetPositionForCenter(center);
         }
         else
         {

@@ -231,8 +231,9 @@ public partial class ConnectionPointRenderer : IDisposable
         {
             foreach (var candidate in part.Points)
             {
-                var deltaX = Point.LocalPosition.X - (part.SchemePosition.X + candidate.LocalPosition.X);
-                var deltaY = Point.LocalPosition.Y - (part.SchemePosition.Y + candidate.LocalPosition.Y);
+                var position = candidate.GetSchemePosition();
+                var deltaX = Point.LocalPosition.X - position.X;
+                var deltaY = Point.LocalPosition.Y - position.Y;
                 var distanceSquared = deltaX * deltaX + deltaY * deltaY;
                 if (distanceSquared <= closestDistanceSquared &&
                     (target is null || distanceSquared < closestDistanceSquared || ReferenceEquals(candidate, originalConnection)))

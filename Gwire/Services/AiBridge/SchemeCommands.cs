@@ -115,7 +115,7 @@ public class SchemeCommands : AiCommandsBase
             {
                 entry.index,
                 name = entry.part.Name,
-                center = GetCenter(entry.part),
+                center = entry.part.GetCenter(),
                 value = entry.part.CustomTextValue,
                 stateGroups = entry.part.StateGroups.Where(group => group.States.Count > 0).Select(group => new
                 {
@@ -324,8 +324,7 @@ public class SchemeCommands : AiCommandsBase
     private object MovePart(int index, float x, float y)
     {
         var part = GetCircuitPart(index);
-        var after = new Point(x - part.SvgLocalPosition.X - part.Width / 2f, y - part.SvgLocalPosition.Y - part.Height / 2f);
-        Execute(new MovePartAction(part, part.SchemePosition.Copy(), after));
+        Execute(new MovePartAction(part, part.SchemePosition.Copy(), part.GetPositionForCenter(new Point(x, y))));
         return new { };
     }
 
@@ -382,8 +381,8 @@ public class SchemeCommands : AiCommandsBase
         }
         EnsureNotFrozen();
 
-        var start = GetSchemePosition(from);
-        var end = GetSchemePosition(to);
+        var start = from.GetSchemePosition();
+        var end = to.GetSchemePosition();
         Execute(AddPartAction.CreateCable(Circuit, editorState.SchemeEditor, new Point((start.X + end.X) / 2, (start.Y + end.Y) / 2)));
         var cable = (CablePart)Circuit.Parts[^1];
         ConnectCableEnd(cable.Points[0], from);
@@ -406,9 +405,7 @@ public class SchemeCommands : AiCommandsBase
         var oldPart = GetCircuitPart(index);
         var newPart = FindCatalogPart(catalogIndex).Part.Clone();
         newPart.ResetStates();
-        newPart.SchemePosition = new Point(
-            oldPart.SchemePosition.X + oldPart.SvgLocalPosition.X + oldPart.Width / 2f - newPart.SvgLocalPosition.X - newPart.Width / 2f,
-            oldPart.SchemePosition.Y + oldPart.SvgLocalPosition.Y + oldPart.Height / 2f - newPart.SvgLocalPosition.Y - newPart.Height / 2f);
+        newPart.SchemePosition = newPart.GetPositionForCenter(oldPart.GetCenter());
         newPart.CustomTextValue = oldPart.CustomTextValue;
         foreach (var pair in newPart.ConnectionPairs)
         {
@@ -720,20 +717,4 @@ public class SchemeCommands : AiCommandsBase
         element = point.Owner.Name,
         pin = PinName(point)
     };
-
-    /// <summary>
-    /// The center of a part in scheme coordinates.
-    /// </summary>
-    private static object GetCenter(CircuitPart part) => new
-    {
-        x = part.SchemePosition.X + part.SvgLocalPosition.X + part.Width / 2f,
-        y = part.SchemePosition.Y + part.SvgLocalPosition.Y + part.Height / 2f
-    };
-
-    /// <summary>
-    /// The position of a pin in scheme coordinates.
-    /// </summary>
-    private static Point GetSchemePosition(ConnectionPoint point) => point.Owner is CircuitPart part
-        ? new Point(part.SchemePosition.X + point.LocalPosition.X, part.SchemePosition.Y + point.LocalPosition.Y)
-        : point.LocalPosition.Copy();
 }

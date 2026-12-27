@@ -36,12 +36,13 @@ public sealed class SourceGroundPair
 
     public static Point GetPointPosition(ConnectionPoint point, IReadOnlyList<SourceGroundPair> pairs)
     {
-        if (point.Owner is not CircuitPart part)
+        var pair = pairs.FirstOrDefault(candidate => ReferenceEquals(candidate.PowerSource, point.Owner) ||
+            ReferenceEquals(candidate.Ground, point.Owner));
+        if (pair is null)
         {
-            return point.LocalPosition.Copy();
+            return point.GetSchemePosition();
         }
-        var pair = pairs.FirstOrDefault(candidate => ReferenceEquals(candidate.PowerSource, part) || ReferenceEquals(candidate.Ground, part));
-        var position = pair is null ? part.SchemePosition : pair.GetPosition(part, pairs);
+        var position = pair.GetPosition((CircuitPart)point.Owner, pairs);
         return new Point(position.X + point.LocalPosition.X, position.Y + point.LocalPosition.Y);
     }
 

@@ -46,12 +46,7 @@ public partial class PointSignalModal
     {
         get
         {
-            var position = Point.LocalPosition;
-            if (Point.Owner is CircuitPart part)
-            {
-                position = new Point(position.X + part.SchemePosition.X, position.Y + part.SchemePosition.Y);
-            }
-
+            var position = Point.GetSchemePosition();
             return FormattableString.Invariant($"translate({position.X} {position.Y - 10}) scale({1 / Context.State.Zoom})");
         }
     }

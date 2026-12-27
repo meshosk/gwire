@@ -6,7 +6,7 @@
     {
         @foreach (var point in coil.GetPoints())
         {
-            var position = SignalPathGeometry.GetPosition(point);
+            var position = point.GetSchemePosition();
             <circle cx="@position.X" cy="@position.Y" r="15" class="signal-coil-ring" style="stroke: @coil.Color" aria-hidden="true" />
         }
     }

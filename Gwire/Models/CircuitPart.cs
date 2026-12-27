@@ -73,6 +73,17 @@ public sealed class CircuitPart : BaseCircuitPart, IJsonOnDeserialized
         UpdateConnectedCablePoints();
     }
 
+    /// <summary>
+    /// Center of the part's SVG background in scheme coordinates.
+    /// </summary>
+    public Point GetCenter() => new(SchemePosition.X + SvgLocalPosition.X + Width / 2f,
+        SchemePosition.Y + SvgLocalPosition.Y + Height / 2f);
+
+    /// <summary>
+    /// The <see cref="SchemePosition"/> with which the part has its center at the given place in the scheme.
+    /// </summary>
+    public Point GetPositionForCenter(Point center) => new(center.X - SvgLocalPosition.X - Width / 2f,
+        center.Y - SvgLocalPosition.Y - Height / 2f);
 
     void IJsonOnDeserialized.OnDeserialized()
     {
@@ -118,8 +129,7 @@ public sealed class CircuitPart : BaseCircuitPart, IJsonOnDeserialized
             {
                 if (connectedPoint.Owner is CablePart cable)
                 {
-                    connectedPoint.LocalPosition = new Point(SchemePosition.X + point.LocalPosition.X,
-                        SchemePosition.Y + point.LocalPosition.Y);
+                    connectedPoint.LocalPosition = point.GetSchemePosition();
                     cables.Add(cable);
                 }
             }

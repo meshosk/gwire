@@ -153,7 +153,7 @@ internal static class SignalPathGeometry
         }
         else
         {
-            route = [(GetPosition(from), false), (GetPosition(to), false)];
+            route = [(from.GetSchemePosition(), false), (to.GetSchemePosition(), false)];
         }
 
         // Coincident attachment points need no SVG segment or lane offset.
@@ -166,10 +166,6 @@ internal static class SignalPathGeometry
         }
         return route;
     }
-
-    public static Point GetPosition(ConnectionPoint point) => point.Owner is CircuitPart part
-        ? new Point(part.SchemePosition.X + point.LocalPosition.X, part.SchemePosition.Y + point.LocalPosition.Y)
-        : point.LocalPosition;
 
     private static Point Offset(IReadOnlyList<(Point Position, bool IsRounded)> route, int index, float offset)
     {
