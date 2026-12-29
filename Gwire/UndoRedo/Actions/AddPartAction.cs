@@ -42,22 +42,14 @@ public sealed class AddPartAction : IUndoableAction
 
     /// <summary>
     /// Creates the action for a copy of the selected part in its default states and with the next coil colors. The copy is
-    /// centered on the position; without one it goes to a default place, shifted for every next part.
+    /// centered on the position.
     /// </summary>
-    public static AddPartAction CreatePart(Circuit circuit, SchemeEditorState editor, CircuitPart selectedPart, Point? position = null)
+    public static AddPartAction CreatePart(Circuit circuit, SchemeEditorState editor, CircuitPart selectedPart, Point position)
     {
         var part = selectedPart.Clone();
         part.ResetStates();
         AssignCoilColors(circuit, part);
-        if (position is { } center)
-        {
-            part.SchemePosition = part.GetPositionForCenter(center);
-        }
-        else
-        {
-            var partNumber = circuit.Parts.OfType<CircuitPart>().Count();
-            part.SchemePosition = new Point(150 + partNumber * 25, 150 + partNumber * 25);
-        }
+        part.SchemePosition = part.GetPositionForCenter(position);
         return new AddPartAction(circuit, editor, part);
     }
 

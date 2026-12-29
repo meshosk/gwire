@@ -113,6 +113,12 @@ public partial class SchemeEditorToolbar : IAsyncDisposable
     private async Task AddCableAsync() =>
         Context.AddCableNear(await JS.InvokeAsync<Point>("gwire.getSchemeCenter", Context.EditorElement));
 
+    /// <summary>
+    /// Lets the user choose a part and adds it in the middle of the visible part of the canvas.
+    /// </summary>
+    private async Task AddPartAsync() =>
+        await Context.SearchPartsNearAsync(await JS.InvokeAsync<Point>("gwire.getSchemeCenter", Context.EditorElement));
+
     private async Task SetZoomAsync(float zoom)
     {
         await JS.InvokeVoidAsync("gwire.setSchemeZoom", Context.EditorElement, zoom);

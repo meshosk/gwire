@@ -78,7 +78,7 @@
                     <i class="fa-solid fa-plus add-cable-plus"></i>
                 </span>
             </button>
-            <button type="button" class="btn btn-sm btn-primary" @onclick="() => Context.SearchPartsAsync()"
+            <button type="button" class="btn btn-sm btn-primary" @onclick="AddPartAsync"
                     disabled="@(GwireParts.Parts.Count == 0 || Context.History.IsFrozen || Context.PartSearchIsShown)" title="Add part" aria-label="Add part">
                 <span class="add-part-icon" aria-hidden="true">
                     <i class="fa-solid fa-microchip"></i>

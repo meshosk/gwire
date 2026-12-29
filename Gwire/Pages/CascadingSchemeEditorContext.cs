@@ -134,9 +134,8 @@ public class CascadingSchemeEditorContext(SchemeEditorState state, UndoRedoServi
         ExecuteAction(AddPartAction.CreateCable(State.Circuit, State, position));
 
     /// <summary>
-    /// Adds a cable at the center or, when another cable is there, at the nearest free place around it (toolbar): 8 places
-    /// on a circle with radius 80, then on circles 80 larger. A place is taken when an end of the new cable would be less
-    /// than 20 units from an end of another cable.
+    /// Adds a cable at the center or, when another cable is there, at the nearest free place around it (toolbar). A place
+    /// is taken when an end of the new cable would be less than 20 units from an end of another cable.
     /// </summary>
     public void AddCableNear(Point center)
     {
@@ -144,18 +143,25 @@ public class CascadingSchemeEditorContext(SchemeEditorState state, UndoRedoServi
             .SelectMany(cable => cable.Points)
             .Select(point => point.LocalPosition)
             .ToArray();
+        AddCable(FindFreePlace(center, place => cableEnds.Any(end => MathF.Abs(end.Y - place.Y) < 20
+            && MathF.Abs(MathF.Abs(end.X - place.X) - AddPartAction.NewCableLength / 2) < 20)));
+    }
+
+    /// <summary>
+    /// Returns the center or, when it is taken, the first free place around it: 8 places on a circle with radius 80,
+    /// then on circles 80 larger.
+    /// </summary>
+    private static Point FindFreePlace(Point center, Func<Point, bool> isTaken)
+    {
         var position = center;
-        for (var place = 0; IsTaken(position); place++)
+        for (var place = 0; isTaken(position); place++)
         {
             var radius = 80 * (place / 8 + 1);
             // The circle is turned by a quarter of a step, so no two horizontal cables lie on the same line.
             var angle = (place % 8 + 0.25f) * MathF.PI / 4;
             position = new Point(center.X + radius * MathF.Cos(angle), center.Y + radius * MathF.Sin(angle));
         }
-        AddCable(position);
-
-        bool IsTaken(Point place) => cableEnds.Any(end => MathF.Abs(end.Y - place.Y) < 20
-            && MathF.Abs(MathF.Abs(end.X - place.X) - AddPartAction.NewCableLength / 2) < 20);
+        return position;
     }
 
     /// <summary>Shows or hides the measurement pair (toolbar, canvas context menu).</summary>
@@ -164,9 +170,9 @@ public class CascadingSchemeEditorContext(SchemeEditorState state, UndoRedoServi
         : ChangeState(state => state.ShowSourceGroundPair = !state.ShowSourceGroundPair);
 
     /// <summary>
-    /// Opens the "Add part" search dialog and adds the chosen part (toolbar, canvas context menu).
+    /// Opens the "Add part" search dialog and adds the chosen part centered on the position (canvas context menu).
     /// </summary>
-    public async Task SearchPartsAsync(Point? position = null)
+    public async Task SearchPartsAsync(Point position)
     {
         if (History.IsFrozen || PartSearchIsShown)
         {
@@ -181,5 +187,16 @@ public class CascadingSchemeEditorContext(SchemeEditorState state, UndoRedoServi
         }
 
         ExecuteAction(AddPartAction.CreatePart(State.Circuit, State, selectedPart.Part, position));
+    }
+
+    /// <summary>
+    /// Opens the "Add part" search dialog and adds the chosen part at the center or, when another part is there, at the
+    /// nearest free place around it (toolbar). A place is taken when the center of another part is less than 20 units from it.
+    /// </summary>
+    public Task SearchPartsNearAsync(Point center)
+    {
+        var partCenters = State.Circuit.Parts.OfType<CircuitPart>().Select(part => part.GetCenter()).ToArray();
+        return SearchPartsAsync(FindFreePlace(center, place => partCenters.Any(other =>
+            MathF.Abs(other.X - place.X) < 20 && MathF.Abs(other.Y - place.Y) < 20)));
     }
 }

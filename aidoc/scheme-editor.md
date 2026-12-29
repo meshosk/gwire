@@ -7,7 +7,7 @@ Route `/scheme-editor`. Files in `Gwire/Pages/`, plus the toolbar in `Gwire/Page
 | `SchemeEditor.razor` / `.razor.cs` / `.razor.css` | Page: creates the context, lays out toolbar, details panel, canvas, canvas context menu, `PartTextDialog`, `PartValuesDialog`, `SavePartDialog` and the "Add part" `SearchDialog`; keyboard shortcuts; zoom and viewport callbacks from `scheme-pan.js`; delete, duplicate, selection. |
 | `SchemeEditorToolbar` | Toolbar (in the layout's `editor-toolbar` section, with its own `CascadingValue` of the context): new, save locally, open from the repository or the local ones (also `?open-json=` on start, passed by the page as `OpenJson`), import/export JSON, PDF export and the progress modal, reload, zoom, undo/redo, share link, toggles. |
 | `SchemeDetailsPanel` | Details panel: name, description, tags. |
-| `CascadingSchemeEditorContext` | Cascaded from the page to everything above: `State`, `History`, `EditorElement`, `ExecuteAction`, `ChangeState`, and the shared `AddCable`, `AddCableNear`, `ToggleSourceGroundPair`, `SearchPartsAsync`. |
+| `CascadingSchemeEditorContext` | Cascaded from the page to everything above: `State`, `History`, `EditorElement`, `ExecuteAction`, `ChangeState`, and the shared `AddCable`, `AddCableNear`, `ToggleSourceGroundPair`, `SearchPartsAsync`, `SearchPartsNearAsync`. |
 
 ## What the page does
 
@@ -57,10 +57,11 @@ to the toolbar, the details panel, the canvas, `PartTextDialog`, `PartValuesDial
   outside the page must use it.
 - `EditorElement`: the page's root element (`@ref="editorContext.EditorElement"`) for JS interop in other
   components (toolbar zoom, PDF export).
-- `AddCable` puts a cable exactly at the clicked position (canvas context menu). `AddCableNear` (toolbar) puts it in the
-  middle of the visible canvas (`gwire.getSchemeCenter`) or, when another cable is there, at the nearest free place in circles around it.
-- Methods used from two places (toolbar and canvas context menu): `ToggleSourceGroundPair`,
-  `SearchPartsAsync` with `PartSearchOptions` / `PartSearchIsShown` (the dialog itself is on the page).
+- `AddCable` and `SearchPartsAsync` put a cable or the chosen part exactly at the clicked position (canvas context menu).
+  `AddCableNear` and `SearchPartsNearAsync` (toolbar) put it in the middle of the visible canvas (`gwire.getSchemeCenter`) or, when
+  another cable or part is there, at the nearest free place in circles around it.
+- `PartSearchOptions` / `PartSearchIsShown`: the "Add part" dialog, which itself is on the page.
+- `ToggleSourceGroundPair`: used from two places (toolbar and canvas context menu).
 
 Renderers read the circuit, the pairs and the zoom from `Context.State` instead of parameters,
 and use `Context.History` instead of injecting `UndoRedoService`. Logic used in one place stays where the
