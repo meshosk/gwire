@@ -81,8 +81,7 @@ public sealed partial class GwirePartsService(HttpClient httpClient, LocalLibrar
     }
 
     /// <summary>
-    /// Creates the options of a search dialog over <see cref="Parts"/>. Create them once per dialog and reuse them,
-    /// so the dialog keeps the last search; the items are read from the live lists on every opening.
+    /// Creates the options of a search dialog over <see cref="Parts"/>.
     /// </summary>
     /// <param name="title">The dialog title.</param>
     public SearchOptions<GwirePartInfo> CreatePartSearchOptions(string title) => new(
@@ -95,8 +94,7 @@ public sealed partial class GwirePartsService(HttpClient httpClient, LocalLibrar
     };
 
     /// <summary>
-    /// Creates the options of the "Open scheme" search dialog over <see cref="Schemes"/>. Reuse them like
-    /// <see cref="CreatePartSearchOptions"/>.
+    /// Creates the options of the "Open scheme" search dialog over <see cref="Schemes"/>.
     /// </summary>
     public SearchOptions<GwireSchemeInfo> CreateSchemeSearchOptions() => new(
         (scheme, tags, textTerms) => GetRelevance(scheme.Name, scheme.Description, scheme.Tags, tags, textTerms),

@@ -1,7 +1,5 @@
-/** Shows a Bootstrap modal and reports its result to .NET after it has fully closed. */
+/** Shows a Bootstrap modal and tells .NET when it has fully closed. */
 export class ConfirmationModal {
-    result = 0;
-
     constructor(element, receiver) {
         this.element = element;
         this.receiver = receiver;
@@ -27,12 +25,11 @@ export class ConfirmationModal {
         if (this.previousFocus?.isConnected) {
             this.previousFocus.focus({ preventScroll: true });
         }
-        await this.receiver.invokeMethodAsync("Complete", this.result);
+        await this.receiver.invokeMethodAsync("Complete");
     };
 
-    async hide(result) {
+    async hide() {
         await this.shown;
-        this.result = result;
         this.modal.hide();
         await this.hidden;
     }
@@ -55,8 +52,8 @@ export function show(element, receiver) {
     new ConfirmationModal(element, receiver).show();
 }
 
-export async function hide(element, result) {
-    await element.gwireConfirmation?.hide(result);
+export async function hide(element) {
+    await element.gwireConfirmation?.hide();
 }
 
 export async function dispose(element) {

@@ -1,3 +1,7 @@
+@using Gwire.Services
+@typeparam T
+@inherits DialogBase<T>
+
 <div @ref="modalElement" class="modal fade" tabindex="-1" aria-labelledby="@titleId">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
@@ -13,14 +17,14 @@
                             var resultIndex = index;
                             var match = results[resultIndex];
                             var score = tags.Count > 0 || textTerms.Count > 0
-                                ? match.Relevance(tags, textTerms)
+                                ? Options.RelevanceFunc(match, tags, textTerms)
                                 : 0;
                             <div @key="match" class="list-group-item d-flex align-items-center justify-content-between gap-2 @(activeResultIndex == resultIndex ? "active" : null)"
                                  aria-current="@(activeResultIndex == resultIndex ? "true" : null)">
                                 <span class="search-result-text">
-                                    @if (match is SearchItem<Gwire.Services.GwirePartInfo> or SearchItem<Gwire.Services.GwireSchemeInfo>)
+                                    @if (match is GwirePartInfo or GwireSchemeInfo)
                                     {
-                                        var isLocal = match is SearchItem<Gwire.Services.GwirePartInfo> { Item.IsLocal: true } or SearchItem<Gwire.Services.GwireSchemeInfo> { Item.IsLocal: true };
+                                        var isLocal = match is GwirePartInfo { IsLocal: true } or GwireSchemeInfo { IsLocal: true };
                                         var sourceLabel = isLocal ? "Saved locally" : "From online catalog";
                                         <span class="badge text-bg-secondary me-2" title="@sourceLabel">
                                             <i class="fa-solid @(isLocal ? "fa-desktop" : "fa-cloud")" aria-hidden="true"></i>
@@ -28,10 +32,10 @@
                                         </span>
                                     }
                                     <span class="badge text-bg-secondary me-2" title="Relevance score"
-                                          aria-label="@($"Relevance score: {score}")">@score</span>@match.Text
+                                          aria-label="@($"Relevance score: {score}")">@score</span>@Options.TextFunc(match)
                                 </span>
                                 <button type="button" class="btn btn-sm @(activeResultIndex == resultIndex ? "btn-outline-light" : "btn-outline-primary")"
-                                        data-search-result-index="@resultIndex" @onclick="() => SelectAsync(match)" disabled="@responding">Select</button>
+                                        data-search-result-index="@resultIndex" @onclick="() => CloseAsync(match)" disabled="@responding">Select</button>
                             </div>
                         }
                         @if (results.Count == 0)
@@ -40,15 +44,11 @@
                         }
                     </div>
                 </div>
-                @* Rendered only while open, so every opening starts with an empty filter. *@
-                @if (Visible)
-                {
-                    <fieldset disabled="@responding" @onfocusin="() => activeResultIndex = null">
-                        <TagPicker @bind-TargetCollection="tags" @bind-TargetCollection:after="UpdateResults"
-                                   @bind-TextTerms="textTerms" @bind-TextTerms:after="UpdateResults"
-                                   AllTagsCollection="Options.AvailableTags" />
-                    </fieldset>
-                }
+                <fieldset disabled="@responding" @onfocusin="() => activeResultIndex = null">
+                    <TagPicker @bind-TargetCollection="tags" @bind-TargetCollection:after="HandleFilterChanged"
+                               @bind-TextTerms="textTerms" @bind-TextTerms:after="HandleFilterChanged"
+                               AllTagsCollection="Options.AvailableTags" />
+                </fieldset>
             </div>
         </div>
     </div>

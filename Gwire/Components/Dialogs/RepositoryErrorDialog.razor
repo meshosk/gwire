@@ -1,0 +1,16 @@
+@inherits DialogBase<bool>
+
+<div @ref="modalElement" class="modal fade" tabindex="-1" data-bs-backdrop="static" data-bs-keyboard="false" aria-labelledby="repository-error-title" aria-describedby="repository-error-text">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-body text-center py-4">
+                <h2 class="h5" id="repository-error-title">Repository unavailable</h2>
+                <p class="mb-0 text-body-secondary" id="repository-error-text">@Error</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" @onclick="CancelAsync" disabled="@responding">Continue</button>
+                <button type="button" class="btn btn-primary" @onclick="() => CloseAsync(true)" disabled="@responding">Retry</button>
+            </div>
+        </div>
+    </div>
+</div>

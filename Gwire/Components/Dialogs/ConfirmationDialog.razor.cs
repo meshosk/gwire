@@ -1,86 +1,22 @@
 using Gwire.Models;
-using Gwire.Services;
-using Microsoft.AspNetCore.Components;
-using Microsoft.JSInterop;
 
 namespace Gwire.Components.Dialogs;
 
-public partial class ConfirmationDialog : ComponentBase, IAsyncDisposable
+/// <summary>
+/// Asks a yes or no question, or only informs. Opened through <see cref="Services.ConfirmationService"/>.
+/// </summary>
+public partial class ConfirmationDialog
 {
-    #region cascade&inject&params
+    public string Title { get; set; } = string.Empty;
+    public string Text { get; set; } = string.Empty;
 
-    [Inject]
-    private ConfirmationService ConfirmationService { get; set; } = default!;
+    /// <summary>
+    /// Whether the dialog only informs and has a single OK button.
+    /// </summary>
+    public bool IsNotice { get; set; }
 
-    [Inject]
-    private IJSRuntime JS { get; set; } = default!;
-
-    #endregion
-
-    private ConfirmationRequest? request;
-    private ElementReference modalElement;
-    private IJSObjectReference? module;
-    private DotNetObjectReference<ConfirmationDialog>? receiver;
-    private bool showRequested;
-    private bool responding;
-
-    protected override void OnInitialized()
-    {
-        ConfirmationService.ConfirmationShown += Show;
-        ConfirmationService.AnswerRequested += RespondAsync;
-    }
-
-    private void Show(ConfirmationRequest request)
-    {
-        this.request = request;
-        responding = false;
-        showRequested = true;
-        StateHasChanged();
-    }
-
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (firstRender)
-        {
-            module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/confirmation-modal.js");
-            receiver = DotNetObjectReference.Create(this);
-        }
-
-        if (showRequested && module is not null)
-        {
-            showRequested = false;
-            await module.InvokeVoidAsync("show", modalElement, receiver);
-        }
-    }
-
-    private async Task RespondAsync(ConfirmationResult result)
-    {
-        if (!responding && request is not null && module is not null)
-        {
-            responding = true;
-            await module.InvokeVoidAsync("hide", modalElement, result);
-        }
-    }
-
-    [JSInvokable]
-    public void Complete(ConfirmationResult result)
-    {
-        var completed = request;
-        request = null;
-        completed?.Complete(result);
-        StateHasChanged();
-    }
-
-    public async ValueTask DisposeAsync()
-    {
-        ConfirmationService.ConfirmationShown -= Show;
-        ConfirmationService.AnswerRequested -= RespondAsync;
-        request?.Complete(ConfirmationResult.NO);
-        if (module is not null)
-        {
-            await module.InvokeVoidAsync("dispose", modalElement);
-            await module.DisposeAsync();
-        }
-        receiver?.Dispose();
-    }
+    /// <summary>
+    /// Closes the dialog with the answer.
+    /// </summary>
+    public Task AnswerAsync(ConfirmationResult answer) => CloseAsync(answer);
 }

@@ -38,7 +38,7 @@ public class SchemeCommands : AiCommandsBase
     /// not be open. It has no page to re-render; <see cref="AiBridgeService.CommandExecuted"/> does that.
     /// </summary>
     private CascadingSchemeEditorContext Scheme => scheme ??= new CascadingSchemeEditorContext(editorState.SchemeEditor,
-        undoRedo.getHistory(HistoryIds.SchemeEditor), PartsService.CreatePartSearchOptions("Add part"), PartsService, EventCallback.Empty);
+        undoRedo.getHistory(HistoryIds.SchemeEditor), dialogs, PartsService, EventCallback.Empty);
 
     private Circuit Circuit => editorState.SchemeEditor.Circuit;
 
@@ -47,6 +47,8 @@ public class SchemeCommands : AiCommandsBase
     private readonly UndoRedoService undoRedo;
 
     private readonly ConfirmationService confirmation;
+
+    private readonly DialogService dialogs;
 
     private CascadingSchemeEditorContext? scheme;
 
@@ -59,11 +61,12 @@ public class SchemeCommands : AiCommandsBase
     /// Registers the scheme and testing tools.
     /// </summary>
     public SchemeCommands(EditorStateService editorState, UndoRedoService undoRedo, GwirePartsService parts,
-        ConfirmationService confirmation) : base(parts)
+        ConfirmationService confirmation, DialogService dialogs) : base(parts)
     {
         this.editorState = editorState;
         this.undoRedo = undoRedo;
         this.confirmation = confirmation;
+        this.dialogs = dialogs;
         Command("get_scheme", _ => DescribeScheme());
         AsyncCommand("new_scheme", args => NewSchemeAsync(OptionalString(args, "name"), OptionalString(args, "description"),
             OptionalStrings(args, "tags")));
@@ -276,8 +279,8 @@ public class SchemeCommands : AiCommandsBase
     /// <exception cref="AiBridgeException">The editor is busy.</exception>
     private async Task<ConfirmationResult> ReplaceSchemeAfterConfirmationAsync(string action, Circuit circuit, GwireSchemeInfo? source)
     {
-        var result = await confirmation.ShowAsync("Unsaved changes",
-            $"The AI wants to {action}. This scheme has unsaved changes. Do you want to discard them?");
+        var result = (await confirmation.ShowAsync("Unsaved changes",
+            $"The AI wants to {action}. This scheme has unsaved changes. Do you want to discard them?")).Value;
         if (result == ConfirmationResult.YES)
         {
             EnsureNotFrozen();

@@ -11,9 +11,9 @@ Code: `Gwire/Services/RepoService/` (`GwirePartsService`, `GwireRepoIndex`,
 
 0. `InitializeAsync` first loads the parts and schemes saved locally (see [below](#saved-locally)), so they are
    available also without the repository.
-1. `MainLayout` shows `RepositoryLoadingDialog` at startup and calls
+1. `MainLayout` shows a `LoadingNotice` at startup and calls
    `GwirePartsService.InitializeAsync()`. The editors are not rendered until loading
-   succeeds or the user chooses to continue without the repository.
+   succeeds or the user chooses to continue without the repository in `RepositoryErrorDialog` (Retry or Continue).
 2. `InitializeAsync` fetches
    `https://raw.githubusercontent.com/meshosk/gwire-parts-catalog/refs/heads/main/index.json`
    (`GwireRepoIndex`), then in parallel:
@@ -27,7 +27,7 @@ Code: `Gwire/Services/RepoService/` (`GwirePartsService`, `GwireRepoIndex`,
 3. Local parts and schemes (`IsLocal` in `GwirePartInfo` and `GwireSchemeInfo`) follow the repository ones in the lists. `Changed` is raised
    at the end; pages subscribe to refresh.
 4. The "Reload repository data" toolbar button calls the cascading `ReloadRepository`
-   callback, which reopens the loading dialog.
+   callback, which loads it again the same way.
 
 `LoadSchemeAsync(info)` downloads one scheme file as a stream, or reads a local one from IndexedDB; the scheme editor imports it
 through the normal JSON import path.

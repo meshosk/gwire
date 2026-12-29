@@ -1,84 +1,35 @@
+using Gwire.Models;
 using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
 
 namespace Gwire.Components.Dialogs.SearchDialog;
 
-public partial class SearchDialog : ComponentBase, IAsyncDisposable
+/// <summary>
+/// Searches a list by tags and text and returns the chosen item.
+/// </summary>
+public partial class SearchDialog<T>
 {
-    #region cascade&inject&params
+    public SearchOptions<T> Options { get; set; } = new((_, _, _) => 0, _ => string.Empty);
 
-    [Inject]
-    private IJSRuntime JS { get; set; } = default!;
-
-    [Parameter, EditorRequired]
-    public SearchOptions Options { get; set; } = default!;
-
-    [Parameter]
-    public bool Visible { get; set; }
-
-    [Parameter]
-    public EventCallback<bool> VisibleChanged { get; set; }
-
-    #endregion
+    protected override string ModulePath => "./Components/Dialogs/SearchDialog/SearchDialog.razor.js";
 
     private readonly string titleId = $"search-title-{Guid.NewGuid():N}";
-    private ElementReference modalElement;
-    private IJSObjectReference? module;
-    private DotNetObjectReference<SearchDialog>? receiver;
     private List<string> tags = [];
     private List<string> textTerms = [];
-    private IReadOnlyList<SearchItem> results = [];
-    private SearchItem? selectedMatch;
+    private IReadOnlyList<T> results = [];
     private int? activeResultIndex;
     private bool focusRequested;
-    private bool responding;
-    private bool showRequested;
 
-    public override async Task SetParametersAsync(ParameterView parameters)
+    public override Task<DialogResult<T>> ShowAsync()
     {
-        var previousVisible = Visible;
-        await base.SetParametersAsync(parameters);
-        if (previousVisible == Visible)
-        {
-            return;
-        }
-
-        showRequested = Visible;
-        if (Visible)
-        {
-            responding = false;
-            selectedMatch = null;
-            tags = [];
-            textTerms = [];
-            UpdateResults();
-        }
-        else if (module is not null)
-        {
-            await module.InvokeVoidAsync("hide", modalElement, 0);
-        }
+        UpdateResults();
+        return base.ShowAsync();
     }
-
-    protected override void OnInitialized() => UpdateResults();
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (showRequested)
-        {
-            showRequested = false;
-            try
-            {
-                module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./Components/Dialogs/SearchDialog/SearchDialog.razor.js");
-                receiver ??= DotNetObjectReference.Create(this);
-                await module.InvokeVoidAsync("show", modalElement, receiver);
-            }
-            catch
-            {
-                Options.Cancel();
-                throw;
-            }
-        }
-
-        if (focusRequested && Visible && module is not null)
+        await base.OnAfterRenderAsync(firstRender);
+        if (focusRequested && module is not null)
         {
             focusRequested = false;
             await module.InvokeVoidAsync("focus", modalElement, activeResultIndex);
@@ -88,7 +39,7 @@ public partial class SearchDialog : ComponentBase, IAsyncDisposable
     [JSInvokable]
     public async Task HandleNavigationKey(string key, int? resultIndex)
     {
-        if (responding || !Visible)
+        if (responding)
         {
             return;
         }
@@ -111,7 +62,7 @@ public partial class SearchDialog : ComponentBase, IAsyncDisposable
             case "Enter":
                 if (resultIndex is { } index && index >= 0 && index < results.Count)
                 {
-                    await SelectAsync(results[index]);
+                    await CloseAsync(results[index]);
                 }
                 break;
             case "Escape":
@@ -129,68 +80,20 @@ public partial class SearchDialog : ComponentBase, IAsyncDisposable
         }
     }
 
-    private void UpdateResults()
+    private void HandleFilterChanged()
     {
         activeResultIndex = null;
-        focusRequested = Visible && !showRequested;
-        var hasFilters = tags.Count > 0 || textTerms.Count > 0;
-        results = hasFilters
-            ? Options.TextItems
-                .Select(item => (Item: item, Score: item.Relevance(tags, textTerms)))
-                .Where(match => match.Score > 0)
-                .OrderByDescending(match => match.Score)
-                .Take(10)
-                .Select(match => match.Item)
-                .ToList()
-            : Options.TextItems;
-        StateHasChanged();
+        focusRequested = true;
+        UpdateResults();
     }
 
-    private async Task SelectAsync(SearchItem match)
-    {
-        if (responding || module is null)
-        {
-            return;
-        }
-
-        selectedMatch = match;
-        responding = true;
-        await module.InvokeVoidAsync("hide", modalElement, 1);
-    }
-
-    private async Task CancelAsync()
-    {
-        if (!responding && module is not null)
-        {
-            responding = true;
-            await module.InvokeVoidAsync("hide", modalElement, 0);
-        }
-    }
-
-    [JSInvokable]
-    public async Task Complete(int result)
-    {
-        await VisibleChanged.InvokeAsync(false);
-        if (result == 1 && selectedMatch is { } match)
-        {
-            Options.Select(match);
-        }
-        else
-        {
-            Options.Cancel();
-        }
-        selectedMatch = null;
-        responding = true;
-    }
-
-    public async ValueTask DisposeAsync()
-    {
-        Options.Cancel();
-        if (module is not null)
-        {
-            await module.InvokeVoidAsync("dispose", modalElement);
-            await module.DisposeAsync();
-        }
-        receiver?.Dispose();
-    }
+    private void UpdateResults() => results = tags.Count > 0 || textTerms.Count > 0
+        ? Options.Items
+            .Select(item => (Item: item, Score: Options.RelevanceFunc(item, tags, textTerms)))
+            .Where(match => match.Score > 0)
+            .OrderByDescending(match => match.Score)
+            .Take(10)
+            .Select(match => match.Item)
+            .ToList()
+        : Options.Items;
 }

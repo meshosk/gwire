@@ -68,7 +68,7 @@ public partial class SchemeEditor : ComponentBase, IAsyncDisposable
     protected override void OnInitialized()
     {
         editorContext = new CascadingSchemeEditorContext(State, UndoRedoService.getHistory(HistoryIds.SchemeEditor),
-            GwireParts.CreatePartSearchOptions("Add part"), GwireParts, EventCallback.Factory.Create(this, StateHasChanged));
+            DialogService, GwireParts, EventCallback.Factory.Create(this, StateHasChanged));
         editorContext.History.Changed += HandleHistoryChanged;
         GwireParts.Changed += HandleRepositoryChanged;
         AiBridge.CommandExecuted += StateHasChanged;

@@ -11,13 +11,13 @@ namespace Gwire.Pages;
 
 /// <summary>
 /// The scheme editor's state and history, cascaded from <see cref="SchemeEditor"/> to the toolbar, the details panel,
-/// the renderers and the dialogs, so they do not take the circuit, zoom, and source-ground pairs as parameters or inject
+/// and the renderers, so they do not take the circuit, zoom, and source-ground pairs as parameters or inject
 /// the history themselves. Changes that are not recorded in the history go through <see cref="ChangeState"/>; it runs
 /// <c>changed</c>, created with the page as receiver, so the page and every component that takes this context re-render.
 /// Actions recorded in the history re-render the page through <see cref="UndoRedoService.UndoRedoHistoryWrapper.Changed"/>.
 /// </summary>
 public class CascadingSchemeEditorContext(SchemeEditorState state, UndoRedoService.UndoRedoHistoryWrapper history,
-    SearchOptions<GwirePartInfo> partSearchOptions, GwirePartsService gwireParts, EventCallback changed)
+    DialogService dialogs, GwirePartsService gwireParts, EventCallback changed)
 {
     /// <summary>The scheme, the selection, the zoom, and the source-ground pairs.</summary>
     public SchemeEditorState State { get; } = state;
@@ -30,12 +30,6 @@ public class CascadingSchemeEditorContext(SchemeEditorState state, UndoRedoServi
     /// zoom and PDF export in the toolbar.
     /// </summary>
     public ElementReference EditorElement { get; set; }
-
-    /// <summary>The options of the "Add part" search dialog rendered by the page; created once and reused.</summary>
-    public SearchOptions<GwirePartInfo> PartSearchOptions { get; } = partSearchOptions;
-
-    /// <summary>Whether the "Add part" search dialog is shown.</summary>
-    public bool PartSearchIsShown { get; set; }
 
     /// <summary>
     /// The cable being drawn in cable mode (<see cref="SchemeEditorState.CableModeEnabled"/>), or null. It is added to the
@@ -209,19 +203,17 @@ public class CascadingSchemeEditorContext(SchemeEditorState state, UndoRedoServi
     /// </summary>
     public async Task SearchPartsAsync(Point position)
     {
-        if (History.IsFrozen || PartSearchIsShown)
+        if (History.IsFrozen || dialogs.IsOpen)
         {
             return;
         }
 
-        await ChangeState(_ => PartSearchIsShown = true);
-        var selectedPart = await PartSearchOptions.Result;
-        if (selectedPart is null)
+        var result = await dialogs.OpenAsync<SearchDialog<GwirePartInfo>, GwirePartInfo>(dialog =>
+            dialog.Options = gwireParts.CreatePartSearchOptions("Add part"));
+        if (result.Value is { } selectedPart)
         {
-            return;
+            ExecuteAction(AddPartAction.CreatePart(State.Circuit, State, selectedPart.Part, position));
         }
-
-        ExecuteAction(AddPartAction.CreatePart(State.Circuit, State, selectedPart.Part, position));
     }
 
     /// <summary>

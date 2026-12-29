@@ -67,8 +67,8 @@ public class LocalLibraryService(IJSRuntime js, NavigationManager navigation, Co
         }
 
         return file == savedFile || !await ExistsAsync(store, file)
-            || await confirmation.ShowAsync("Name already used",
-                $"'{file}' is already saved locally. Do you want to replace it?") == ConfirmationResult.YES;
+            || (await confirmation.ShowAsync("Name already used",
+                $"'{file}' is already saved locally. Do you want to replace it?")).Value == ConfirmationResult.YES;
     }
 
     /// <summary>

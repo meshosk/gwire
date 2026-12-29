@@ -14,7 +14,7 @@ public abstract class DialogBase<TResult> : ComponentBase, IDialog<TResult>, IAs
     #region cascade&inject&params
 
     [Inject]
-    private IJSRuntime JS { get; set; } = default!;
+    protected IJSRuntime JS { get; set; } = default!;
 
     #endregion
 
@@ -30,14 +30,18 @@ public abstract class DialogBase<TResult> : ComponentBase, IDialog<TResult>, IAs
     /// </summary>
     protected bool responding;
 
+    /// <summary>
+    /// The module from <see cref="ModulePath"/>; null until the dialog is shown.
+    /// </summary>
+    protected IJSObjectReference? module;
+
     private readonly TaskCompletionSource<DialogResult<TResult>> completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private DialogResult<TResult> result = new(default, true);
-    private IJSObjectReference? module;
     private DotNetObjectReference<DialogBase<TResult>>? receiver;
     private bool showRequested;
     private bool disposed;
 
-    public Task<DialogResult<TResult>> ShowAsync()
+    public virtual Task<DialogResult<TResult>> ShowAsync()
     {
         // The modal opens after the render, so it already shows the input.
         showRequested = true;
@@ -78,7 +82,7 @@ public abstract class DialogBase<TResult> : ComponentBase, IDialog<TResult>, IAs
         {
             responding = true;
             result = answer;
-            await module.InvokeVoidAsync("hide", modalElement, 0);
+            await module.InvokeVoidAsync("hide", modalElement);
         }
     }
 
@@ -86,7 +90,7 @@ public abstract class DialogBase<TResult> : ComponentBase, IDialog<TResult>, IAs
     /// Called from JavaScript after the dialog has closed, also with Esc or a click next to it, which cancel.
     /// </summary>
     [JSInvokable]
-    public void Complete(int _) => completion.TrySetResult(result);
+    public void Complete() => completion.TrySetResult(result);
 
     /// <summary>
     /// Reports a cancel when the dialog is removed while open.

@@ -1,7 +1,6 @@
 ﻿@page "/scheme-editor"
 
 @using Gwire.Models
-@using Gwire.Components.Dialogs.SearchDialog
 @using Microsoft.AspNetCore.Components.Sections
 
 <PageTitle>GWire - Guitar wiring diagram editor</PageTitle>
@@ -80,7 +79,7 @@
     </div>
 
     <SvgContextMenu Target="#scheme-editor-background">
-        <SvgContextMenuItem OnClick="position => editorContext.SearchPartsAsync(position)" Disabled="@(editorContext.History.IsFrozen || GwireParts.Parts.Count == 0 || editorContext.PartSearchIsShown)">
+        <SvgContextMenuItem OnClick="position => editorContext.SearchPartsAsync(position)" Disabled="@(editorContext.History.IsFrozen || GwireParts.Parts.Count == 0)">
             Add part
         </SvgContextMenuItem>
         <SvgContextMenuItem OnClick="position => editorContext.AddCable(position)" Disabled="@editorContext.History.IsFrozen">
@@ -90,6 +89,4 @@
             @(State.ShowSourceGroundPair ? "Hide measurement pair" : "Show measurement pair")
         </SvgContextMenuItem>
     </SvgContextMenu>
-
-    <SearchDialog Options="editorContext.PartSearchOptions" @bind-Visible="editorContext.PartSearchIsShown" />
 </CascadingValue>

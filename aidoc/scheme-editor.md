@@ -4,7 +4,7 @@ Route `/scheme-editor`. Files in `Gwire/Pages/`, plus the toolbar in `Gwire/Page
 
 | File | Role |
 | --- | --- |
-| `SchemeEditor.razor` / `.razor.cs` / `.razor.css` | Page: creates the context, lays out toolbar, details panel, canvas, canvas context menu and the "Add part" `SearchDialog`; runs the edits made in `PartTextDialog`, `PartValuesDialog`, `PartRotationDialog` and `SavePartDialog`; keyboard shortcuts; zoom and viewport callbacks from `scheme-pan.js`; delete, duplicate, selection. |
+| `SchemeEditor.razor` / `.razor.cs` / `.razor.css` | Page: creates the context, lays out toolbar, details panel, canvas and canvas context menu; runs the edits made in `PartTextDialog`, `PartValuesDialog`, `PartRotationDialog` and `SavePartDialog`; keyboard shortcuts; zoom and viewport callbacks from `scheme-pan.js`; delete, duplicate, selection. |
 | `SchemeEditorToolbar` | Toolbar (in the layout's `editor-toolbar` section, with its own `CascadingValue` of the context): new, save locally, open from the repository or the local ones (also `?open-json=` on start, passed by the page as `OpenJson`), import/export JSON, PDF export, the loading notices, reload, zoom, undo/redo, share link, toggles. |
 | `SchemeDetailsPanel` | Details panel: name, description, tags. |
 | `CascadingSchemeEditorContext` | Cascaded from the page to everything above: `State`, `History`, `EditorElement`, `ExecuteAction`, `ChangeState`, and the shared `AddCable`, `AddCableNear`, `ToggleSourceGroundPair`, `SearchPartsAsync`, `SearchPartsNearAsync`. |
@@ -62,7 +62,6 @@ to the toolbar, the details panel, and the canvas. It exposes:
 - `AddCable` and `SearchPartsAsync` put a cable or the chosen part exactly at the clicked position (canvas context menu).
   `AddCableNear` and `SearchPartsNearAsync` (toolbar) put it in the middle of the visible canvas (`gwire.getSchemeCenter`) or, when
   another cable or part is there, at the nearest free place in circles around it.
-- `PartSearchOptions` / `PartSearchIsShown`: the "Add part" dialog, which itself is on the page.
 - `ToggleSourceGroundPair`: used from two places (toolbar and canvas context menu).
 
 Renderers read the circuit, the pairs and the zoom from `Context.State` instead of parameters,

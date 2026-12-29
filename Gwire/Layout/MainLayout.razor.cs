@@ -1,3 +1,4 @@
+using Gwire.Components.Dialogs;
 using Gwire.Services;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Logging;
@@ -13,47 +14,59 @@ public partial class MainLayout
     private GwirePartsService GwireParts { get; set; } = default!;
 
     [Inject]
+    private DialogService DialogService { get; set; } = default!;
+
+    [Inject]
     private ILogger<MainLayout> Logger { get; set; } = default!;
 
     #endregion
 
     private bool canUseApp;
-    private bool showRepositoryLoading = true;
-    private string? repositoryError;
+    private bool isLoadingRepository;
 
+    protected override Task OnInitializedAsync() => LoadRepositoryAsync();
+
+    /// <summary>
+    /// Loads the repository, again as long as it fails and the user wants to retry.
+    /// </summary>
     private async Task LoadRepositoryAsync()
     {
-        repositoryError = null;
-        StateHasChanged();
-        try
-        {
-            await GwireParts.InitializeAsync();
-            canUseApp = true;
-            showRepositoryLoading = false;
-        }
-        catch (Exception exception) when (exception is HttpRequestException or InvalidDataException or IOException or JsonException or TaskCanceledException)
-        {
-            Logger.LogError(exception, "Repository data could not be loaded.");
-            repositoryError = canUseApp
-                ? "Repository data could not be refreshed. Check your connection and try again, or continue using the previously loaded data."
-                : "Repository data could not be loaded. Check your connection and try again, or continue without the repository and import a scheme from a JSON file.";
-        }
-    }
-
-    private void ReloadRepository()
-    {
-        if (showRepositoryLoading)
+        if (isLoadingRepository)
         {
             return;
         }
 
-        repositoryError = null;
-        showRepositoryLoading = true;
+        while (!await TryLoadRepositoryAsync())
+        {
+            var result = await DialogService.OpenAsync<RepositoryErrorDialog, bool>(dialog => dialog.Error = canUseApp
+                ? "Repository data could not be refreshed. Check your connection and try again, or continue using the previously loaded data."
+                : "Repository data could not be loaded. Check your connection and try again, or continue without the repository and import a scheme from a JSON file.");
+            if (result.WasCanceled)
+            {
+                break;
+            }
+        }
+        canUseApp = true;
     }
 
-    private void ContinueWithoutRepository()
+    private async Task<bool> TryLoadRepositoryAsync()
     {
-        canUseApp = true;
-        showRepositoryLoading = false;
+        isLoadingRepository = true;
+        StateHasChanged();
+        try
+        {
+            await GwireParts.InitializeAsync();
+            return true;
+        }
+        catch (Exception exception) when (exception is HttpRequestException or InvalidDataException or IOException or JsonException or TaskCanceledException)
+        {
+            Logger.LogError(exception, "Repository data could not be loaded.");
+            return false;
+        }
+        finally
+        {
+            isLoadingRepository = false;
+            StateHasChanged();
+        }
     }
 }

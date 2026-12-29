@@ -14,6 +14,8 @@ public class DialogService
     /// </summary>
     public IReadOnlyList<RenderFragment> Dialogs => dialogs;
 
+    public bool IsOpen => dialogs.Count > 0;
+
     private readonly List<RenderFragment> dialogs = [];
 
     /// <summary>

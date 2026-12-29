@@ -1,6 +1,4 @@
-﻿@using Gwire.Components.Dialogs.SearchDialog
-
-<div class="scheme-editor-toolbar" aria-label="Scheme editor toolbar">
+﻿<div class="scheme-editor-toolbar" aria-label="Scheme editor toolbar">
     <div class="scheme-editor-toolbar-actions d-flex flex-wrap align-items-center">
         <AiBridgeButton Class="me-2" />
         <button type="button" class="btn btn-sm btn-outline-primary me-2" @onclick="NewScheme" disabled="@Context.History.IsFrozen" title="New scheme" aria-label="New scheme">
@@ -11,7 +9,7 @@
         </button>
         <div class="input-group input-group-sm scheme-editor-zoom me-2" role="group" aria-label="Zoom">
             <button type="button" class="btn btn-sm btn-outline-primary" @onclick="SearchSchemesAsync"
-                    disabled="@(GwireParts.Schemes.Count == 0 || Context.History.IsFrozen || SchemeSearchIsShown)" 
+                    disabled="@(GwireParts.Schemes.Count == 0 || Context.History.IsFrozen)" 
                     title="Open scheme" aria-label="Open scheme">
                 <i class="fa-solid fa-cloud-arrow-down"  aria-hidden="true"></i>
             </button>
@@ -68,7 +66,7 @@
                 <i class="fa-solid fa-rotate-right" aria-hidden="true"></i>
             </button>
         </div>
-        <button type="button" class="btn btn-sm btn-outline-primary ms-auto" @onclick="ShowShareLink"
+        <button type="button" class="btn btn-sm btn-outline-primary ms-auto" @onclick="ShowShareLinkAsync"
                 disabled="@(State.Source is not { IsLocal: false } || Context.HasUnsavedChanges || Context.History.IsFrozen)" title="Generate share link" aria-label="Generate share link">
             <i class="fa-solid fa-share-nodes" aria-hidden="true"></i>
         </button>
@@ -87,7 +85,7 @@
                 </span>
             </button>
             <button type="button" class="btn btn-sm btn-primary" @onclick="AddPartAsync"
-                    disabled="@(GwireParts.Parts.Count == 0 || Context.History.IsFrozen || Context.PartSearchIsShown)" title="Add part" aria-label="Add part">
+                    disabled="@(GwireParts.Parts.Count == 0 || Context.History.IsFrozen)" title="Add part" aria-label="Add part">
                 <span class="add-part-icon" aria-hidden="true">
                     <i class="fa-solid fa-microchip"></i>
                     <i class="fa-solid fa-plus add-part-plus"></i>
@@ -120,7 +118,3 @@
 
 <LoadingNotice Visible="isExportingPdf" Title="Exporting PDF…" Text="Please wait while your PDF is being prepared." />
 <LoadingNotice Visible="isLoadingScheme" Title="Loading scheme…" Text="Please wait while the scheme is being loaded." />
-
-<ShareLinkDialog @bind-Link="shareLink" />
-
-<SearchDialog Options="schemeSearchOptions" @bind-Visible="SchemeSearchIsShown" />

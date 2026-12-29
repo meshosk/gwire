@@ -1,3 +1,4 @@
+using Gwire.Components.Dialogs;
 using Gwire.Components.Dialogs.SearchDialog;
 using Gwire.Models;
 using Gwire.Serialization;
@@ -25,6 +26,9 @@ public partial class SchemeEditorToolbar : IDisposable
 
     [Inject]
     private ConfirmationService ConfirmationService { get; set; } = default!;
+
+    [Inject]
+    private DialogService DialogService { get; set; } = default!;
 
     [Inject]
     private MessageService MessageService { get; set; } = default!;
@@ -58,20 +62,13 @@ public partial class SchemeEditorToolbar : IDisposable
 
     private readonly CancellationTokenSource disposeCancellation = new();
 
-    private string? shareLink;
-
     private bool isExportingPdf;
     private bool isLoadingScheme;
-
-    private SearchOptions<GwireSchemeInfo> schemeSearchOptions = default!;
-
-    private bool SchemeSearchIsShown;
 
     protected override void OnInitialized()
     {
         GwireParts.Changed += HandleRepositoryChanged;
         Context.History.FrozenChanged += StateHasChanged;
-        schemeSearchOptions = GwireParts.CreateSchemeSearchOptions();
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -94,8 +91,8 @@ public partial class SchemeEditorToolbar : IDisposable
     private void HandleRepositoryChanged() => StateHasChanged();
 
     private async Task<bool> ConfirmDiscardChangesAsync() => !Context.HasUnsavedChanges ||
-        await ConfirmationService.ShowAsync("Unsaved changes",
-            "This scheme has unsaved changes. Do you want to discard them and continue?") == ConfirmationResult.YES;
+        (await ConfirmationService.ShowAsync("Unsaved changes",
+            "This scheme has unsaved changes. Do you want to discard them and continue?")).Value == ConfirmationResult.YES;
 
     private Task ToggleDetails() => Context.ChangeState(state => state.ShowDetails = !state.ShowDetails);
 
@@ -273,24 +270,27 @@ public partial class SchemeEditorToolbar : IDisposable
 
     private async Task SearchSchemesAsync()
     {
-        if (Context.History.IsFrozen || SchemeSearchIsShown)
+        if (Context.History.IsFrozen || DialogService.IsOpen)
         {
             return;
         }
 
-        SchemeSearchIsShown = true;
-        StateHasChanged();
-        var scheme = await schemeSearchOptions.Result;
-        if (scheme is null || Context.History.IsFrozen)
+        var result = await DialogService.OpenAsync<SearchDialog<GwireSchemeInfo>, GwireSchemeInfo>(dialog =>
+            dialog.Options = GwireParts.CreateSchemeSearchOptions());
+        if (result.Value is { } scheme && !Context.History.IsFrozen)
         {
-            return;
+            await LoadSchemeAsync(scheme);
         }
-
-        await LoadSchemeAsync(scheme);
     }
 
-    private void ShowShareLink() =>
-        shareLink = $"{Navigation.BaseUri}?page=scheme-editor&open-json={Uri.EscapeDataString(State.Source!.File)}";
+    private async Task ShowShareLinkAsync()
+    {
+        if (!DialogService.IsOpen)
+        {
+            await DialogService.OpenAsync<ShareLinkDialog, string>(dialog =>
+                dialog.Link = $"{Navigation.BaseUri}?page=scheme-editor&open-json={Uri.EscapeDataString(State.Source!.File)}");
+        }
+    }
 
     private async Task OpenJsonSchemeAsync(string file)
     {

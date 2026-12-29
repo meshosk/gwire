@@ -1,5 +1,3 @@
-@using Gwire.Components.Dialogs.SearchDialog
-
 <div class="part-editor-toolbar" role="toolbar" aria-label="Part editor toolbar">
     <div class="d-flex flex-wrap align-items-center gap-2">
     <AiBridgeButton />
@@ -11,7 +9,7 @@
     </button>
     <div class="btn-group btn-group-sm" role="group" aria-label="Part files">
         <button type="button" class="btn btn-sm btn-outline-primary" @onclick="LoadSelectedPart"
-                disabled="@(!AvailableParts.Any() || PartSearchIsShown)" title="Get part from repo" aria-label="Get part from repo">
+                disabled="@(!AvailableParts.Any())" title="Get part from repo" aria-label="Get part from repo">
             <i class="fa-solid fa-cloud-arrow-down"  aria-hidden="true"></i>
         </button>
         <label class="btn btn-sm btn-outline-primary mb-0" for="part-import" title="Import JSON" aria-label="Import JSON">
@@ -77,5 +75,3 @@
         </div>
     </div>
 </div>
-
-<SearchDialog Options="partSearchOptions" @bind-Visible="PartSearchIsShown" />
