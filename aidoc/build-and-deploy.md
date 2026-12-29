@@ -48,4 +48,6 @@ service worker base to `/<repo-name>/`, and deploys `publish/wwwroot`. Keep `ind
   portable executables and macOS apps (ad-hoc signed on a macOS runner), the MCP server as one
   framework-dependent package for all platforms (`Gwire-Mcp-<version>.zip`, job `mcp`), and creates a
   GitHub Release. The version comes from the tag (local builds use `Desktop/package.json`).
+- Release: set `<Version>` in `Gwire/Gwire.csproj`, then tag that commit with the same number (`v2.3.0`); the workflow
+  fails when they differ. The app shows this version in both editor toolbars (`AppVersion`), on the web too.
 - Output goes to `Desktop/dist/` (ignored by Git). Do not edit or read files there as source.

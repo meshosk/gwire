@@ -31,6 +31,11 @@ jobs:
               exit 1
             fi
             version="${GITHUB_REF_NAME#v}"
+            app_version=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' Gwire/Gwire.csproj)
+            if [ "$version" != "$app_version" ]; then
+              echo "The tag is $GITHUB_REF_NAME, but Gwire/Gwire.csproj has version $app_version. Change it there and move the tag." >&2
+              exit 1
+            fi
           else
             version=$(python3 -c 'import json; print(json.load(open("Desktop/package.json"))["version"])')
           fi
