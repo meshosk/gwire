@@ -42,6 +42,7 @@ The document and view settings live in `EditorStateService.SchemeEditor`
 | `CircuitPartRenderer` | One `CircuitPart`: SVG artwork (`SvgBackground`), custom text and the value texts of pairs with `ShowValue`, connection point circles, selection outline, drag to move, and its context menu (pot positions, coil signal color, state selection per state group, edit text, edit values, save part locally, duplicate, delete). |
 | `CablePartRenderer` | One `CablePart`: path, endpoint handles, dragging endpoints and snapping them to the nearest part point, adding bend points, color. Uses `CableBendPoints` for bend handles. Where a cable crosses over a cable drawn before it (later in `Circuit.Parts`, selected last), a short white outline (`cable-crossing-outline`, 5 px each side) is drawn under it at the crossing (`SignalPathGeometry.GetCrossings`); cables meeting at a point get none. The PDF export removes it. |
 | `CableBendPoints` | Drag, remove, and round/sharp toggle for cable bend points. |
+| `CableDrawingRenderer` | Cable mode: draws the unfinished cable and highlights the point the next click connects to. See [Cable mode](#cable-mode). |
 | `CircuitTerminalRenderer` | Subclass of `CircuitPartRenderer` for the power source and ground terminals of a `SourceGroundPair`; dragging attaches them to points. |
 | `CircuitPathRenderer` | Highlights every connection reachable from the power source terminal. |
 | `CircuitSignalRenderer` | Signal mode: ribbons in each coil's solid color, a ring in the coil color around both pins of every shown coil (`signal-coil-ring`) and, on top of them, one point signal popup (`PointSignalModal`) for each point in `State.OpenSignalPopups`. Clicking a point (`ConnectionPointRenderer`) toggles its popup through `ChangeState`: popups are independent, each closes on its own, at most one is open per spot (a point and the points connected to it), and a popup follows its point when it moves. The list is cleared when signal mode turns off (also on a new or loaded scheme). Geometry in `SignalPathGeometry`. |
@@ -86,6 +87,20 @@ Dragging follows the same sequence in every renderer:
 4. `pointercancel` or dispose during a drag: undo the in-progress change and unfreeze.
 
 A movement under 2 px counts as a click (selection) rather than a drag.
+
+## Cable mode
+
+Toggled with the toolbar button or the C key (`SchemeEditorState.CableModeEnabled`) and on until it is turned off. The first
+click starts a cable, the second one finishes it; each end connects to the nearest part point
+(`CascadingSchemeEditorContext.FindNearestPartPoint`, 20 units, also used when dragging a cable end) or stays free.
+
+- `cable-drawing.js` takes the pointer before the renderers, so parts and cables cannot be selected or dragged in this mode.
+  It ignores the pointer in pan mode, which has priority, and inside `foreignObject` (menus, signal popups).
+- The unfinished cable is `CascadingSchemeEditorContext.DrawnCable`, not a part of the circuit. The history is frozen while it
+  exists, but wheel zoom stays allowed. Finishing it is one `AddPartAction` with both ends already connected.
+- Right click, Esc, turning the mode off, or leaving the canvas (except by touch) cancels it. Without an unfinished cable, right click
+  opens the context menu as usual and Esc turns the mode off. The point tooltip has
+  `pe-none`, because moving the pointer onto it would leave the canvas.
 
 ## Zoom and pan
 

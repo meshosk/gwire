@@ -1,5 +1,6 @@
 using Gwire.Components.Dialogs.SearchDialog;
 using Gwire.Models;
+using Gwire.Models.Base;
 using Gwire.Models.Pairs;
 using Gwire.Services;
 using Gwire.UndoRedo;
@@ -35,6 +36,12 @@ public class CascadingSchemeEditorContext(SchemeEditorState state, UndoRedoServi
 
     /// <summary>Whether the "Add part" search dialog is shown.</summary>
     public bool PartSearchIsShown { get; set; }
+
+    /// <summary>
+    /// The cable being drawn in cable mode (<see cref="SchemeEditorState.CableModeEnabled"/>), or null. It is added to the
+    /// scheme when it is finished; the history is frozen until then.
+    /// </summary>
+    public CablePart? DrawnCable { get; set; }
 
     /// <summary>Whether the history has entries or the scheme name, description, or tags differ from when the scheme was set.</summary>
     public bool HasUnsavedChanges => History.HasEntries
@@ -162,6 +169,34 @@ public class CascadingSchemeEditorContext(SchemeEditorState state, UndoRedoServi
             position = new Point(center.X + radius * MathF.Cos(angle), center.Y + radius * MathF.Sin(angle));
         }
         return position;
+    }
+
+    /// <summary>Turns cable mode on or off (toolbar, C key).</summary>
+    public Task ToggleCableMode() => ChangeState(state => state.CableModeEnabled = !state.CableModeEnabled);
+
+    /// <summary>
+    /// Finds the part point nearest to the position, at most 20 units away; a cable end placed there connects to it.
+    /// </summary>
+    /// <param name="position">Position in scheme coordinates.</param>
+    /// <param name="preferred">The point that wins when another one is equally close.</param>
+    public ConnectionPoint? FindNearestPartPoint(Point position, ConnectionPoint? preferred = null)
+    {
+        ConnectionPoint? nearest = null;
+        var closestDistanceSquared = 20f * 20f;
+        foreach (var candidate in State.Circuit.Parts.OfType<CircuitPart>().SelectMany(part => part.Points))
+        {
+            var candidatePosition = candidate.GetSchemePosition();
+            var deltaX = position.X - candidatePosition.X;
+            var deltaY = position.Y - candidatePosition.Y;
+            var distanceSquared = deltaX * deltaX + deltaY * deltaY;
+            if (distanceSquared <= closestDistanceSquared &&
+                (nearest is null || distanceSquared < closestDistanceSquared || ReferenceEquals(candidate, preferred)))
+            {
+                closestDistanceSquared = distanceSquared;
+                nearest = candidate;
+            }
+        }
+        return nearest;
     }
 
     /// <summary>Shows or hides the measurement pair (toolbar, canvas context menu).</summary>

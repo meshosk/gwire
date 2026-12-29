@@ -230,25 +230,7 @@ public partial class ConnectionPointRenderer : IDisposable
     /// </summary>
     private void UpdateConnectionTarget()
     {
-        ConnectionPoint? target = null;
-        var closestDistanceSquared = 20f * 20f;
-        foreach (var part in Context.State.Circuit.Parts.OfType<CircuitPart>())
-        {
-            foreach (var candidate in part.Points)
-            {
-                var position = candidate.GetSchemePosition();
-                var deltaX = Point.LocalPosition.X - position.X;
-                var deltaY = Point.LocalPosition.Y - position.Y;
-                var distanceSquared = deltaX * deltaX + deltaY * deltaY;
-                if (distanceSquared <= closestDistanceSquared &&
-                    (target is null || distanceSquared < closestDistanceSquared || ReferenceEquals(candidate, originalConnection)))
-                {
-                    closestDistanceSquared = distanceSquared;
-                    target = candidate;
-                }
-            }
-        }
-
+        var target = Context.FindNearestPartPoint(Point.LocalPosition, originalConnection);
         if (!ReferenceEquals(connectionTarget, target))
         {
             connectionTarget?.IsHighlighted = false;

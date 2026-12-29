@@ -31,10 +31,18 @@
                 title="Reload repository data" aria-label="Reload repository data">
             <i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i>
         </button>
-        <button type="button" class="btn btn-sm btn-outline-secondary me-2" id="scheme-pan-toggle"
-                aria-label="Pan mode" aria-pressed="false" title="Edit mode (hold Shift or Space to pan)">
-            <i class="fa-solid fa-computer-mouse" aria-hidden="true"></i>
-        </button>
+        <div class="btn-group btn-group-sm me-2" role="group" aria-label="Canvas mode">
+            <button type="button" class="btn btn-sm btn-outline-secondary" id="scheme-pan-toggle"
+                    aria-label="Pan mode" aria-pressed="false" title="Pan (or hold Shift or Space)">
+                <i class="fa-solid fa-computer-mouse" aria-hidden="true"></i>
+            </button>
+            <button type="button" class="btn btn-sm btn-outline-secondary @(State.CableModeEnabled ? "active" : null)"
+                    @onclick="Context.ToggleCableMode" disabled="@Context.History.IsFrozen"
+                    aria-pressed="@(State.CableModeEnabled ? "true" : "false")"
+                    title="@(State.CableModeEnabled ? "Stop drawing cables (C)" : "Draw cables (C)")" aria-label="Cable mode">
+                <i class="fa-solid fa-bezier-curve" aria-hidden="true"></i>
+            </button>
+        </div>
         <div class="input-group input-group-sm scheme-editor-zoom position-fixed bottom-0 end-0 m-3 z-3" role="group" aria-label="Zoom">
             <button type="button" class="btn btn-sm btn-outline-secondary" title="Zoom in" aria-label="Zoom in"
                     @onclick="() => SetZoomAsync(State.Zoom + 0.1f)" disabled="@(State.Zoom >= 2f || Context.History.IsFrozen)">

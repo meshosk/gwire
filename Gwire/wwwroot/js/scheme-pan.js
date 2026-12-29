@@ -88,7 +88,7 @@ window.gwire = window.gwire || {};
             this.toggle.classList.toggle("active", panning);
             this.toggle.disabled = this.panKeyHeld;
             this.toggle.setAttribute("aria-pressed", String(panning));
-            this.toggle.title = panning ? "Pan mode (hold Shift or Space to edit)" : "Edit mode (hold Shift or Space to pan)";
+            this.toggle.title = panning ? "Stop panning (hold Shift or Space to edit)" : "Pan (or hold Shift or Space)";
             this.icon.classList.toggle("fa-computer-mouse", !panning);
             this.icon.classList.toggle("fa-up-down-left-right", panning);
         }

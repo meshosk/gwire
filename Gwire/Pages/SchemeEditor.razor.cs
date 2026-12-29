@@ -99,7 +99,8 @@ public partial class SchemeEditor : ComponentBase, IAsyncDisposable
     [JSInvokable]
     public bool HandleZoomChanged(float zoom)
     {
-        if (editorContext.History.IsFrozen)
+        // Drawing a cable freezes the history, but does not depend on the zoom.
+        if (editorContext.History.IsFrozen && editorContext.DrawnCable is null)
         {
             return false;
         }

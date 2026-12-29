@@ -20,7 +20,7 @@
                 <SchemeDetailsPanel />
             }
 
-            <div class="scheme-editor-canvas-container">
+            <div class="scheme-editor-canvas-container @(State.CableModeEnabled ? "cable-mode" : null)">
                 <svg class="scheme-editor-canvas"
                      role="img"
                      aria-label="Circuit scheme editor"
@@ -67,6 +67,7 @@
                     {
                         <CableNumbersRenderer />
                     }
+                    <CableDrawingRenderer />
                     <SectionOutlet SectionName="svg-context-menu" />
                 </svg>
             </div>

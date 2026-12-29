@@ -11,6 +11,8 @@ window.gwire = window.gwire || {};
                 // Read on every show, because the label of a cable end changes with its connection.
                 title: (point) => point.dataset.pointLabel,
                 trigger: "hover",
+                // The pointer must not leave the canvas onto the tooltip; that would cancel a cable being drawn.
+                customClass: "pe-none",
                 animation: false
             });
             element.addEventListener("show.bs.tooltip", this.rememberPoint);
