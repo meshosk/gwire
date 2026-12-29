@@ -56,7 +56,7 @@ public class AiBridgeService
     {
         this.logger = logger;
         commonCommands = new CommonCommands(parts);
-        partCommands = new PartCommands(editorState, parts);
+        partCommands = new PartCommands(parts);
         schemeCommands = new SchemeCommands(editorState, undoRedo, parts, confirmation, dialogs);
         schemeCommands.SchemeReplaced += () => CommandExecuted?.Invoke();
         // A tool name registered twice throws here.

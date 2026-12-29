@@ -14,14 +14,11 @@ namespace Gwire.Services.AiBridge;
 /// </summary>
 public class PartCommands : AiCommandsBase
 {
-    private readonly EditorStateService editorState;
-
     /// <summary>
     /// Registers the catalog tools.
     /// </summary>
-    public PartCommands(EditorStateService editorState, GwirePartsService parts) : base(parts)
+    public PartCommands(GwirePartsService parts) : base(parts)
     {
-        this.editorState = editorState;
         Command("search_parts", args => SearchParts(OptionalString(args, "text"), OptionalStrings(args, "tags")));
         Command("get_part", args => GetPart(RequiredInt(args, "catalogIndex")));
         AsyncCommand("create_part", args => SavePartAsync(BuildPart(args.GetProperty("definition").Deserialize<AiPartDefinition>(JsonOptions)
@@ -221,10 +218,6 @@ public class PartCommands : AiCommandsBase
         }
 
         await PartsService.DeleteLocalPartAsync(info.File);
-        if (editorState.PartEditor.Source is { IsLocal: true } source && source.File == info.File)
-        {
-            editorState.PartEditor.Source = null;
-        }
         return new { deleted = info.File };
     }
 

@@ -1,4 +1,3 @@
-@using Gwire.Services
 @typeparam T
 @inherits DialogBase<T>
 
@@ -10,21 +9,34 @@
                 <button type="button" class="btn-close" aria-label="Close" @onclick="CancelAsync" disabled="@responding"></button>
             </div>
             <div class="modal-body">
+                @if (Options.IsLocalFunc is not null)
+                {
+                    <div class="btn-group btn-group-sm d-flex mb-3" role="group" aria-label="Source">
+                        <button type="button" class="btn btn-outline-secondary @(source == SearchSource.All ? "active" : null)"
+                                aria-pressed="@(source == SearchSource.All ? "true" : "false")" @onclick="() => SelectSource(SearchSource.All)">All</button>
+                        <button type="button" class="btn btn-outline-secondary @(source == SearchSource.Online ? "active" : null)"
+                                aria-pressed="@(source == SearchSource.Online ? "true" : "false")" @onclick="() => SelectSource(SearchSource.Online)">
+                            <i class="fa-solid fa-cloud me-1" aria-hidden="true"></i>Online</button>
+                        <button type="button" class="btn btn-outline-secondary @(source == SearchSource.Local ? "active" : null)"
+                                aria-pressed="@(source == SearchSource.Local ? "true" : "false")" @onclick="() => SelectSource(SearchSource.Local)">
+                            <i class="fa-solid fa-desktop me-1" aria-hidden="true"></i>Local</button>
+                    </div>
+                }
                 <div class="search-results mb-3">
                     <div class="list-group" aria-label="Search results" aria-live="polite">
                         @for (var index = 0; index < results.Count; index++)
                         {
                             var resultIndex = index;
                             var match = results[resultIndex];
+                            var isLocal = IsLocal(match);
                             var score = tags.Count > 0 || textTerms.Count > 0
                                 ? Options.RelevanceFunc(match, tags, textTerms)
                                 : 0;
                             <div @key="match" class="list-group-item d-flex align-items-center justify-content-between gap-2 @(activeResultIndex == resultIndex ? "active" : null)"
                                  aria-current="@(activeResultIndex == resultIndex ? "true" : null)">
                                 <span class="search-result-text">
-                                    @if (match is GwirePartInfo or GwireSchemeInfo)
+                                    @if (Options.IsLocalFunc is not null)
                                     {
-                                        var isLocal = match is GwirePartInfo { IsLocal: true } or GwireSchemeInfo { IsLocal: true };
                                         var sourceLabel = isLocal ? "Saved locally" : "From online catalog";
                                         <span class="badge text-bg-secondary me-2" title="@sourceLabel">
                                             <i class="fa-solid @(isLocal ? "fa-desktop" : "fa-cloud")" aria-hidden="true"></i>
@@ -34,8 +46,18 @@
                                     <span class="badge text-bg-secondary me-2" title="Relevance score"
                                           aria-label="@($"Relevance score: {score}")">@score</span>@Options.TextFunc(match)
                                 </span>
-                                <button type="button" class="btn btn-sm @(activeResultIndex == resultIndex ? "btn-outline-light" : "btn-outline-primary")"
-                                        data-search-result-index="@resultIndex" @onclick="() => CloseAsync(match)" disabled="@responding">Select</button>
+                                <span class="d-flex flex-shrink-0 gap-2">
+                                    @if (isLocal && Options.DeleteFunc is not null)
+                                    {
+                                        <button type="button" class="btn btn-sm @(activeResultIndex == resultIndex ? "btn-outline-light" : "btn-outline-danger")"
+                                                title="Delete" aria-label="@($"Delete {Options.TextFunc(match)}")"
+                                                @onclick="() => DeleteAsync(match)" disabled="@responding">
+                                            <i class="fa-solid fa-trash" aria-hidden="true"></i>
+                                        </button>
+                                    }
+                                    <button type="button" class="btn btn-sm @(activeResultIndex == resultIndex ? "btn-outline-light" : "btn-outline-primary")"
+                                            data-search-result-index="@resultIndex" @onclick="() => CloseAsync(match)" disabled="@responding">Select</button>
+                                </span>
                             </div>
                         }
                         @if (results.Count == 0)

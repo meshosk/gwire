@@ -6,7 +6,6 @@
 6. add remove button for local parts
 7. add button to toggle repo/local parts
 8.  add settings to load custom repo
-9.  add version info in UI
 
 FAQ to wiki:
 How to add text into scheme?

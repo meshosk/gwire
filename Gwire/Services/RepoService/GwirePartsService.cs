@@ -15,8 +15,11 @@ namespace Gwire.Services;
 /// </summary>
 /// <param name="httpClient"></param>
 /// <param name="localLibrary">Stores the parts and schemes saved locally.</param>
-/// <param name="messageService">Shows that local parts or schemes could not be loaded.</param>
-public sealed partial class GwirePartsService(HttpClient httpClient, LocalLibraryService localLibrary, MessageService messageService)
+/// <param name="messageService">Shows that local parts or schemes could not be loaded or deleted.</param>
+/// <param name="confirmation">Asks before the user deletes a local part or scheme.</param>
+/// <param name="editorState">An open part or scheme that is deleted stays open as unsaved.</param>
+public sealed partial class GwirePartsService(HttpClient httpClient, LocalLibraryService localLibrary, MessageService messageService,
+    ConfirmationService confirmation, EditorStateService editorState)
 {
     /// <summary>
     /// Where to search for repo index. 
@@ -90,7 +93,9 @@ public sealed partial class GwirePartsService(HttpClient httpClient, LocalLibrar
     {
         Title = title,
         Items = Parts,
-        AvailableTags = Tags
+        AvailableTags = Tags,
+        IsLocalFunc = info => info.IsLocal,
+        DeleteFunc = info => ConfirmDeleteAsync(info.Part.Name, () => DeleteLocalPartAsync(info.File))
     };
 
     /// <summary>
@@ -102,8 +107,34 @@ public sealed partial class GwirePartsService(HttpClient httpClient, LocalLibrar
     {
         Title = "Open scheme",
         Items = Schemes,
-        AvailableTags = Tags
+        AvailableTags = Tags,
+        IsLocalFunc = scheme => scheme.IsLocal,
+        DeleteFunc = scheme => ConfirmDeleteAsync(scheme.Name, () => DeleteLocalSchemeAsync(scheme.File))
     };
+
+    /// <summary>
+    /// Asks the user and deletes a local item. A failure is shown as a message.
+    /// </summary>
+    /// <returns>Whether the item was deleted.</returns>
+    private async Task<bool> ConfirmDeleteAsync(string name, Func<Task> deleteAsync)
+    {
+        if ((await confirmation.ShowAsync("Delete saved item", $"Delete '{name}'? This cannot be undone.")).Value != ConfirmationResult.YES)
+        {
+            return false;
+        }
+
+        try
+        {
+            await deleteAsync();
+            return true;
+        }
+        catch (IOException exception)
+        {
+            Trace.WriteLine(exception);
+            messageService.Show("Not deleted", $"'{name}' could not be deleted. The storage may not be available.", MessageType.Danger);
+            return false;
+        }
+    }
 
     /// <summary>
     /// One point for each searched tag the item has, plus one for each text term found in its name or
@@ -175,24 +206,32 @@ public sealed partial class GwirePartsService(HttpClient httpClient, LocalLibrar
     }
 
     /// <summary>
-    /// Deletes a part saved locally.
+    /// Deletes a part saved locally. When it is open in the part editor, it stays there unsaved.
     /// </summary>
     /// <exception cref="IOException">The storage is not available.</exception>
     public async Task DeleteLocalPartAsync(string file)
     {
         await localLibrary.DeleteAsync(LocalLibraryService.Parts, file);
         Parts.RemoveAll(part => part.IsLocal && part.File == file);
+        if (editorState.PartEditor.Source is { IsLocal: true } source && source.File == file)
+        {
+            editorState.PartEditor.Source = null;
+        }
         Changed?.Invoke();
     }
 
     /// <summary>
-    /// Deletes a scheme saved locally.
+    /// Deletes a scheme saved locally. When it is open in the scheme editor, it stays there unsaved.
     /// </summary>
     /// <exception cref="IOException">The storage is not available.</exception>
     public async Task DeleteLocalSchemeAsync(string file)
     {
         await localLibrary.DeleteAsync(LocalLibraryService.Schemes, file);
         Schemes.RemoveAll(scheme => scheme.IsLocal && scheme.File == file);
+        if (editorState.SchemeEditor.Source is { IsLocal: true } source && source.File == file)
+        {
+            editorState.SchemeEditor.Source = null;
+        }
         Changed?.Invoke();
     }
 

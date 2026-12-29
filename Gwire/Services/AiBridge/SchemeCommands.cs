@@ -230,10 +230,6 @@ public class SchemeCommands : AiCommandsBase
     private async Task<object> DeleteLocalSchemeAsync(string file)
     {
         await PartsService.DeleteLocalSchemeAsync(FindLocalScheme(file).File);
-        if (editorState.SchemeEditor.Source is { IsLocal: true } source && source.File == file)
-        {
-            editorState.SchemeEditor.Source = null;
-        }
         return new { deleted = file };
     }
 

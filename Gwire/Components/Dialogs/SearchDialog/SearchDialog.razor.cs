@@ -5,7 +5,8 @@ using Microsoft.JSInterop;
 namespace Gwire.Components.Dialogs.SearchDialog;
 
 /// <summary>
-/// Searches a list by tags and text and returns the chosen item.
+/// Searches a list by source, tags, and text and returns the chosen item. Local items can be deleted from the list with
+/// <see cref="SearchOptions{T}.DeleteFunc"/>.
 /// </summary>
 public partial class SearchDialog<T>
 {
@@ -16,9 +17,11 @@ public partial class SearchDialog<T>
     private readonly string titleId = $"search-title-{Guid.NewGuid():N}";
     private List<string> tags = [];
     private List<string> textTerms = [];
+    private SearchSource source = SearchSource.All;
     private IReadOnlyList<T> results = [];
     private int? activeResultIndex;
     private bool focusRequested;
+    private bool deletingLock;
 
     public override Task<DialogResult<T>> ShowAsync()
     {
@@ -87,13 +90,47 @@ public partial class SearchDialog<T>
         UpdateResults();
     }
 
-    private void UpdateResults() => results = tags.Count > 0 || textTerms.Count > 0
-        ? Options.Items
-            .Select(item => (Item: item, Score: Options.RelevanceFunc(item, tags, textTerms)))
-            .Where(match => match.Score > 0)
-            .OrderByDescending(match => match.Score)
-            .Take(10)
-            .Select(match => match.Item)
-            .ToList()
-        : Options.Items;
+    private void SelectSource(SearchSource selected)
+    {
+        source = selected;
+        activeResultIndex = null;
+        UpdateResults();
+    }
+
+    private async Task DeleteAsync(T item)
+    {
+        // A double click must not ask twice.
+        if (deletingLock || Options.DeleteFunc is null)
+        {
+            return;
+        }
+
+        deletingLock = true;
+        try
+        {
+            if (await Options.DeleteFunc(item))
+            {
+                HandleFilterChanged();
+            }
+        }
+        finally
+        {
+            deletingLock = false;
+        }
+    }
+
+    private bool IsLocal(T item) => Options.IsLocalFunc?.Invoke(item) == true;
+
+    private void UpdateResults()
+    {
+        var items = Options.Items.Where(item => source == SearchSource.All || IsLocal(item) == (source == SearchSource.Local));
+        results = tags.Count > 0 || textTerms.Count > 0
+            ? items.Select(item => (Item: item, Score: Options.RelevanceFunc(item, tags, textTerms)))
+                .Where(match => match.Score > 0)
+                .OrderByDescending(match => match.Score)
+                .Take(10)
+                .Select(match => match.Item)
+                .ToList()
+            : items.ToList();
+    }
 }

@@ -56,6 +56,8 @@ The disk button in both editors, "Save part locally…" in the context menu of a
 - The browser can delete the data, so the first save in a browser shows a notice (once, `IsInBrowser`) and asks for persistent
   storage. The desktop app (`gwire:` protocol) shows none. The web and the desktop app have separate data.
 - The `editor` store holds the last opened part and scheme (local or repository file) and whether the notice was shown.
-- Only the AI can delete local items (`delete_local_part`, `delete_local_scheme`); there is no button for it.
+- Local items are deleted with the trash button in the search dialog, after a confirmation, or by the AI (`delete_local_part`,
+  `delete_local_scheme`). Both use `DeleteLocalPartAsync` / `DeleteLocalSchemeAsync`, which also set `Source` to null when the
+  item is open, so it stays open as unsaved. Schemes keep their copies of a deleted part.
 
 The desktop app also reads the catalog from GitHub, so it needs network access for it.

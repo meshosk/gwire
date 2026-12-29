@@ -51,7 +51,10 @@ are in [AGENTS.md](../AGENTS.md) and win where they overlap. Related:
 - Notice with only OK: `await ConfirmationService.ShowNoticeAsync(title, text)`.
 - Pick from a list: `DialogService.OpenAsync<SearchDialog<GwirePartInfo>, GwirePartInfo>(dialog => dialog.Options = …)`; every
   opening starts empty. Options for parts and schemes: `GwireParts.CreatePartSearchOptions(title)` / `CreateSchemeSearchOptions()`,
-  for other lists `new SearchOptions<T>(relevance, text)`.
+  for other lists `new SearchOptions<T>(relevance, text)`. `IsLocalFunc` adds the All / Online / Local switch and the source
+  badges, `DeleteFunc` a trash button for local items; the dialog only calls it and refreshes the list.
+- A dialog can open over another one (a confirmation over the search); `confirmation-modal.js` moves the focus to the upper one
+  and darkens the lower one.
 - SVG context menu: `<SvgContextMenu Target="#selector">` with `SvgContextMenuItem` and
   `SvgContextSubmenu`, rendered through the `svg-context-menu` section in the canvas.
 - Tags: `<TagPicker @bind-TargetCollection="…" AllTagsCollection="GwireParts.Tags" />`. It reports
