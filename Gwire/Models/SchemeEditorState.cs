@@ -53,7 +53,7 @@ public sealed class SchemeEditorState
     public float ViewportY { get; set; }
 
     /// <summary>
-    /// Whether pan mode is selected with the toolbar button, excluding the temporary Space-key override.
+    /// Whether pan mode is selected with the toolbar button, excluding the temporary Shift or Space override.
     /// </summary>
     public bool PanEnabled { get; set; }
 
