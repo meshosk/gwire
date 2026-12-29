@@ -5,12 +5,4 @@
 3. Check MCP command list and try to make it smaller
 4. Make 3D view
 5. Add DPDT on-on-on switches
-6. Add settings to load custom repo
-
-FAQ to wiki:
-How to add text into scheme?
-How I can quickly draw cables?
-How I Can add cable?
-How I Can add part?
-Where are schemes?
-Where are parts?
+6. Add settings to load custom repo 
