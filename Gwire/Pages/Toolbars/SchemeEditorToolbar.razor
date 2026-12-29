@@ -72,7 +72,7 @@
             <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
         </button>
         <div class="btn-group btn-group-sm" role="group" aria-label="Add parts">
-            <button type="button" class="btn btn-sm btn-primary" @onclick="() => Context.AddCable()" disabled="@Context.History.IsFrozen" title="Add cable" aria-label="Add cable">
+            <button type="button" class="btn btn-sm btn-primary" @onclick="AddCableAsync" disabled="@Context.History.IsFrozen" title="Add cable" aria-label="Add cable">
                 <span class="add-cable-icon" aria-hidden="true">
                     <i class="fa-solid fa-plug"></i>
                     <i class="fa-solid fa-plus add-cable-plus"></i>

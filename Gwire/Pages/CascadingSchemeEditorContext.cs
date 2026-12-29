@@ -129,9 +129,34 @@ public class CascadingSchemeEditorContext(SchemeEditorState state, UndoRedoServi
         await gwireParts.SetLastOpenedSchemeAsync(saved);
     }
 
-    /// <summary>Adds a cable (toolbar, canvas context menu).</summary>
-    public void AddCable(Point? position = null) =>
+    /// <summary>Adds a cable centered on the position (canvas context menu).</summary>
+    public void AddCable(Point position) =>
         ExecuteAction(AddPartAction.CreateCable(State.Circuit, State, position));
+
+    /// <summary>
+    /// Adds a cable at the center or, when another cable is there, at the nearest free place around it (toolbar): 8 places
+    /// on a circle with radius 80, then on circles 80 larger. A place is taken when an end of the new cable would be less
+    /// than 20 units from an end of another cable.
+    /// </summary>
+    public void AddCableNear(Point center)
+    {
+        var cableEnds = State.Circuit.Parts.OfType<CablePart>()
+            .SelectMany(cable => cable.Points)
+            .Select(point => point.LocalPosition)
+            .ToArray();
+        var position = center;
+        for (var place = 0; IsTaken(position); place++)
+        {
+            var radius = 80 * (place / 8 + 1);
+            // The circle is turned by a quarter of a step, so no two horizontal cables lie on the same line.
+            var angle = (place % 8 + 0.25f) * MathF.PI / 4;
+            position = new Point(center.X + radius * MathF.Cos(angle), center.Y + radius * MathF.Sin(angle));
+        }
+        AddCable(position);
+
+        bool IsTaken(Point place) => cableEnds.Any(end => MathF.Abs(end.Y - place.Y) < 20
+            && MathF.Abs(MathF.Abs(end.X - place.X) - AddPartAction.NewCableLength / 2) < 20);
+    }
 
     /// <summary>Shows or hides the measurement pair (toolbar, canvas context menu).</summary>
     public Task ToggleSourceGroundPair() => History.IsFrozen

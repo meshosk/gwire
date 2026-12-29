@@ -107,6 +107,12 @@ public partial class SchemeEditorToolbar : IAsyncDisposable
         ? Task.CompletedTask
         : Context.ChangeState(state => state.ShowSignalMode = !state.ShowSignalMode);
 
+    /// <summary>
+    /// Adds a cable in the middle of the visible part of the canvas.
+    /// </summary>
+    private async Task AddCableAsync() =>
+        Context.AddCableNear(await JS.InvokeAsync<Point>("gwire.getSchemeCenter", Context.EditorElement));
+
     private async Task SetZoomAsync(float zoom)
     {
         await JS.InvokeVoidAsync("gwire.setSchemeZoom", Context.EditorElement, zoom);

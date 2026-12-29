@@ -176,6 +176,14 @@ window.gwire = window.gwire || {};
             this.saveViewport();
         };
 
+        /** Center of the visible part of the canvas in scheme units. */
+        getCenter() {
+            return {
+                x: this.x + this.svg.clientWidth / this.zoom / 2,
+                y: this.y + this.svg.clientHeight / this.zoom / 2
+            };
+        }
+
         clampZoom(zoom) {
             return Math.min(SchemePan.maxZoom, Math.max(SchemePan.minZoom, zoom));
         }
@@ -318,6 +326,8 @@ window.gwire = window.gwire || {};
     };
 
     window.gwire.fitSchemeContent = (editor) => editor?.gwireSchemePan?.fitContent();
+
+    window.gwire.getSchemeCenter = (editor) => editor.gwireSchemePan.getCenter();
 
     window.gwire.disableSchemePan = (editor) => {
         if (!editor) {
