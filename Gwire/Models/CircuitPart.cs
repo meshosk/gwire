@@ -65,12 +65,45 @@ public sealed class CircuitPart : BaseCircuitPart, IJsonOnDeserialized
     public Point SchemePosition { get; set; } = new();
 
     /// <summary>
+    /// Clockwise rotation of the whole part in a circuit scheme, in whole degrees from 0 to 359 around <see cref="GetCenter"/>.
+    /// </summary>
+    public int SchemeRotation { get; set; }
+
+    /// <summary>
     /// Moves the part and updates the stored coordinates of its connected cable points.
     /// </summary>
     public void MoveTo(Point position)
     {
         SchemePosition = position.Copy();
         UpdateConnectedCablePoints();
+    }
+
+    /// <summary>
+    /// Rotates the part to the angle in degrees (any whole number, stored as 0 to 359) and updates the stored coordinates of
+    /// its connected cable points.
+    /// </summary>
+    public void RotateTo(int degrees)
+    {
+        SchemeRotation = (degrees % 360 + 360) % 360;
+        UpdateConnectedCablePoints();
+    }
+
+    /// <summary>
+    /// Converts a position in the part's local coordinate system to scheme coordinates, including the rotation.
+    /// </summary>
+    public Point GetSchemePosition(Point localPosition)
+    {
+        var position = new Point(SchemePosition.X + localPosition.X, SchemePosition.Y + localPosition.Y);
+        if (SchemeRotation == 0)
+        {
+            return position;
+        }
+
+        var center = GetCenter();
+        var (sin, cos) = MathF.SinCos(SchemeRotation * MathF.PI / 180);
+        var deltaX = position.X - center.X;
+        var deltaY = position.Y - center.Y;
+        return new Point(center.X + deltaX * cos - deltaY * sin, center.Y + deltaX * sin + deltaY * cos);
     }
 
     /// <summary>

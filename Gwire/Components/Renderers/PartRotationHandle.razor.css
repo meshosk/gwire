@@ -1,0 +1,16 @@
+.rotation-line {
+    stroke: #ffc107;
+    stroke-width: 3;
+    pointer-events: none;
+}
+
+.rotation-handle {
+    fill: #ffc107;
+    stroke: #fff;
+    stroke-width: 3;
+    cursor: grab;
+}
+
+.rotation-handle:active {
+    cursor: grabbing;
+}

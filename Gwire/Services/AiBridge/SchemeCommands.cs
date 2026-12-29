@@ -69,8 +69,10 @@ public class SchemeCommands : AiCommandsBase
             OptionalStrings(args, "tags")));
         AsyncCommand("set_scheme_details", args => SetSchemeDetailsAsync(OptionalString(args, "name"), OptionalString(args, "description"),
             OptionalStrings(args, "tags")));
-        Command("add_part", args => AddPart(RequiredInt(args, "catalogIndex"), RequiredFloat(args, "x"), RequiredFloat(args, "y")));
-        Command("move_part", args => MovePart(RequiredInt(args, "index"), RequiredFloat(args, "x"), RequiredFloat(args, "y")));
+        Command("add_part", args => AddPart(RequiredInt(args, "catalogIndex"), RequiredFloat(args, "x"), RequiredFloat(args, "y"),
+            OptionalInt(args, "rotation")));
+        Command("move_part", args => MovePart(RequiredInt(args, "index"), RequiredFloat(args, "x"), RequiredFloat(args, "y"),
+            OptionalInt(args, "rotation")));
         Command("remove_element", args => RemoveElement(RequiredInt(args, "index")));
         Command("get_cable_route", args => GetCableRoute(RequiredInt(args, "index")));
         Command("set_cable_route", args => SetCableRoute(RequiredInt(args, "index"),
@@ -101,7 +103,7 @@ public class SchemeCommands : AiCommandsBase
 
     /// <summary>
     /// get_scheme: the scheme currently open in the scheme editor, as it is at the moment of the call (including unsaved
-    /// changes): its details, its parts (center, value, states, potentiometers, pin connections), and its cables.
+    /// changes): its details, its parts (center, rotation when not 0, value, states, potentiometers, pin connections), and its cables.
     /// </summary>
     private object DescribeScheme() => new
     {
@@ -116,6 +118,7 @@ public class SchemeCommands : AiCommandsBase
                 entry.index,
                 name = entry.part.Name,
                 center = entry.part.GetCenter(),
+                rotation = entry.part.SchemeRotation == 0 ? (int?)null : entry.part.SchemeRotation,
                 value = entry.part.CustomTextValue,
                 stateGroups = entry.part.StateGroups.Where(group => group.States.Count > 0).Select(group => new
                 {
@@ -309,22 +312,28 @@ public class SchemeCommands : AiCommandsBase
     }
 
     /// <summary>
-    /// add_part: places a copy of a catalog part with its center at x, y and returns its element index.
+    /// add_part: places a copy of a catalog part with its center at x, y, rotated to the angle in degrees (0 when missing), and
+    /// returns its element index.
     /// </summary>
-    private object AddPart(int catalogIndex, float x, float y)
+    private object AddPart(int catalogIndex, float x, float y, int? rotation)
     {
         var catalogPart = FindCatalogPart(catalogIndex).Part;
-        Execute(AddPartAction.CreatePart(Circuit, editorState.SchemeEditor, catalogPart, new Point(x, y)));
+        Execute(AddPartAction.CreatePart(Circuit, editorState.SchemeEditor, catalogPart, new Point(x, y), rotation ?? 0));
         return new { index = Circuit.Parts.Count - 1 };
     }
 
     /// <summary>
-    /// move_part: moves a part so its center is at x, y.
+    /// move_part: moves a part so its center is at x, y, and rotates it when an angle in degrees is given; the rotation is
+    /// its own history entry.
     /// </summary>
-    private object MovePart(int index, float x, float y)
+    private object MovePart(int index, float x, float y, int? rotation)
     {
         var part = GetCircuitPart(index);
         Execute(new MovePartAction(part, part.SchemePosition.Copy(), part.GetPositionForCenter(new Point(x, y))));
+        if (rotation is { } degrees)
+        {
+            Execute(new RotatePartAction(part, part.SchemeRotation, degrees));
+        }
         return new { };
     }
 
@@ -395,7 +404,7 @@ public class SchemeCommands : AiCommandsBase
     }
 
     /// <summary>
-    /// replace_part: replaces a scheme part with a copy of a catalog part at the same element index and center. The new
+    /// replace_part: replaces a scheme part with a copy of a catalog part at the same element index, center, and rotation. The new
     /// part keeps the scheme's value text, the values of pairs with the same type and name, the positions of
     /// potentiometers with the same name, and the active states whose group and state labels it also has. Its cables
     /// are disconnected and their ends stay where they were; returns which end was on which old pin.
@@ -406,6 +415,7 @@ public class SchemeCommands : AiCommandsBase
         var newPart = FindCatalogPart(catalogIndex).Part.Clone();
         newPart.ResetStates();
         newPart.SchemePosition = newPart.GetPositionForCenter(oldPart.GetCenter());
+        newPart.RotateTo(oldPart.SchemeRotation);
         newPart.CustomTextValue = oldPart.CustomTextValue;
         foreach (var pair in newPart.ConnectionPairs)
         {

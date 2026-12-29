@@ -4,7 +4,7 @@ Route `/scheme-editor`. Files in `Gwire/Pages/`, plus the toolbar in `Gwire/Page
 
 | File | Role |
 | --- | --- |
-| `SchemeEditor.razor` / `.razor.cs` / `.razor.css` | Page: creates the context, lays out toolbar, details panel, canvas, canvas context menu, `PartTextDialog`, `PartValuesDialog`, `SavePartDialog` and the "Add part" `SearchDialog`; keyboard shortcuts; zoom and viewport callbacks from `scheme-pan.js`; delete, duplicate, selection. |
+| `SchemeEditor.razor` / `.razor.cs` / `.razor.css` | Page: creates the context, lays out toolbar, details panel, canvas, canvas context menu, `PartTextDialog`, `PartValuesDialog`, `PartRotationDialog`, `SavePartDialog` and the "Add part" `SearchDialog`; keyboard shortcuts; zoom and viewport callbacks from `scheme-pan.js`; delete, duplicate, selection. |
 | `SchemeEditorToolbar` | Toolbar (in the layout's `editor-toolbar` section, with its own `CascadingValue` of the context): new, save locally, open from the repository or the local ones (also `?open-json=` on start, passed by the page as `OpenJson`), import/export JSON, PDF export and the progress modal, reload, zoom, undo/redo, share link, toggles. |
 | `SchemeDetailsPanel` | Details panel: name, description, tags. |
 | `CascadingSchemeEditorContext` | Cascaded from the page to everything above: `State`, `History`, `EditorElement`, `ExecuteAction`, `ChangeState`, and the shared `AddCable`, `AddCableNear`, `ToggleSourceGroundPair`, `SearchPartsAsync`, `SearchPartsNearAsync`. |
@@ -39,16 +39,17 @@ The document and view settings live in `EditorStateService.SchemeEditor`
 
 | Component | Draws / handles |
 | --- | --- |
-| `CircuitPartRenderer` | One `CircuitPart`: SVG artwork (`SvgBackground`), custom text and the value texts of pairs with `ShowValue`, connection point circles, selection outline, drag to move, and its context menu (pot positions, coil signal color, state selection per state group, edit text, edit values, save part locally, duplicate, delete). |
+| `CircuitPartRenderer` | One `CircuitPart`: SVG artwork (`SvgBackground`), custom text and the value texts of pairs with `ShowValue`, connection point circles, selection outline, drag to move, and its context menu (pot positions, coil signal color, state selection per state group, edit text, edit values, rotate, save part locally, duplicate, delete). |
 | `CablePartRenderer` | One `CablePart`: path, endpoint handles, dragging endpoints and snapping them to the nearest part point, adding bend points, color. Uses `CableBendPoints` for bend handles. Where a cable crosses over a cable drawn before it (later in `Circuit.Parts`, selected last), a short white outline (`cable-crossing-outline`, 5 px each side) is drawn under it at the crossing (`SignalPathGeometry.GetCrossings`); cables meeting at a point get none. The PDF export removes it. |
 | `CableBendPoints` | Drag, remove, and round/sharp toggle for cable bend points. |
+| `PartRotationHandle` | The rotation handle of the selected part, above the cables and outside the PDF content; hidden in cable mode. Dragging the ball rotates the part (`CircuitPart.RotateTo`) in whole degrees and snaps within 3° of 0, 90, 180, and 270. The exact angle is set in `PartRotationDialog`. Texts of a rotated part stay horizontal. |
 | `CableDrawingRenderer` | Cable mode: draws the unfinished cable and highlights the point the next click connects to. See [Cable mode](#cable-mode). |
 | `CircuitTerminalRenderer` | Subclass of `CircuitPartRenderer` for the power source and ground terminals of a `SourceGroundPair`; dragging attaches them to points. |
 | `CircuitPathRenderer` | Highlights every connection reachable from the power source terminal. |
 | `CircuitSignalRenderer` | Signal mode: ribbons in each coil's solid color, a ring in the coil color around both pins of every shown coil (`signal-coil-ring`) and, on top of them, one point signal popup (`PointSignalModal`) for each point in `State.OpenSignalPopups`. Clicking a point (`ConnectionPointRenderer`) toggles its popup through `ChangeState`: popups are independent, each closes on its own, at most one is open per spot (a point and the points connected to it), and a popup follows its point when it moves. The list is cleared when signal mode turns off (also on a new or loaded scheme). Geometry in `SignalPathGeometry`. |
 
 The page cascades a `CascadingSchemeEditorContext` (`Gwire/Pages/CascadingSchemeEditorContext.cs`)
-to the toolbar, the details panel, the canvas, `PartTextDialog`, `PartValuesDialog` and `SavePartDialog`. It exposes:
+to the toolbar, the details panel, the canvas, `PartTextDialog`, `PartValuesDialog`, `PartRotationDialog` and `SavePartDialog`. It exposes:
 
 - `State` (the `SchemeEditorState`: circuit, source/ground pairs, zoom, view toggles, …) and the read-only `History`.
 - `ExecuteAction(action)`: one undoable change. The page re-renders through `History.Changed`.
@@ -129,5 +130,5 @@ Set zoom from C# with `gwire.setSchemeZoom`, not by assigning the field.
 2. Create an `IUndoableAction` in `Gwire/UndoRedo/Actions/` and run it with
    `ExecuteAction(action)` on the cascading context. It returns `false` and does nothing while
    the history is frozen, otherwise it applies the action and records it. See [undo-redo.md](undo-redo.md).
-   Exception: `PartTextDialog` and `PartValuesDialog` freeze the history themselves while open (in `PartDialogBase`), so on save they call
+   Exception: `PartTextDialog`, `PartValuesDialog` and `PartRotationDialog` freeze the history themselves while open (in `PartDialogBase`), so on save they call
    `action.Redo()` and `Context.History.addRedoAction(action)` directly.

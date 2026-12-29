@@ -97,8 +97,8 @@ Scheme elements are addressed by their index in the scheme (as `get_scheme` retu
 | `delete_local_scheme` | `file` | Deletes a scheme saved locally in the app. |
 | `answer_confirmation` | `answer` | Answers the confirmation about unsaved changes with `yes` (discard them and replace the scheme) or `no` (keep the scheme). The AI asks the user first, unless it made all the changes itself. If the user already clicked in the app, returns the user's answer. |
 | `set_scheme_details` | `name`, `description`, `tags` | Changes the scheme name, description, or tags. |
-| `add_part` | `catalogIndex`, `x`, `y` | Places a catalog part with its center at x, y. Returns the element index. |
-| `move_part` | `index`, `x`, `y` | Moves a part; connected cable ends follow. |
+| `add_part` | `catalogIndex`, `x`, `y`, `rotation` | Places a catalog part with its center at x, y, rotated clockwise in degrees (default 0). Returns the element index. |
+| `move_part` | `index`, `x`, `y`, `rotation` | Moves a part and, when `rotation` is given, rotates it to that angle; connected cable ends follow. |
 | `remove_element` | `index` | Removes a part or a cable; cables attached to a removed part stay with loose ends. |
 | `replace_part` | `index`, `catalogIndex` | Replaces a scheme part with a copy of a catalog part at the same index and center (one undo step). Keeps the scheme's value text, values of pairs with the same type and name, pot positions, and matching active states. Disconnects its cables (their ends stay) and returns which cable end was on which old pin. |
 | `get_cable_route` | `index` | The ends and bend points (`x`, `y`, `rounded`) of one cable, in scheme coordinates. |

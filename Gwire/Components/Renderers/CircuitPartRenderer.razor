@@ -21,12 +21,12 @@
 
     @if (CircuitPart.CustomTextValue is not null)
     {
-        <svg:text x="@CircuitPart.ValuePosition.X" y="@CircuitPart.ValuePosition.Y"
+        <svg:text x="@CircuitPart.ValuePosition.X" y="@CircuitPart.ValuePosition.Y" transform="@GetTextTransform(CircuitPart.ValuePosition)"
                   text-anchor="middle" dominant-baseline="central" class="circuit-part-value">@CircuitPart.CustomTextValue</svg:text>
     }
     @foreach (var pair in CircuitPart.ConnectionPairs.Where(pair => pair.ShowValue))
     {
-        <svg:text @key="pair" x="@pair.ValuePosition.X" y="@pair.ValuePosition.Y"
+        <svg:text @key="pair" x="@pair.ValuePosition.X" y="@pair.ValuePosition.Y" transform="@GetTextTransform(pair.ValuePosition)"
                   text-anchor="middle" dominant-baseline="central" class="circuit-part-value">@pair.GetValueText()</svg:text>
     }
 
@@ -53,7 +53,7 @@
     }
 </g>
 
-@if (OnDelete.HasDelegate || OnDuplicate.HasDelegate || OnSaveLocally.HasDelegate || CircuitPart.ConnectionPairs.OfType<Potentiometer>().Any() || CircuitPart.ConnectionPairs.OfType<CoilPair>().Any() || CircuitPart.StateGroups.Any(group => group.States.Count > 1) || (CircuitPart.CustomTextValue is not null && OnEditText.HasDelegate) || (CircuitPart.ConnectionPairs.Count > 0 && OnEditValues.HasDelegate))
+@if (OnDelete.HasDelegate || OnDuplicate.HasDelegate || OnRotate.HasDelegate || OnSaveLocally.HasDelegate || CircuitPart.ConnectionPairs.OfType<Potentiometer>().Any() || CircuitPart.ConnectionPairs.OfType<CoilPair>().Any() || CircuitPart.StateGroups.Any(group => group.States.Count > 1) || (CircuitPart.CustomTextValue is not null && OnEditText.HasDelegate) || (CircuitPart.ConnectionPairs.Count > 0 && OnEditValues.HasDelegate))
 {
     <SvgContextMenu Target="@("#" + elementReferenceId)">
         @foreach (var potentiometer in CircuitPart.ConnectionPairs.OfType<Potentiometer>())
@@ -102,6 +102,12 @@
         {
             <SvgContextMenuItem OnClick="() => OnEditValues.InvokeAsync(CircuitPart)" Disabled="@Context.History.IsFrozen">
                 Edit values…
+            </SvgContextMenuItem>
+        }
+        @if (OnRotate.HasDelegate)
+        {
+            <SvgContextMenuItem OnClick="() => OnRotate.InvokeAsync(CircuitPart)" Disabled="@Context.History.IsFrozen">
+                Rotate…
             </SvgContextMenuItem>
         }
         @if (OnSaveLocally.HasDelegate)

@@ -48,6 +48,7 @@ public partial class SchemeEditor : ComponentBase, IAsyncDisposable
 
     private CircuitPart? editedTextPart;
     private CircuitPart? editedValuesPart;
+    private CircuitPart? rotatedPart;
     private CircuitPart? savedPart;
 
     /// <summary>

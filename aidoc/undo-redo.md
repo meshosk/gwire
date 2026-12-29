@@ -41,7 +41,7 @@ One class per kind of change in `Gwire/UndoRedo/Actions/`, each implementing
 
 `AddPartAction` (factory methods `CreateCable`, `CreatePart`; implemented as an inverted
 `RemovePartAction`), `RemovePartAction` (restores index, connections, cable positions, and
-source/ground attachments), `MovePartAction`, `MoveCablePointAction`,
+source/ground attachments), `MovePartAction`, `RotatePartAction`, `MoveCablePointAction`,
 `ChangeCableRouteAction`, `ChangeCableColorAction`, `ChangeCoilColorAction`,
 `ChangePairValuesAction`, `ChangePartStateAction`, `ChangePartValueAction`,
 `ChangePotentiometerPositionAction`, `MoveTerminalAction`.

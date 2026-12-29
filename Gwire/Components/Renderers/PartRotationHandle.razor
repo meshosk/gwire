@@ -1,0 +1,12 @@
+<g transform="@Transform">
+    <line x1="0" y1="0" x2="0" y2="@(-HandleDistance)" class="rotation-line" />
+    <circle @ref="element" cx="0" cy="@(-HandleDistance)" r="12" class="rotation-handle"
+            @onpointerdown="StartRotation"
+            @onpointermove="Rotate"
+            @onpointerup="EndRotation"
+            @onpointercancel="CancelRotation"
+            @onpointerdown:stopPropagation="true"
+            @onclick:stopPropagation="true">
+        <title>Drag to rotate</title>
+    </circle>
+</g>

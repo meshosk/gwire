@@ -173,6 +173,6 @@ public class ConnectionPoint
     /// Position of the point in scheme coordinates. The points of a cable are stored in them already.
     /// </summary>
     public Point GetSchemePosition() => Owner is CircuitPart part
-        ? new Point(part.SchemePosition.X + LocalPosition.X, part.SchemePosition.Y + LocalPosition.Y)
+        ? part.GetSchemePosition(LocalPosition)
         : LocalPosition;
 }

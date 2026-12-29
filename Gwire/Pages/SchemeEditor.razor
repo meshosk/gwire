@@ -41,6 +41,7 @@
                                     OnDuplicate="() => DuplicatePart(part)"
                                     OnEditText="value => editedTextPart = value"
                                     OnEditValues="value => editedValuesPart = value"
+                                    OnRotate="value => rotatedPart = value"
                                     OnSaveLocally="value => savedPart = value"
                                                      @bind-IsSelected:get="ReferenceEquals(part, State.SelectedPart)"
                                                      @bind-IsSelected:set="value => SetPartSelection(part, value)" />
@@ -67,6 +68,10 @@
                     {
                         <CableNumbersRenderer />
                     }
+                    @if (State.SelectedPart is CircuitPart selectedPart && !State.CableModeEnabled)
+                    {
+                        <PartRotationHandle @key="selectedPart" Part="selectedPart" />
+                    }
                     <CableDrawingRenderer />
                     <SectionOutlet SectionName="svg-context-menu" />
                 </svg>
@@ -88,6 +93,7 @@
 
     <PartTextDialog @bind-Part="editedTextPart" />
     <PartValuesDialog @bind-Part="editedValuesPart" />
+    <PartRotationDialog @bind-Part="rotatedPart" />
     <SavePartDialog @bind-Part="savedPart" />
 
     <SearchDialog Options="editorContext.PartSearchOptions" @bind-Visible="editorContext.PartSearchIsShown" />

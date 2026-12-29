@@ -46,6 +46,8 @@ public partial class SavePartDialog
 
             var copy = part.Clone();
             copy.Name = name;
+            // The rotation belongs to the scheme.
+            copy.SchemeRotation = 0;
             await GwireParts.SavePartAsync(copy);
             MessageService.Show("Part saved", $"Part saved locally as '{name}'.", MessageType.Success);
             return true;
