@@ -93,7 +93,7 @@
             </button>
         </div>
         <button type="button" class="btn btn-sm btn-outline-primary @(State.ShowSourceGroundPair ? "active" : null)"
-                @onclick="Context.ToggleSourceGroundPair" disabled="@Context.History.IsFrozen"
+                @onclick="ToggleSourceGroundPairAsync" disabled="@Context.History.IsFrozen"
                 aria-pressed="@(State.ShowSourceGroundPair ? "true" : "false")"
                 title="@(State.ShowSourceGroundPair ? "Hide measurement pair" : "Show measurement pair")"
                 aria-label="@(State.ShowSourceGroundPair ? "Hide measurement pair" : "Show measurement pair")">

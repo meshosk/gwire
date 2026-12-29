@@ -100,6 +100,9 @@ public partial class SchemeEditorToolbar : IDisposable
         ? Task.CompletedTask
         : Context.ChangeState(state => state.ShowSignalMode = !state.ShowSignalMode);
 
+    private async Task ToggleSourceGroundPairAsync() =>
+        await Context.ToggleSourceGroundPair(await JS.InvokeAsync<Point>("gwire.getSchemeCenter", Context.EditorElement));
+
     /// <summary>
     /// Adds a cable in the middle of the visible part of the canvas.
     /// </summary>

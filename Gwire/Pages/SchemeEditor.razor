@@ -85,7 +85,7 @@
         <SvgContextMenuItem OnClick="position => editorContext.AddCable(position)" Disabled="@editorContext.History.IsFrozen">
             Add cable
         </SvgContextMenuItem>
-        <SvgContextMenuItem OnClick="editorContext.ToggleSourceGroundPair" Disabled="@editorContext.History.IsFrozen">
+        <SvgContextMenuItem OnClick="ToggleSourceGroundPairAsync" Disabled="@editorContext.History.IsFrozen">
             @(State.ShowSourceGroundPair ? "Hide measurement pair" : "Show measurement pair")
         </SvgContextMenuItem>
     </SvgContextMenu>

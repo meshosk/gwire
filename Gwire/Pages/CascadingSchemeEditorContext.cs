@@ -193,10 +193,18 @@ public class CascadingSchemeEditorContext(SchemeEditorState state, UndoRedoServi
         return nearest;
     }
 
-    /// <summary>Shows or hides the measurement pair (toolbar, canvas context menu).</summary>
-    public Task ToggleSourceGroundPair() => History.IsFrozen
+    /// <summary>
+    /// Shows or hides the measurement pair (toolbar, canvas context menu). When it is shown for the first time in the
+    /// scheme, it is placed at the center.
+    /// </summary>
+    /// <param name="center">Center of the visible part of the canvas in scheme coordinates.</param>
+    public Task ToggleSourceGroundPair(Point center) => History.IsFrozen
         ? Task.CompletedTask
-        : ChangeState(state => state.ShowSourceGroundPair = !state.ShowSourceGroundPair);
+        : ChangeState(state =>
+        {
+            state.SourceGroundPairs.ForEach(pair => pair.PlaceOnce(center));
+            state.ShowSourceGroundPair = !state.ShowSourceGroundPair;
+        });
 
     /// <summary>
     /// Opens the "Add part" search dialog and adds the chosen part centered on the position (canvas context menu).

@@ -256,6 +256,9 @@ public partial class SchemeEditor : ComponentBase, IAsyncDisposable
         }
     }
 
+    private async Task ToggleSourceGroundPairAsync() =>
+        await editorContext.ToggleSourceGroundPair(await JS.InvokeAsync<Point>("gwire.getSchemeCenter", editorContext.EditorElement));
+
     private void ClearSelection() => State.SelectedPart = null;
 
     private void SetPartSelection(BaseCircuitPart part, bool isSelected)

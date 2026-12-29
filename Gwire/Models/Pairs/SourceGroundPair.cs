@@ -17,11 +17,31 @@ public sealed class SourceGroundPair
     public ConnectionPoint? GroundAttachment { get; private set; }
     public string LineColor { get; set; } = "#ff0000";
 
+    private bool isPlaced;
+
     public ConnectionPoint? GetAttachment(CircuitPart terminal) => ReferenceEquals(terminal, PowerSource)
         ? PowerSourceAttachment
         : ReferenceEquals(terminal, Ground)
             ? GroundAttachment
             : throw new ArgumentException("The terminal does not belong to this pair.", nameof(terminal));
+
+    /// <summary>
+    /// Centers the pair on the position the first time it is called; later calls keep the terminals where they are.
+    /// </summary>
+    public void PlaceOnce(Point center)
+    {
+        if (isPlaced)
+        {
+            return;
+        }
+        isPlaced = true;
+        var sourceCenter = PowerSource.GetCenter();
+        var groundCenter = Ground.GetCenter();
+        var offsetX = center.X - (sourceCenter.X + groundCenter.X) / 2;
+        var offsetY = center.Y - (sourceCenter.Y + groundCenter.Y) / 2;
+        PowerSource.MoveTo(new Point(PowerSource.SchemePosition.X + offsetX, PowerSource.SchemePosition.Y + offsetY));
+        Ground.MoveTo(new Point(Ground.SchemePosition.X + offsetX, Ground.SchemePosition.Y + offsetY));
+    }
 
     public Point GetPosition(CircuitPart terminal, IReadOnlyList<SourceGroundPair> pairs)
     {
