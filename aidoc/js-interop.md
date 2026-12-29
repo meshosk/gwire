@@ -14,7 +14,8 @@ functions on `window.gwire`; inside, the logic is organized in classes (for exam
 | `svg-context-menu.js` | `attachSvgContextMenu`, `showSvgContextMenu`, `showSvgContextSubmenu` | Context menu opening and placement. |
 | `svg-background.js` | `fitSvgBackground` | Fitting part artwork. |
 | `file-download.js` | `downloadFileFromStream` | Saving exports (`DotNetStreamReference`). |
-| `scheme-pdf-export.js` | `exportSchemePdf`, `showPdfExportProgress`, `hidePdfExportProgress` | PDF export with jsPDF, progress modal. |
+| `scheme-pdf-export.js` | `exportSchemePdf` | PDF export with jsPDF. |
+| `loading-notice.js` | `showLoadingNotice`, `hideLoadingNotice` | Bootstrap modal of the `LoadingNotice` component. |
 | `indexed-db.js` | ES module exports | IndexedDB storage of local parts and schemes, imported by `LocalLibraryService`. |
 | `confirmation-modal.js`, `part-text-modal.js` | ES module exports | Imported as modules, not global. `part-text-modal.js` focuses the text input (`PartTextDialog`, `PartRotationDialog`, `SavePartDialog`). |
 

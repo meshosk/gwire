@@ -13,7 +13,7 @@ namespace Gwire.Pages.Toolbars;
 /// The scheme editor toolbar: file and repository actions, PDF export, zoom, undo/redo, share link,
 /// and the buttons that add parts and cables and toggle the details panel, measurement pair, and signal mode.
 /// </summary>
-public partial class SchemeEditorToolbar : IAsyncDisposable
+public partial class SchemeEditorToolbar : IDisposable
 {
     #region cascade&inject&params
 
@@ -60,11 +60,7 @@ public partial class SchemeEditorToolbar : IAsyncDisposable
 
     private string? shareLink;
 
-    /// <summary>
-    /// Bootstrap modal shown while a PDF is exported or a scheme is loaded from the repository.
-    /// </summary>
-    private ElementReference progressModal;
-
+    private bool isExportingPdf;
     private bool isLoadingScheme;
 
     private SearchOptions<GwireSchemeInfo> schemeSearchOptions = default!;
@@ -204,7 +200,9 @@ public partial class SchemeEditorToolbar : IAsyncDisposable
 
         if (isLoadingScheme)
         {
-            await JS.InvokeVoidAsync("gwire.hidePdfExportProgress", progressModal);
+            // The confirmation below must not open under the notice.
+            isLoadingScheme = false;
+            StateHasChanged();
         }
 
         if (Context.History.IsFrozen || !await ConfirmDiscardChangesAsync() || Context.History.IsFrozen)
@@ -227,7 +225,8 @@ public partial class SchemeEditorToolbar : IAsyncDisposable
         Context.History.Freeze();
         try
         {
-            await JS.InvokeVoidAsync("gwire.showPdfExportProgress", progressModal);
+            isExportingPdf = true;
+            StateHasChanged();
             await PdfExporter.ExportAsync(Context.EditorElement, State.Circuit.Name);
         }
         catch (JSException exception)
@@ -237,14 +236,8 @@ public partial class SchemeEditorToolbar : IAsyncDisposable
         }
         finally
         {
-            try
-            {
-                await JS.InvokeVoidAsync("gwire.hidePdfExportProgress", progressModal);
-            }
-            finally
-            {
-                Context.History.Unfreeze();
-            }
+            isExportingPdf = false;
+            Context.History.Unfreeze();
         }
     }
 
@@ -340,34 +333,27 @@ public partial class SchemeEditorToolbar : IAsyncDisposable
 
     private async Task LoadSchemeAsync(GwireSchemeInfo scheme)
     {
-        isLoadingScheme = true;
         try
         {
             await ImportSchemeAsync(async () =>
             {
-                await JS.InvokeVoidAsync("gwire.showPdfExportProgress", progressModal);
+                isLoadingScheme = true;
+                StateHasChanged();
                 return await GwireParts.LoadSchemeAsync(scheme);
             }, scheme);
         }
         finally
         {
-            try
-            {
-                await JS.InvokeVoidAsync("gwire.hidePdfExportProgress", progressModal);
-            }
-            finally
-            {
-                isLoadingScheme = false;
-            }
+            isLoadingScheme = false;
+            StateHasChanged();
         }
     }
 
-    public async ValueTask DisposeAsync()
+    public void Dispose()
     {
         disposeCancellation.Cancel();
         disposeCancellation.Dispose();
         GwireParts.Changed -= HandleRepositoryChanged;
         Context.History.FrozenChanged -= StateHasChanged;
-        await JS.InvokeVoidAsync("gwire.hidePdfExportProgress", progressModal);
     }
 }

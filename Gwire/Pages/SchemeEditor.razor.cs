@@ -1,5 +1,7 @@
+using Gwire.Components.Dialogs;
 using Gwire.Models;
 using Gwire.Models.Base;
+using Gwire.Serialization;
 using Gwire.Services;
 using Gwire.Services.AiBridge;
 using Gwire.UndoRedo;
@@ -11,7 +13,7 @@ namespace Gwire.Pages;
 
 /// <summary>
 /// The scheme editor page: creates the cascaded <see cref="CascadingSchemeEditorContext"/> and lays out the toolbar,
-/// the details panel, the canvas with its context menu, and the dialogs. Also handles the keyboard shortcuts and
+/// the details panel, and the canvas with its context menu, and runs the edits made in dialogs. Also handles the keyboard shortcuts and
 /// the zoom and viewport reported by <c>scheme-pan.js</c>.
 /// </summary>
 public partial class SchemeEditor : ComponentBase, IAsyncDisposable
@@ -33,6 +35,15 @@ public partial class SchemeEditor : ComponentBase, IAsyncDisposable
     [Inject]
     private AiBridgeService AiBridge { get; set; } = default!;
 
+    [Inject]
+    private DialogService DialogService { get; set; } = default!;
+
+    [Inject]
+    private MessageService MessageService { get; set; } = default!;
+
+    [Inject]
+    private ILogger<SchemeEditor> Logger { get; set; } = default!;
+
     [CascadingParameter(Name = "ReloadRepository")]
     public EventCallback ReloadRepository { get; set; }
 
@@ -46,13 +57,8 @@ public partial class SchemeEditor : ComponentBase, IAsyncDisposable
 
     private SchemeEditorState State => EditorStateService.SchemeEditor;
 
-    private CircuitPart? editedTextPart;
-    private CircuitPart? editedValuesPart;
-    private CircuitPart? rotatedPart;
-    private CircuitPart? savedPart;
-
     /// <summary>
-    /// Cascaded to the toolbar, the details panel, the renderers and the dialogs. Its <see cref="CascadingSchemeEditorContext.ChangeState"/>
+    /// Cascaded to the toolbar, the details panel and the renderers. Its <see cref="CascadingSchemeEditorContext.ChangeState"/>
     /// re-renders this page and every component that takes it.
     /// </summary>
     private CascadingSchemeEditorContext editorContext = default!;
@@ -144,6 +150,109 @@ public partial class SchemeEditor : ComponentBase, IAsyncDisposable
         if (editorContext.ExecuteAction(new AddPartAction(State.Circuit, State, duplicate)))
         {
             State.SelectedPart = duplicate;
+        }
+    }
+
+    private async Task EditTextAsync(CircuitPart part)
+    {
+        var result = await OpenDialogFrozenAsync<PartTextDialog, string>(dialog => dialog.Text = part.CustomTextValue ?? string.Empty);
+        if (!result.WasCanceled && result.Value is { } text && text != part.CustomTextValue)
+        {
+            editorContext.ExecuteAction(new ChangePartValueAction(part, text));
+        }
+    }
+
+    private async Task EditValuesAsync(CircuitPart part)
+    {
+        var result = await OpenDialogFrozenAsync<PartValuesDialog, IReadOnlyList<ConnectionPair>>(dialog =>
+            dialog.Pairs = part.ConnectionPairs.Select(pair => pair.CopyWithSamePoints()).ToArray());
+        if (!result.WasCanceled && result.Value is { } pairs)
+        {
+            editorContext.ExecuteAction(new ChangePairValuesAction(part, part.ConnectionPairs.Zip(pairs).ToArray()));
+        }
+    }
+
+    private async Task RotatePartAsync(CircuitPart part)
+    {
+        var result = await OpenDialogFrozenAsync<PartRotationDialog, int>(dialog => dialog.Rotation = part.SchemeRotation);
+        // 360 or -360 more is the same angle, so it is not a change.
+        if (!result.WasCanceled && (result.Value - part.SchemeRotation) % 360 != 0)
+        {
+            editorContext.ExecuteAction(new RotatePartAction(part, part.SchemeRotation, result.Value));
+        }
+    }
+
+    /// <summary>
+    /// Opens a dialog that edits a part and keeps the history frozen until it is closed.
+    /// </summary>
+    private async Task<DialogResult<TResult>> OpenDialogFrozenAsync<TDialog, TResult>(Action<TDialog> setup)
+        where TDialog : IComponent, IDialog<TResult>
+    {
+        editorContext.History.Freeze();
+        try
+        {
+            return await DialogService.OpenAsync<TDialog, TResult>(setup);
+        }
+        finally
+        {
+            editorContext.History.Unfreeze();
+        }
+    }
+
+    /// <summary>
+    /// Asks for a name and saves a copy of the part locally under it; asks again when the copy was not saved. The part in
+    /// the scheme does not change.
+    /// </summary>
+    private async Task SavePartLocallyAsync(CircuitPart part)
+    {
+        editorContext.History.Freeze();
+        try
+        {
+            var name = part.Name;
+            do
+            {
+                var result = await DialogService.OpenAsync<SavePartDialog, string>(dialog => dialog.PartName = name);
+                if (result.WasCanceled || result.Value is null)
+                {
+                    return;
+                }
+                name = result.Value;
+            }
+            while (!await SavePartCopyAsync(part, name));
+        }
+        finally
+        {
+            editorContext.History.Unfreeze();
+        }
+    }
+
+    /// <summary>
+    /// Saves a copy of the part under the name after the confirmations of <see cref="LocalLibraryService.ConfirmSaveAsync"/>.
+    /// </summary>
+    /// <returns>False when the user does not want to replace the part saved under the name, or saving failed.</returns>
+    private async Task<bool> SavePartCopyAsync(CircuitPart part, string name)
+    {
+        try
+        {
+            if (!await GwireParts.LocalLibrary.ConfirmSaveAsync(LocalLibraryService.Parts,
+                ObjectJsonSerializer.CreateFileName(name, "part"), null))
+            {
+                return false;
+            }
+
+            var copy = part.Clone();
+            copy.Name = name;
+            // The rotation belongs to the scheme.
+            copy.SchemeRotation = 0;
+            await GwireParts.SavePartAsync(copy);
+            MessageService.Show("Part saved", $"Part saved locally as '{name}'.", MessageType.Success);
+            return true;
+        }
+        catch (IOException exception)
+        {
+            Logger.LogError(exception, "Saving the part locally failed.");
+            MessageService.Show("Part not saved", "The part could not be saved. The storage may be full or not available.", MessageType.Danger);
+            return false;
         }
     }
 

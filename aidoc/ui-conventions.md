@@ -38,6 +38,12 @@ are in [AGENTS.md](../AGENTS.md) and win where they overlap. Related:
 
 ## Dialogs, messages, and search
 
+- Dialog: `var result = await DialogService.OpenAsync<PartRotationDialog, int>(dialog => dialog.Rotation = …)`,
+  then check `result.WasCanceled` (Cancel, Esc, a click next to it, leaving the page; `Value` is then the default of its type).
+  A dialog implements `IDialog<TResult>` by inheriting `DialogBase<TResult>`, gets its input in plain properties (not
+  `[Parameter]`) that the lambda sets before it is shown, and calls `CloseAsync(value)` or `CancelAsync()`. It only
+  returns values: changing the model, saving, and freezing the history belong to the code that waits for the result.
+- Waiting for something: `<LoadingNotice Visible="…" Title="…" Text="…" />`. It has no buttons and returns nothing, so it is not a dialog.
 - Toast: `MessageService.Show(title, text, MessageType.…)`.
 - Confirm: `await ConfirmationService.ShowAsync(title, text) == ConfirmationResult.YES`.
 - Notice with only OK: `await ConfirmationService.ShowNoticeAsync(title, text)`.

@@ -1,4 +1,5 @@
-@inherits PartDialogBase
+@using Gwire.Models.Base
+@inherits DialogBase<IReadOnlyList<ConnectionPair>>
 
 <div @ref="modalElement" class="modal fade" tabindex="-1" aria-labelledby="part-values-modal-title">
     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
@@ -8,10 +9,10 @@
                 <button type="button" class="btn-close" aria-label="Close" @onclick="CancelAsync" disabled="@responding"></button>
             </div>
             <div class="modal-body">
-                @foreach (var draft in drafts)
+                @foreach (var pair in Pairs)
                 {
-                    <Fieldset @key="draft" Title="@GetTitle(draft)" Disabled="@responding">
-                        <PairValueFields Pair="draft" OnChange="ChangeDraft" />
+                    <Fieldset @key="pair" Title="@GetTitle(pair)" Disabled="@responding">
+                        <PairValueFields Pair="pair" OnChange="ChangePair" />
                     </Fieldset>
                 }
             </div>

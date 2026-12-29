@@ -12,6 +12,7 @@ builder.Services.AddScoped(sp => new HttpClient { BaseAddress = new Uri(builder.
 builder.Services.AddScoped<LocalLibraryService>();
 builder.Services.AddScoped<GwirePartsService>();
 builder.Services.AddScoped<MessageService>();
+builder.Services.AddScoped<DialogService>();
 builder.Services.AddScoped<ConfirmationService>();
 builder.Services.AddScoped<UndoRedoService>();
 builder.Services.AddScoped<EditorStateService>();

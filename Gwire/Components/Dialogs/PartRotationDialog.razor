@@ -1,8 +1,8 @@
-@inherits PartDialogBase
+@inherits DialogBase<int>
 
 <div @ref="modalElement" class="modal fade" tabindex="-1" aria-labelledby="part-rotation-modal-title">
     <div class="modal-dialog modal-dialog-centered modal-sm">
-        <form class="modal-content" @onsubmit="SaveAsync" @onsubmit:preventDefault="true">
+        <form class="modal-content" @onsubmit="() => CloseAsync(Rotation)" @onsubmit:preventDefault="true">
             <div class="modal-header">
                 <h5 class="modal-title" id="part-rotation-modal-title">Rotate</h5>
                 <button type="button" class="btn-close" aria-label="Close" @onclick="CancelAsync" disabled="@responding"></button>
@@ -10,7 +10,7 @@
             <div class="modal-body">
                 <label class="form-label" for="part-rotation-value">Angle</label>
                 <div class="input-group">
-                    <input id="part-rotation-value" class="form-control" type="number" step="1" @bind="draftRotation" disabled="@responding" />
+                    <input id="part-rotation-value" class="form-control" type="number" step="1" @bind="Rotation" disabled="@responding" />
                     <span class="input-group-text">°</span>
                 </div>
             </div>

@@ -16,6 +16,7 @@ WebAssembly, scoped means one instance for the whole app session):
 | `LocalLibraryService` | Stores parts and schemes saved locally and what was opened last in IndexedDB; asks the confirmations before saving. See [parts-catalog.md](parts-catalog.md#saved-locally). |
 | `GwirePartsService` | Downloads and holds catalog parts, tags, and scheme list, together with the parts and schemes the user saved locally. See [parts-catalog.md](parts-catalog.md). |
 | `MessageService` | Raises toast messages (`Show(title, text, MessageType)`), displayed by `MessageToasts`. |
+| `DialogService` | `await OpenAsync<TDialog, TResult>(dialog => …)` opens a dialog and returns `DialogResult<TResult>`; rendered by `DialogHost`. See [ui-conventions.md](ui-conventions.md#dialogs-messages-and-search). |
 | `ConfirmationService` | `await ShowAsync(title, text)` returns `ConfirmationResult`, `ShowNoticeAsync` has only an OK button; displayed by `ConfirmationDialog`. One dialog at a time (semaphore). |
 | `UndoRedoService` | Independent undo/redo histories keyed by `HistoryIds`. See [undo-redo.md](undo-redo.md). |
 | `EditorStateService` | Holds `SchemeEditorState` and `PartEditorState` so both editors keep their document, selection, zoom, etc. when the user navigates between pages. |
@@ -37,7 +38,7 @@ When adding a service, register it in `Program.cs` the same way and inject it wi
   - the page body, only after the repository loading dialog has finished
     (`canUseApp`). The body gets a cascading `EventCallback` named `ReloadRepository`
     that pages use for the "Reload repository data" button.
-  - `MessageToasts` and `ConfirmationDialog`, once, globally.
+  - `MessageToasts`, `DialogHost` and `ConfirmationDialog`, once, globally.
 - Other named section: `svg-context-menu` (filled by `SvgContextMenu`, rendered inside
   the scheme SVG).
 

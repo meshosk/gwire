@@ -118,17 +118,8 @@
     </div>
 </div>
 
-<div @ref="progressModal" class="modal" tabindex="-1" aria-labelledby="pdf-export-title" aria-describedby="pdf-export-description">
-    <div class="modal-dialog modal-dialog-centered modal-sm">
-        <div class="modal-content" aria-busy="true">
-            <div class="modal-body text-center py-4" role="status">
-                <div class="spinner-border text-primary mb-3" aria-hidden="true"></div>
-                <h2 class="h5" id="pdf-export-title">@(isLoadingScheme ? "Loading scheme…" : "Exporting PDF…")</h2>
-                <p class="mb-0 text-body-secondary" id="pdf-export-description">@(isLoadingScheme ? "Please wait while the scheme is being loaded." : "Please wait while your PDF is being prepared.")</p>
-            </div>
-        </div>
-    </div>
-</div>
+<LoadingNotice Visible="isExportingPdf" Title="Exporting PDF…" Text="Please wait while your PDF is being prepared." />
+<LoadingNotice Visible="isLoadingScheme" Title="Loading scheme…" Text="Please wait while the scheme is being loaded." />
 
 <ShareLinkDialog @bind-Link="shareLink" />
 

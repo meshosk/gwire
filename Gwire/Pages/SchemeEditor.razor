@@ -39,10 +39,10 @@
                                 <CircuitPartRenderer @key="part" CircuitPart="part"
                                     OnDelete="() => DeletePart(part)"
                                     OnDuplicate="() => DuplicatePart(part)"
-                                    OnEditText="value => editedTextPart = value"
-                                    OnEditValues="value => editedValuesPart = value"
-                                    OnRotate="value => rotatedPart = value"
-                                    OnSaveLocally="value => savedPart = value"
+                                    OnEditText="EditTextAsync"
+                                    OnEditValues="EditValuesAsync"
+                                    OnRotate="RotatePartAsync"
+                                    OnSaveLocally="SavePartLocallyAsync"
                                                      @bind-IsSelected:get="ReferenceEquals(part, State.SelectedPart)"
                                                      @bind-IsSelected:set="value => SetPartSelection(part, value)" />
                             }
@@ -90,11 +90,6 @@
             @(State.ShowSourceGroundPair ? "Hide measurement pair" : "Show measurement pair")
         </SvgContextMenuItem>
     </SvgContextMenu>
-
-    <PartTextDialog @bind-Part="editedTextPart" />
-    <PartValuesDialog @bind-Part="editedValuesPart" />
-    <PartRotationDialog @bind-Part="rotatedPart" />
-    <SavePartDialog @bind-Part="savedPart" />
 
     <SearchDialog Options="editorContext.PartSearchOptions" @bind-Visible="editorContext.PartSearchIsShown" />
 </CascadingValue>
