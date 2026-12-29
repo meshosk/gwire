@@ -45,6 +45,11 @@ public partial class ConnectionPointRenderer : IDisposable
 
     private string PointClass => $"connection-point{(Point.IsHighlighted ? " connection-highlight" : "")}{(IsSelected ? " cable-selected" : "")}";
 
+    /// <summary>
+    /// Shown as the tooltip: the label of the part point, for a cable end the label of the part point it is connected to.
+    /// </summary>
+    private string? Label => (Point.Owner is CircuitPart ? Point : Point.ConnectionPoints.FirstOrDefault(connected => connected.Owner is CircuitPart))?.Label;
+
     private ElementReference element;
 
     /// <summary>

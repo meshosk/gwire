@@ -75,6 +75,7 @@ public partial class SchemeEditor : ComponentBase, IAsyncDisposable
             await JS.InvokeVoidAsync("gwire.enableUndoRedoShortcuts", editorContext.EditorElement, shortcutReference);
             await JS.InvokeVoidAsync("gwire.enableSchemePan", editorContext.EditorElement, shortcutReference,
                 new { zoom = State.Zoom, x = State.ViewportX, y = State.ViewportY, panEnabled = State.PanEnabled });
+            await JS.InvokeVoidAsync("gwire.enablePointTooltip", editorContext.EditorElement);
         }
     }
 
@@ -165,6 +166,7 @@ public partial class SchemeEditor : ComponentBase, IAsyncDisposable
         AiBridge.CommandExecuted -= StateHasChanged;
         if (shortcutReference is not null)
         {
+            await JS.InvokeVoidAsync("gwire.disablePointTooltip", editorContext.EditorElement);
             await JS.InvokeVoidAsync("gwire.disableSchemePan", editorContext.EditorElement);
             await JS.InvokeVoidAsync("gwire.disableUndoRedoShortcuts", editorContext.EditorElement);
             shortcutReference.Dispose();

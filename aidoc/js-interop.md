@@ -9,6 +9,7 @@ functions on `window.gwire`; inside, the logic is organized in classes (for exam
 | `pointer-capture.js` | `enablePointerCapture` | Pointer capture while dragging. |
 | `scheme-pan.js` | `enableSchemePan`, `disableSchemePan`, `setSchemeZoom`, `fitSchemeContent` | Viewport, wheel zoom, fit to scheme, pan mode, Space key. |
 | `undo-redo.js` | `enableUndoRedoShortcuts`, `disableUndoRedoShortcuts` | Ctrl/Cmd+Z/Y; Delete calls `DeleteSelectedPart` (scheme) or `DeleteSelectedPoint` (part editor). |
+| `point-tooltip.js` | `enablePointTooltip`, `disablePointTooltip` | Label of the connection point under the pointer in the scheme editor: one delegated Bootstrap tooltip that reads `data-point-label`, set by `ConnectionPointRenderer`. |
 | `svg-context-menu.js` | `attachSvgContextMenu`, `showSvgContextMenu`, `showSvgContextSubmenu` | Context menu opening and placement. |
 | `svg-background.js` | `fitSvgBackground` | Fitting part artwork. |
 | `file-download.js` | `downloadFileFromStream` | Saving exports (`DotNetStreamReference`). |
