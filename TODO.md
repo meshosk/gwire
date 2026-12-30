@@ -1,6 +1,6 @@
 # TODO
 
 1. Check MCP command list and try to make it smaller
-2. Make 3D view
-3. Add DPDT on-on-on switches and other parts
+2. Show on cable spot where bend point will be created
+3. Make 3D view
 4. Add settings to load custom repo 
