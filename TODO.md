@@ -1,7 +1,6 @@
 # TODO
 
-1. Default cable corner to be rounded?
-2. Check MCP command list and try to make it smaller
-3. Make 3D view
-4. Add DPDT on-on-on switches
-5. Add settings to load custom repo 
+1. Check MCP command list and try to make it smaller
+2. Make 3D view
+3. Add DPDT on-on-on switches and other parts
+4. Add settings to load custom repo 
