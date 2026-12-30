@@ -22,6 +22,7 @@ public class LocalLibraryService(IJSRuntime js, NavigationManager navigation, Co
 
     private const string Editor = "editor";
     private const string BrowserWarning = "browserWarning";
+    private const string SeenVersionKey = "seenVersion";
 
     private IJSObjectReference? module;
 
@@ -112,6 +113,15 @@ public class LocalLibraryService(IJSRuntime js, NavigationManager navigation, Co
         }
     }
 
+    /// <summary>
+    /// Returns the app version whose welcome or release notes the user saw last, or null when they saw none.
+    /// </summary>
+    public async Task<string?> GetSeenVersionAsync() =>
+        (await InvokeAsync<SeenVersion?>("get", Editor, SeenVersionKey))?.Version;
+
+    public Task SetSeenVersionAsync(string version) =>
+        InvokeAsync<object?>("put", Editor, new SeenVersion(SeenVersionKey, version));
+
     private async Task<T> InvokeAsync<T>(string function, params object?[] args)
     {
         try
@@ -124,4 +134,9 @@ public class LocalLibraryService(IJSRuntime js, NavigationManager navigation, Co
             throw new IOException($"The local storage failed: {exception.Message}", exception);
         }
     }
+
+    /// <summary>
+    /// The record of the seen version, as it is stored in IndexedDB.
+    /// </summary>
+    private record SeenVersion(string Key, string Version);
 }

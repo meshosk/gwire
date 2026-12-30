@@ -1,0 +1,33 @@
+@inherits DialogBase<bool>
+
+<div @ref="modalElement" class="modal fade" tabindex="-1" aria-labelledby="welcome-modal-title" aria-describedby="welcome-modal-text">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="welcome-modal-title">Welcome to the GWire @Version</h5>
+                <button type="button" class="btn-close" aria-label="Close" @onclick="CancelAsync" disabled="@responding"></button>
+            </div>
+            <div class="modal-body" id="welcome-modal-text">
+                <p>
+                    New here? Take a few minutes to go through the
+                    <a href="https://github.com/meshosk/gwire/wiki/" target="_blank" rel="noopener noreferrer">wiki</a>,
+                    it shows how to use the editors. You can open it any time with the Help button in the toolbar.
+                </p>
+                @if (Notes is not null)
+                {
+                    <h6>What's new in GWire @Version</h6>
+                    <div>@((MarkupString)Notes)</div>
+                    <div class="text-end">
+                        <a class="btn btn-sm btn-outline-primary" href="@($"https://github.com/meshosk/gwire/releases/tag/v{Version}")"
+                           target="_blank" rel="noopener noreferrer">
+                            <i class="fa-brands fa-github me-1" aria-hidden="true"></i>Release on GitHub
+                        </a>
+                    </div>
+                }
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-primary" @onclick="() => CloseAsync(true)" disabled="@responding">OK</button>
+            </div>
+        </div>
+    </div>
+</div>

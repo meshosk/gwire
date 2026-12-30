@@ -12,8 +12,8 @@ WebAssembly, scoped means one instance for the whole app session):
 
 | Service | Responsibility |
 | --- | --- |
-| `HttpClient` | Base address = app base URL. Used by the catalog service. |
-| `LocalLibraryService` | Stores parts and schemes saved locally and what was opened last in IndexedDB; asks the confirmations before saving. See [parts-catalog.md](parts-catalog.md#saved-locally). |
+| `HttpClient` | Base address = app base URL. Used by the catalog service, and by `MainLayout` for the release notes. |
+| `LocalLibraryService` | Stores parts and schemes saved locally, what was opened last, and the app version whose release notes were seen in IndexedDB; asks the confirmations before saving. See [parts-catalog.md](parts-catalog.md#saved-locally). |
 | `GwirePartsService` | Downloads and holds catalog parts, tags, and scheme list, together with the parts and schemes the user saved locally. See [parts-catalog.md](parts-catalog.md). |
 | `MessageService` | Raises toast messages (`Show(title, text, MessageType)`), displayed by `MessageToasts`. |
 | `DialogService` | `await OpenAsync<TDialog, TResult>(dialog => …)` opens a dialog and returns `DialogResult<TResult>`; rendered by `DialogHost`. See [ui-conventions.md](ui-conventions.md#dialogs-messages-and-search). |
@@ -38,6 +38,10 @@ When adding a service, register it in `Program.cs` the same way and inject it wi
   - the page body, only after the repository was loaded or the user chose to continue without it
     (`canUseApp`). The body gets a cascading `EventCallback` named `ReloadRepository`
     that pages use for the "Reload repository data" button.
+  - at startup, before the page body, `WelcomeDialog` (`ShowWelcomeAsync`): a welcome with a link to the wiki and the text of
+    the GitHub release `vX.Y.Z` of the running version, once per version (also for a fix release). If the release cannot be
+    loaded within 5 seconds, the very first start shows only the welcome; after a change of the version nothing is shown
+    and the next start tries again. It must stay before the body, because `DialogHost` closes all dialogs on navigation.
   - `MessageToasts`, `DialogHost` and the `LoadingNotice` of the repository, once, globally.
 - Other named section: `svg-context-menu` (filled by `SvgContextMenu`, rendered inside
   the scheme SVG).

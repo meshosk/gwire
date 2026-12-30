@@ -5,5 +5,5 @@ namespace Gwire.Pages.Toolbars;
 /// </summary>
 public partial class AppVersion
 {
-    private static readonly string? Version = typeof(AppVersion).Assembly.GetName().Version?.ToString(3);
+    public static string Version { get; } = typeof(AppVersion).Assembly.GetName().Version?.ToString(3) ?? string.Empty;
 }
