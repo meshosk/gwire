@@ -3,6 +3,9 @@ window.gwire = window.gwire || {};
 (() => {
     /** Passes the pointer and keys of cable mode to .NET, which draws the cable. Pan mode has priority. */
     class CableDrawing {
+        /** Pointer that drags a bend point; .NET starts the drag on pointerdown. */
+        dragPointerId = null;
+
         constructor(editor, receiver) {
             this.editor = editor;
             this.receiver = receiver;
@@ -14,6 +17,9 @@ window.gwire = window.gwire || {};
             const captureOptions = { ...options, capture: true };
             this.svg.addEventListener("pointerdown", this.handlePointerDown, captureOptions);
             this.svg.addEventListener("pointermove", this.handlePointerMove, captureOptions);
+            this.svg.addEventListener("pointerup", this.handlePointerUp, captureOptions);
+            this.svg.addEventListener("pointercancel", this.cancelDrag, captureOptions);
+            this.svg.addEventListener("lostpointercapture", this.cancelDrag, captureOptions);
             this.svg.addEventListener("click", this.handleClick, captureOptions);
             this.svg.addEventListener("contextmenu", this.handleContextMenu, captureOptions);
             this.svg.addEventListener("pointerleave", this.handlePointerLeave, options);
@@ -29,7 +35,7 @@ window.gwire = window.gwire || {};
 
         send(method, event) {
             const position = new DOMPoint(event.clientX, event.clientY).matrixTransform(this.svg.getScreenCTM().inverse());
-            this.receiver.invokeMethod(method, position.x, position.y);
+            return this.receiver.invokeMethod(method, position.x, position.y);
         }
 
         // Arrow-function handlers retain this instance when called by DOM events.
@@ -41,14 +47,32 @@ window.gwire = window.gwire || {};
             event.stopImmediatePropagation();
             this.editor.focus({ preventScroll: true });
             // Ctrl+click is a right click on macOS.
-            if (event.isPrimary && !event.ctrlKey) {
-                this.send("Click", event);
+            if (event.isPrimary && !event.ctrlKey && this.send("Click", event)) {
+                this.dragPointerId = event.pointerId;
+                // Continue receiving the drag even when the pointer leaves the canvas.
+                this.svg.setPointerCapture(event.pointerId);
             }
         };
 
+        // A started drag goes on even if a pan key is pressed meanwhile.
         handlePointerMove = (event) => {
-            if (this.handles(event) && event.isPrimary) {
+            if (event.pointerId === this.dragPointerId || (this.handles(event) && event.isPrimary)) {
                 this.send("MovePointer", event);
+            }
+        };
+
+        handlePointerUp = (event) => {
+            if (event.pointerId === this.dragPointerId) {
+                this.dragPointerId = null;
+                this.send("EndBendDrag", event);
+            }
+        };
+
+        // After a normal release the drag has already ended, so the lost capture is ignored.
+        cancelDrag = (event) => {
+            if (event.pointerId === this.dragPointerId) {
+                this.dragPointerId = null;
+                this.receiver.invokeMethod("CancelDrawing");
             }
         };
 
@@ -59,7 +83,7 @@ window.gwire = window.gwire || {};
             }
         };
 
-        // A right click cancels the drawn cable; without one it opens the context menu.
+        // A right click cancels the drawn cable or the drag; without one it opens the context menu.
         handleContextMenu = (event) => {
             if (this.receiver.invokeMethod("CancelDrawing")) {
                 event.preventDefault();
@@ -81,7 +105,11 @@ window.gwire = window.gwire || {};
                 document.querySelector(".modal.show")) {
                 return;
             }
-            // Escape cancels the drawn cable first; without one it turns cable mode off.
+            if (event.key.toLowerCase() === "b") {
+                this.receiver.invokeMethodAsync("ToggleRoundedBends");
+                return;
+            }
+            // Escape cancels the drawn cable or the drag first; without one it turns cable mode off.
             if (event.key.toLowerCase() === "c" || (event.key === "Escape" && this.svg.closest(".cable-mode") &&
                 !this.receiver.invokeMethod("CancelDrawing"))) {
                 this.receiver.invokeMethodAsync("ToggleCableMode");

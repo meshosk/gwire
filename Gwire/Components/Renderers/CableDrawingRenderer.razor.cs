@@ -10,7 +10,9 @@ namespace Gwire.Components.Renderers;
 /// <summary>
 /// Cable mode: the first click starts a cable, the second one finishes it and adds it to the scheme as one undoable action.
 /// Each end connects to the nearest part point, or stays free when none is close. Draws the unfinished cable and highlights
-/// the point the next click connects to. The pointer and the keys come from <c>cable-drawing.js</c>.
+/// the point the next click connects to. Pressing on a cable, away from part points and while no cable is being drawn, adds
+/// a bend point there, or takes the one already there, and drags it until the release, as one undoable action.
+/// The pointer and the keys come from <c>cable-drawing.js</c>.
 /// </summary>
 public partial class CableDrawingRenderer : IAsyncDisposable
 {
@@ -34,11 +36,30 @@ public partial class CableDrawingRenderer : IAsyncDisposable
     /// </summary>
     private ConnectionPoint? startTarget;
 
+    /// <summary>
+    /// The cable whose bend point is being dragged, or null.
+    /// </summary>
+    private CablePart? draggedCable;
+
+    private int draggedBendIndex;
+
+    /// <summary>
+    /// Pointer position in scheme coordinates when the drag of the bend point started.
+    /// </summary>
+    private Point dragStartPointer;
+
+    private CableBendPoint dragStartBend;
+
+    /// <summary>
+    /// All bend points before the drag, without the added one; used for the undo action and to roll back a canceled drag.
+    /// </summary>
+    private CableBendPoint[] dragStartBends = [];
+
     private DotNetObjectReference<CableDrawingRenderer>? receiver;
     private IJSObjectReference? subscription;
 
     /// <summary>
-    /// Cancels the unfinished cable when cable mode is turned off.
+    /// Cancels the unfinished cable or drag when cable mode is turned off.
     /// </summary>
     protected override void OnParametersSet()
     {
@@ -59,10 +80,19 @@ public partial class CableDrawingRenderer : IAsyncDisposable
 
     /// <summary>
     /// Highlights the part point nearest to the pointer and moves the loose end of the drawn cable to it, or to the pointer.
+    /// While a bend point is dragged, only moves the bend point.
     /// </summary>
     [JSInvokable]
     public void MovePointer(float x, float y)
     {
+        if (draggedCable is not null)
+        {
+            draggedCable.BendPoints[draggedBendIndex] = new CableBendPoint(dragStartBend.X + (x - dragStartPointer.X),
+                dragStartBend.Y + (y - dragStartPointer.Y), dragStartBend.IsRounded);
+            draggedCable.NotifyChanged();
+            return;
+        }
+
         var cable = Context.DrawnCable;
         if (cable is null && Context.History.IsFrozen)
         {
@@ -83,14 +113,16 @@ public partial class CableDrawingRenderer : IAsyncDisposable
     }
 
     /// <summary>
-    /// Starts a cable at the pointer, or finishes the drawn one there.
+    /// Finishes the drawn cable at the pointer. Without one, starts dragging a bend point of the cable under the pointer,
+    /// or starts a new cable; a part point near the pointer has priority over the cable.
     /// </summary>
+    /// <returns>True when a drag of a bend point started; it lasts until <see cref="EndBendDrag"/>.</returns>
     [JSInvokable]
-    public void Click(float x, float y)
+    public bool Click(float x, float y)
     {
         if (Context.DrawnCable is null && Context.History.IsFrozen)
         {
-            return;
+            return false;
         }
 
         MovePointer(x, y);
@@ -98,25 +130,56 @@ public partial class CableDrawingRenderer : IAsyncDisposable
         {
             FinishCable(cable);
         }
+        else if (target is null && StartBendDrag(new Point(x, y)))
+        {
+            return true;
+        }
         else
         {
             StartCable(target?.GetSchemePosition() ?? new Point(x, y));
         }
         StateHasChanged();
+        return false;
     }
 
     /// <summary>
-    /// Drops the drawn cable and the highlight.
+    /// Finishes the drag of a bend point and records it, including an added bend point, as one undoable action.
     /// </summary>
-    /// <returns>True when a cable was being drawn.</returns>
+    [JSInvokable]
+    public void EndBendDrag(float x, float y)
+    {
+        if (draggedCable is not { } cable)
+        {
+            return;
+        }
+
+        MovePointer(x, y);
+        draggedCable = null;
+        var action = new ChangeCableRouteAction(cable, dragStartBends, cable.BendPoints);
+        if (action.HasChanges)
+        {
+            Context.History.addRedoAction(action);
+        }
+        Context.History.Unfreeze();
+    }
+
+    /// <summary>
+    /// Drops the drawn cable and the highlight, or takes back the drag of a bend point, including an added bend point.
+    /// </summary>
+    /// <returns>True when a cable was being drawn or a bend point dragged.</returns>
     [JSInvokable]
     public bool CancelDrawing()
     {
         target = null;
         startTarget = null;
-        var wasDrawing = Context.DrawnCable is not null;
+        var wasDrawing = Context.DrawnCable is not null || draggedCable is not null;
         if (wasDrawing)
         {
+            if (draggedCable is { } cable)
+            {
+                draggedCable = null;
+                new ChangeCableRouteAction(cable, dragStartBends, cable.BendPoints).Undo();
+            }
             Context.DrawnCable = null;
             Context.History.Unfreeze();
         }
@@ -131,6 +194,66 @@ public partial class CableDrawingRenderer : IAsyncDisposable
     public Task ToggleCableMode() => Context.DrawnCable is null && Context.History.IsFrozen
         ? Task.CompletedTask
         : Context.ToggleCableMode();
+
+    /// <summary>
+    /// Switches new bend points between sharp and rounded with the B key, also outside cable mode.
+    /// </summary>
+    [JSInvokable]
+    public Task ToggleRoundedBends() => Context.ToggleRoundedBends();
+
+    /// <summary>
+    /// Starts dragging the bend point at the position. When the position is on a cable without a bend point there, adds one.
+    /// The cable is selected, so its bend points are visible.
+    /// </summary>
+    /// <returns>False when there is no cable at the position.</returns>
+    private bool StartBendDrag(Point position)
+    {
+        // 6 screen pixels at any zoom; a bend point is at least as easy to hit as its handle.
+        var tolerance = 6f / Context.State.Zoom;
+        var bendRadius = MathF.Max(7f, tolerance);
+
+        // The handle of a rounded bend point lies off the line, so the visible handles of the selected cable go first.
+        var cable = Context.State.SelectedPart as CablePart;
+        var bendIndex = cable?.FindBendPoint(position, bendRadius);
+        if (bendIndex is null)
+        {
+            // The nearest cable; of equally near ones the top one, which is drawn last.
+            cable = Context.State.Circuit.Parts.OfType<CablePart>()
+                .OrderBy(candidate => ReferenceEquals(candidate, Context.State.SelectedPart))
+                .Reverse()
+                .MinBy(candidate => candidate.GetDistance(position));
+            if (cable is null || cable.GetDistance(position) > tolerance)
+            {
+                return false;
+            }
+            bendIndex = cable.FindBendPoint(position, bendRadius);
+        }
+
+        var bends = cable!.BendPoints.ToArray();
+        if (bendIndex is null)
+        {
+            if (cable.FindBendPointInsertion(position, tolerance) is not { } bend)
+            {
+                return false;
+            }
+            bendIndex = bend.Index;
+            cable.BendPoints.Insert(bend.Index, new CableBendPoint(bend.Position.X, bend.Position.Y, Context.State.RoundedBendsEnabled));
+        }
+
+        draggedCable = cable;
+        draggedBendIndex = bendIndex.Value;
+        dragStartPointer = position;
+        dragStartBend = cable.BendPoints[draggedBendIndex];
+        dragStartBends = bends;
+        Context.History.Freeze();
+        if (!ReferenceEquals(Context.State.SelectedPart, cable))
+        {
+            // Completes synchronously: it only re-renders the page.
+            _ = Context.ChangeState(state => state.SelectedPart = cable);
+        }
+        cable.NotifyChanged();
+        return true;
+    }
 
     private void StartCable(Point position)
     {
@@ -176,7 +299,7 @@ public partial class CableDrawingRenderer : IAsyncDisposable
     }
 
     /// <summary>
-    /// Cancels an unfinished cable, so the history does not stay frozen, and detaches the pointer and key handlers.
+    /// Cancels an unfinished cable or drag, so the history does not stay frozen, and detaches the pointer and key handlers.
     /// </summary>
     public async ValueTask DisposeAsync()
     {

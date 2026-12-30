@@ -63,6 +63,11 @@ public sealed class SchemeEditorState
     public bool CableModeEnabled { get; set; }
 
     /// <summary>
+    /// Whether new bend points of cables are rounded instead of sharp. Existing bend points do not change.
+    /// </summary>
+    public bool RoundedBendsEnabled { get; set; }
+
+    /// <summary>
     /// Whether the panel for editing the scheme name, description, and tags is expanded.
     /// </summary>
     public bool ShowDetails { get; set; }

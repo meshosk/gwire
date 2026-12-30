@@ -168,6 +168,9 @@ public class CascadingSchemeEditorContext(SchemeEditorState state, UndoRedoServi
     /// <summary>Turns cable mode on or off (toolbar, C key).</summary>
     public Task ToggleCableMode() => ChangeState(state => state.CableModeEnabled = !state.CableModeEnabled);
 
+    /// <summary>Switches new bend points between sharp and rounded (toolbar, B key).</summary>
+    public Task ToggleRoundedBends() => ChangeState(state => state.RoundedBendsEnabled = !state.RoundedBendsEnabled);
+
     /// <summary>
     /// Finds the part point nearest to the position, at most 20 units away; a cable end placed there connects to it.
     /// </summary>

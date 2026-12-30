@@ -40,6 +40,13 @@
                     title="@(State.CableModeEnabled ? "Stop drawing cables (C)" : "Draw cables (C)")" aria-label="Cable mode">
                 <i class="fa-solid fa-bezier-curve" aria-hidden="true"></i>
             </button>
+            <button type="button" class="btn btn-sm btn-outline-secondary @(State.RoundedBendsEnabled ? "active" : null)"
+                    @onclick="Context.ToggleRoundedBends"
+                    aria-pressed="@(State.RoundedBendsEnabled ? "true" : "false")"
+                    title="@(State.RoundedBendsEnabled ? "New bend points are rounded, switch to sharp (B)" : "New bend points are sharp, switch to rounded (B)")"
+                    aria-label="Rounded bend points">
+                <i class="mdi @(State.RoundedBendsEnabled ? "mdi-vector-curve" : "mdi-vector-polyline")" aria-hidden="true"></i>
+            </button>
         </div>
         <div class="input-group input-group-sm scheme-editor-zoom position-fixed bottom-0 end-0 m-3 z-3" role="group" aria-label="Zoom">
             <button type="button" class="btn btn-sm btn-outline-secondary" title="Zoom in" aria-label="Zoom in"

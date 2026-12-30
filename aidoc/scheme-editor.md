@@ -43,7 +43,7 @@ The document and view settings live in `EditorStateService.SchemeEditor`
 | `CablePartRenderer` | One `CablePart`: path, endpoint handles, dragging endpoints and snapping them to the nearest part point, adding bend points, color. Uses `CableBendPoints` for bend handles. Where a cable crosses over a cable drawn before it (later in `Circuit.Parts`, selected last), a short white outline (`cable-crossing-outline`, 5 px each side) is drawn under it at the crossing (`SignalPathGeometry.GetCrossings`); cables meeting at a point get none. The PDF export removes it. |
 | `CableBendPoints` | Drag, remove, and round/sharp toggle for cable bend points. |
 | `PartRotationHandle` | The rotation handle of the selected part, above the cables and outside the PDF content; hidden in cable mode. Dragging the ball rotates the part (`CircuitPart.RotateTo`) in whole degrees and snaps within 3° of 0, 90, 180, and 270. The exact angle is set in `PartRotationDialog`. Texts of a rotated part stay horizontal. |
-| `CableDrawingRenderer` | Cable mode: draws the unfinished cable and highlights the point the next click connects to. See [Cable mode](#cable-mode). |
+| `CableDrawingRenderer` | Cable mode: draws the unfinished cable, highlights the point the next click connects to, and adds and drags bend points. See [Cable mode](#cable-mode). |
 | `CircuitTerminalRenderer` | Subclass of `CircuitPartRenderer` for the power source and ground terminals of a `SourceGroundPair`; dragging attaches them to points. |
 | `CircuitPathRenderer` | Highlights every connection reachable from the power source terminal. |
 | `CircuitSignalRenderer` | Signal mode: ribbons in each coil's solid color, a ring in the coil color around both pins of every shown coil (`signal-coil-ring`) and, on top of them, one point signal popup (`PointSignalModal`) for each point in `State.OpenSignalPopups`. Clicking a point (`ConnectionPointRenderer`) toggles its popup through `ChangeState`: popups are independent, each closes on its own, at most one is open per spot (a point and the points connected to it), and a popup follows its point when it moves. The list is cleared when signal mode turns off (also on a new or loaded scheme). Geometry in `SignalPathGeometry`. |
@@ -94,7 +94,12 @@ Toggled with the toolbar button or the C key (`SchemeEditorState.CableModeEnable
 click starts a cable, the second one finishes it; each end connects to the nearest part point
 (`CascadingSchemeEditorContext.FindNearestPartPoint`, 20 units, also used when dragging a cable end) or stays free.
 
-- `cable-drawing.js` takes the pointer before the renderers, so parts and cables cannot be selected or dragged in this mode.
+- Pressing on a cable while no cable is being drawn adds a bend point there and drags it until the release, as one
+  `ChangeCableRouteAction`; on an existing bend point it drags that one. The cable is selected, so the bend point is visible
+  even after a click without a drag. A part point within 20 units has priority: the press starts a cable there. The cable is hit
+  within 6 screen pixels at any zoom. The toolbar toggle or the B key (`SchemeEditorState.RoundedBendsEnabled`) sets whether
+  new bend points are sharp or rounded, also those added from the cable's context menu. Esc or a right click during the drag restores the cable.
+- `cable-drawing.js` takes the pointer before the renderers, so parts, cables, and cable ends cannot be dragged in this mode, only bend points.
   It ignores the pointer in pan mode, which has priority, and inside `foreignObject` (menus, signal popups).
 - The unfinished cable is `CascadingSchemeEditorContext.DrawnCable`, not a part of the circuit. The history is frozen while it
   exists, but wheel zoom stays allowed. Finishing it is one `AddPartAction` with both ends already connected.

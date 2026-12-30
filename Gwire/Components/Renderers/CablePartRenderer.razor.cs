@@ -114,7 +114,7 @@ public partial class CablePartRenderer : IDisposable
         !Context.History.IsFrozen && CablePart.FindBendPointInsertion(position) is not null;
 
     /// <summary>
-    /// Adds a sharp bend point on the cable at the clicked position as one undoable action.
+    /// Adds a bend point, sharp or rounded as set in the toolbar, on the cable at the clicked position as one undoable action.
     /// </summary>
     private void AddBendPoint(Point position)
     {
@@ -124,7 +124,7 @@ public partial class CablePartRenderer : IDisposable
         }
 
         var bends = CablePart.BendPoints.ToList();
-        bends.Insert(bend.Index, new CableBendPoint(bend.Position.X, bend.Position.Y));
+        bends.Insert(bend.Index, new CableBendPoint(bend.Position.X, bend.Position.Y, Context.State.RoundedBendsEnabled));
         Context.ExecuteAction(new ChangeCableRouteAction(CablePart, CablePart.BendPoints, bends));
     }
 

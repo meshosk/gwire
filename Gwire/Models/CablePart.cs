@@ -32,7 +32,9 @@ public sealed class CablePart : BaseCircuitPart
     /// Finds the insertion index and projected position on the nearest cable segment.
     /// Returns null when the position is outside the cable or overlaps a point handle.
     /// </summary>
-    public (int Index, Point Position)? FindBendPointInsertion(Point position)
+    /// <param name="position">Position in scheme coordinates.</param>
+    /// <param name="tolerance">How far from the middle of the cable line the position still counts as on the cable.</param>
+    public (int Index, Point Position)? FindBendPointInsertion(Point position, float tolerance = 3f)
     {
         var route = BendPoints.Select(bend => bend.Position)
             .Prepend(Points[0].LocalPosition)
@@ -48,6 +50,42 @@ public sealed class CablePart : BaseCircuitPart
             }
         }
 
+        var nearest = FindNearestRoutePosition(position);
+        return nearest.Index >= 0 && nearest.Distance <= tolerance
+            ? (nearest.Index, nearest.Position)
+            : null;
+    }
+
+    /// <summary>
+    /// Finds the index of the bend point nearest to the position, or null when none is within the radius.
+    /// </summary>
+    public int? FindBendPoint(Point position, float radius)
+    {
+        int? nearest = null;
+        var closestDistance = radius;
+        for (var index = 0; index < BendPoints.Count; index++)
+        {
+            var distance = MathF.Sqrt(MathF.Pow(position.X - BendPoints[index].X, 2) + MathF.Pow(position.Y - BendPoints[index].Y, 2));
+            if (distance <= closestDistance)
+            {
+                closestDistance = distance;
+                nearest = index;
+            }
+        }
+        return nearest;
+    }
+
+    /// <summary>
+    /// Distance from the position to the middle of the drawn cable line.
+    /// </summary>
+    public float GetDistance(Point position) => FindNearestRoutePosition(position).Distance;
+
+    /// <summary>
+    /// Finds the nearest position on the drawn route, the index at which a bend point there is inserted, and the distance to it.
+    /// The index is -1 when the cable has no length.
+    /// </summary>
+    private (int Index, Point Position, float Distance) FindNearestRoutePosition(Point position)
+    {
         var nearestSegment = -1;
         var nearestPosition = new Point();
         var closestDistanceSquared = float.MaxValue;
@@ -74,9 +112,7 @@ public sealed class CablePart : BaseCircuitPart
             }
         }
 
-        return nearestSegment >= 0 && closestDistanceSquared <= 3f * 3f
-            ? (nearestSegment, nearestPosition)
-            : null;
+        return (nearestSegment, nearestPosition, MathF.Sqrt(closestDistanceSquared));
     }
 
     /// <summary>
