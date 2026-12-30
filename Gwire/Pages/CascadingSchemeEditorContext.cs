@@ -1,5 +1,6 @@
 using Gwire.Components.Dialogs.SearchDialog;
 using Gwire.Models;
+using Gwire.Models.Base;
 using Gwire.Models.Pairs;
 using Gwire.Services;
 using Gwire.UndoRedo;
@@ -10,13 +11,13 @@ namespace Gwire.Pages;
 
 /// <summary>
 /// The scheme editor's state and history, cascaded from <see cref="SchemeEditor"/> to the toolbar, the details panel,
-/// the renderers and the dialogs, so they do not take the circuit, zoom, and source-ground pairs as parameters or inject
+/// and the renderers, so they do not take the circuit, zoom, and source-ground pairs as parameters or inject
 /// the history themselves. Changes that are not recorded in the history go through <see cref="ChangeState"/>; it runs
 /// <c>changed</c>, created with the page as receiver, so the page and every component that takes this context re-render.
 /// Actions recorded in the history re-render the page through <see cref="UndoRedoService.UndoRedoHistoryWrapper.Changed"/>.
 /// </summary>
 public class CascadingSchemeEditorContext(SchemeEditorState state, UndoRedoService.UndoRedoHistoryWrapper history,
-    SearchOptions<GwirePartInfo> partSearchOptions, GwirePartsService gwireParts, EventCallback changed)
+    DialogService dialogs, GwirePartsService gwireParts, EventCallback changed)
 {
     /// <summary>The scheme, the selection, the zoom, and the source-ground pairs.</summary>
     public SchemeEditorState State { get; } = state;
@@ -30,11 +31,11 @@ public class CascadingSchemeEditorContext(SchemeEditorState state, UndoRedoServi
     /// </summary>
     public ElementReference EditorElement { get; set; }
 
-    /// <summary>The options of the "Add part" search dialog rendered by the page; created once and reused.</summary>
-    public SearchOptions<GwirePartInfo> PartSearchOptions { get; } = partSearchOptions;
-
-    /// <summary>Whether the "Add part" search dialog is shown.</summary>
-    public bool PartSearchIsShown { get; set; }
+    /// <summary>
+    /// The cable being drawn in cable mode (<see cref="SchemeEditorState.CableModeEnabled"/>), or null. It is added to the
+    /// scheme when it is finished; the history is frozen until then.
+    /// </summary>
+    public CablePart? DrawnCable { get; set; }
 
     /// <summary>Whether the history has entries or the scheme name, description, or tags differ from when the scheme was set.</summary>
     public bool HasUnsavedChanges => History.HasEntries
@@ -129,32 +130,111 @@ public class CascadingSchemeEditorContext(SchemeEditorState state, UndoRedoServi
         await gwireParts.SetLastOpenedSchemeAsync(saved);
     }
 
-    /// <summary>Adds a cable (toolbar, canvas context menu).</summary>
-    public void AddCable(Point? position = null) =>
+    /// <summary>Adds a cable centered on the position (canvas context menu).</summary>
+    public void AddCable(Point position) =>
         ExecuteAction(AddPartAction.CreateCable(State.Circuit, State, position));
 
-    /// <summary>Shows or hides the measurement pair (toolbar, canvas context menu).</summary>
-    public Task ToggleSourceGroundPair() => History.IsFrozen
-        ? Task.CompletedTask
-        : ChangeState(state => state.ShowSourceGroundPair = !state.ShowSourceGroundPair);
+    /// <summary>
+    /// Adds a cable at the center or, when another cable is there, at the nearest free place around it (toolbar). A place
+    /// is taken when an end of the new cable would be less than 20 units from an end of another cable.
+    /// </summary>
+    public void AddCableNear(Point center)
+    {
+        var cableEnds = State.Circuit.Parts.OfType<CablePart>()
+            .SelectMany(cable => cable.Points)
+            .Select(point => point.LocalPosition)
+            .ToArray();
+        AddCable(FindFreePlace(center, place => cableEnds.Any(end => MathF.Abs(end.Y - place.Y) < 20
+            && MathF.Abs(MathF.Abs(end.X - place.X) - AddPartAction.NewCableLength / 2) < 20)));
+    }
 
     /// <summary>
-    /// Opens the "Add part" search dialog and adds the chosen part (toolbar, canvas context menu).
+    /// Returns the center or, when it is taken, the first free place around it: 8 places on a circle with radius 80,
+    /// then on circles 80 larger.
     /// </summary>
-    public async Task SearchPartsAsync(Point? position = null)
+    private static Point FindFreePlace(Point center, Func<Point, bool> isTaken)
     {
-        if (History.IsFrozen || PartSearchIsShown)
+        var position = center;
+        for (var place = 0; isTaken(position); place++)
+        {
+            var radius = 80 * (place / 8 + 1);
+            // The circle is turned by a quarter of a step, so no two horizontal cables lie on the same line.
+            var angle = (place % 8 + 0.25f) * MathF.PI / 4;
+            position = new Point(center.X + radius * MathF.Cos(angle), center.Y + radius * MathF.Sin(angle));
+        }
+        return position;
+    }
+
+    /// <summary>Turns cable mode on or off (toolbar, C key).</summary>
+    public Task ToggleCableMode() => ChangeState(state => state.CableModeEnabled = !state.CableModeEnabled);
+
+    /// <summary>Switches new bend points between sharp and rounded (toolbar, B key).</summary>
+    public Task ToggleRoundedBends() => ChangeState(state => state.RoundedBendsEnabled = !state.RoundedBendsEnabled);
+
+    /// <summary>
+    /// Finds the part point nearest to the position, at most 20 units away; a cable end placed there connects to it.
+    /// </summary>
+    /// <param name="position">Position in scheme coordinates.</param>
+    /// <param name="preferred">The point that wins when another one is equally close.</param>
+    public ConnectionPoint? FindNearestPartPoint(Point position, ConnectionPoint? preferred = null)
+    {
+        ConnectionPoint? nearest = null;
+        var closestDistanceSquared = 20f * 20f;
+        foreach (var candidate in State.Circuit.Parts.OfType<CircuitPart>().SelectMany(part => part.Points))
+        {
+            var candidatePosition = candidate.GetSchemePosition();
+            var deltaX = position.X - candidatePosition.X;
+            var deltaY = position.Y - candidatePosition.Y;
+            var distanceSquared = deltaX * deltaX + deltaY * deltaY;
+            if (distanceSquared <= closestDistanceSquared &&
+                (nearest is null || distanceSquared < closestDistanceSquared || ReferenceEquals(candidate, preferred)))
+            {
+                closestDistanceSquared = distanceSquared;
+                nearest = candidate;
+            }
+        }
+        return nearest;
+    }
+
+    /// <summary>
+    /// Shows or hides the measurement pair (toolbar, canvas context menu). When it is shown for the first time in the
+    /// scheme, it is placed at the center.
+    /// </summary>
+    /// <param name="center">Center of the visible part of the canvas in scheme coordinates.</param>
+    public Task ToggleSourceGroundPair(Point center) => History.IsFrozen
+        ? Task.CompletedTask
+        : ChangeState(state =>
+        {
+            state.SourceGroundPairs.ForEach(pair => pair.PlaceOnce(center));
+            state.ShowSourceGroundPair = !state.ShowSourceGroundPair;
+        });
+
+    /// <summary>
+    /// Opens the "Add part" search dialog and adds the chosen part centered on the position (canvas context menu).
+    /// </summary>
+    public async Task SearchPartsAsync(Point position)
+    {
+        if (History.IsFrozen || dialogs.IsOpen)
         {
             return;
         }
 
-        await ChangeState(_ => PartSearchIsShown = true);
-        var selectedPart = await PartSearchOptions.Result;
-        if (selectedPart is null)
+        var result = await dialogs.OpenAsync<SearchDialog<GwirePartInfo>, GwirePartInfo>(dialog =>
+            dialog.Options = gwireParts.CreatePartSearchOptions("Add part"));
+        if (result.Value is { } selectedPart)
         {
-            return;
+            ExecuteAction(AddPartAction.CreatePart(State.Circuit, State, selectedPart.Part, position));
         }
+    }
 
-        ExecuteAction(AddPartAction.CreatePart(State.Circuit, State, selectedPart.Part, position));
+    /// <summary>
+    /// Opens the "Add part" search dialog and adds the chosen part at the center or, when another part is there, at the
+    /// nearest free place around it (toolbar). A place is taken when the center of another part is less than 20 units from it.
+    /// </summary>
+    public Task SearchPartsNearAsync(Point center)
+    {
+        var partCenters = State.Circuit.Parts.OfType<CircuitPart>().Select(part => part.GetCenter()).ToArray();
+        return SearchPartsAsync(FindFreePlace(center, place => partCenters.Any(other =>
+            MathF.Abs(other.X - place.X) < 20 && MathF.Abs(other.Y - place.Y) < 20)));
     }
 }

@@ -169,6 +169,13 @@ public abstract partial class AiCommandsBase(GwirePartsService parts)
             : throw new AiBridgeException($"Missing or invalid integer argument '{name}'.");
 
     /// <summary>
+    /// Returns the named integer argument, or null when it is missing.
+    /// </summary>
+    /// <exception cref="AiBridgeException">The argument is invalid.</exception>
+    protected static int? OptionalInt(JsonElement args, string name) =>
+        GetArgument(args, name) is null ? null : RequiredInt(args, name);
+
+    /// <summary>
     /// Returns the named boolean argument, or false when it is missing.
     /// </summary>
     protected static bool OptionalBool(JsonElement args, string name) => GetArgument(args, name)?.GetBoolean() ?? false;

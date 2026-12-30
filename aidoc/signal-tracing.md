@@ -20,6 +20,12 @@ an electrical simulation, and documentation or UI text should not present them a
   cycles); when attached it follows that point (`GetPosition`).
 - `CircuitTerminalRenderer` draws and drags the terminals; `CircuitPathRenderer` does a
   BFS from the power source attachment and draws every reachable connection once.
+- The path leaves out a potentiometer segment that has the whole track resistance, because the wiper
+  is then fully on the other side (`CircuitPathRenderer.GetNeighbors`): at 0 % only W–B is connected,
+  at 100 % only A–W, in between both. Each section of a balance potentiometer is judged separately.
+- A new potentiometer type follows this rule without changes when it derives from `Potentiometer` and
+  its `GetElectricalConnections()` sets `Resistance` and `Potentiometer` on every segment. The segment
+  resistance is compared with `Potentiometer.Resistance`, so that has to be the whole track of a section.
 
 ## Signal mode (coils)
 
@@ -120,7 +126,9 @@ resistors proportional to the wiper position (for a balance potentiometer see [d
 ## When changing this area
 
 - Keep path highlighting and signal mode on the same connectivity source
-  (`GetElectricalConnections` / `GetConnectedPoints`), otherwise they will disagree.
+  (`GetElectricalConnections` / `GetConnectedPoints`), otherwise they will disagree. The only
+  intended difference is the potentiometer segment left out of the measurement path (see above);
+  signal mode needs its resistance for the calculation.
 - `SignalNetwork`, `SignalPathFinder`, `SignalPathOrientation`, and `SignalPropagation`
   are `internal`; the public entry point is `CircuitSignalTracer`.
 - There are no unit tests. Verify by building and checking known schemes in the app,

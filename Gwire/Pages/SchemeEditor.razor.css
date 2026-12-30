@@ -34,6 +34,11 @@
     stroke-width: 1;
 }
 
+.cable-mode .scheme-editor-canvas:not(.pan-ready),
+.cable-mode .scheme-editor-canvas:not(.pan-ready) ::deep :not(foreignObject *) {
+    cursor: crosshair;
+}
+
 .scheme-editor-canvas.pan-ready {
     cursor: grab;
     user-select: none;

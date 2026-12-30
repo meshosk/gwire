@@ -42,6 +42,17 @@ public partial class CircuitPathRenderer : IDisposable
     }
 
     /// <summary>
+    /// The points the path continues to from the point: external connections and the connections inside its part. A
+    /// potentiometer segment with the whole track resistance is left out, because the wiper is fully on the other side.
+    /// </summary>
+    private static IEnumerable<ConnectionPoint> GetNeighbors(ConnectionPoint point) => point.GetConnectedPoints(point)
+        .Concat(point.Owner.GetElectricalConnections()
+            .Where(connection => connection.Potentiometer is null || connection.Resistance < connection.Potentiometer.Resistance)
+            .Where(connection => ReferenceEquals(connection.From, point) || ReferenceEquals(connection.To, point))
+            .Select(connection => ReferenceEquals(connection.From, point) ? connection.To : connection.From))
+        .Distinct();
+
+    /// <summary>
     /// SVG path data of every connection reachable from the power source, each connection once.
     /// </summary>
     private IEnumerable<string> GetPathPoints(SourceGroundPair pair)
@@ -59,7 +70,7 @@ public partial class CircuitPathRenderer : IDisposable
 
         while (pending.TryDequeue(out var point))
         {
-            foreach (var connected in point.GetConnectedPoints(point).Concat(point.Owner.GetConnectedPoints(point)))
+            foreach (var connected in GetNeighbors(point))
             {
                 if (visited.Add(connected))
                 {
@@ -109,8 +120,7 @@ public partial class CircuitPathRenderer : IDisposable
             {
                 reachesGround.Add(point);
             }
-            var neighbors = point.GetConnectedPoints(point)
-                .Concat(point.Owner.GetConnectedPoints(point)).Distinct().ToArray();
+            var neighbors = GetNeighbors(point).ToArray();
             pending.Push((point, parent, neighbors, 0));
         }
 

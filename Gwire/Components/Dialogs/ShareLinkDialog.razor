@@ -1,9 +1,11 @@
+@inherits DialogBase<string>
+
 <div @ref="modalElement" class="modal fade" tabindex="-1" aria-labelledby="share-link-modal-title">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
             <div class="modal-header">
                 <h5 class="modal-title" id="share-link-modal-title">Share link</h5>
-                <button type="button" class="btn-close" aria-label="Close" data-bs-dismiss="modal"></button>
+                <button type="button" class="btn-close" aria-label="Close" @onclick="CancelAsync" disabled="@responding"></button>
             </div>
             <div class="modal-body">
                 <label class="form-label" for="share-link-value">Link</label>

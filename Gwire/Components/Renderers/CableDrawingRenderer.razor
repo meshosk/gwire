@@ -1,0 +1,14 @@
+@if (Context.DrawnCable is { } cable)
+{
+    <g pointer-events="none">
+        <path d="@cable.GetPathData()" stroke="@cable.Color" class="drawn-cable" />
+        @foreach (var point in cable.Points)
+        {
+            <circle cx="@point.LocalPosition.X" cy="@point.LocalPosition.Y" r="10" class="drawn-cable-end" />
+        }
+    </g>
+}
+@if (target?.GetSchemePosition() is { } position)
+{
+    <circle cx="@position.X" cy="@position.Y" r="10" class="drawn-cable-end drawn-cable-target" pointer-events="none" />
+}

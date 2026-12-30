@@ -38,7 +38,7 @@ public class SchemeCommands : AiCommandsBase
     /// not be open. It has no page to re-render; <see cref="AiBridgeService.CommandExecuted"/> does that.
     /// </summary>
     private CascadingSchemeEditorContext Scheme => scheme ??= new CascadingSchemeEditorContext(editorState.SchemeEditor,
-        undoRedo.getHistory(HistoryIds.SchemeEditor), PartsService.CreatePartSearchOptions("Add part"), PartsService, EventCallback.Empty);
+        undoRedo.getHistory(HistoryIds.SchemeEditor), dialogs, PartsService, EventCallback.Empty);
 
     private Circuit Circuit => editorState.SchemeEditor.Circuit;
 
@@ -47,6 +47,8 @@ public class SchemeCommands : AiCommandsBase
     private readonly UndoRedoService undoRedo;
 
     private readonly ConfirmationService confirmation;
+
+    private readonly DialogService dialogs;
 
     private CascadingSchemeEditorContext? scheme;
 
@@ -59,18 +61,21 @@ public class SchemeCommands : AiCommandsBase
     /// Registers the scheme and testing tools.
     /// </summary>
     public SchemeCommands(EditorStateService editorState, UndoRedoService undoRedo, GwirePartsService parts,
-        ConfirmationService confirmation) : base(parts)
+        ConfirmationService confirmation, DialogService dialogs) : base(parts)
     {
         this.editorState = editorState;
         this.undoRedo = undoRedo;
         this.confirmation = confirmation;
+        this.dialogs = dialogs;
         Command("get_scheme", _ => DescribeScheme());
         AsyncCommand("new_scheme", args => NewSchemeAsync(OptionalString(args, "name"), OptionalString(args, "description"),
             OptionalStrings(args, "tags")));
         AsyncCommand("set_scheme_details", args => SetSchemeDetailsAsync(OptionalString(args, "name"), OptionalString(args, "description"),
             OptionalStrings(args, "tags")));
-        Command("add_part", args => AddPart(RequiredInt(args, "catalogIndex"), RequiredFloat(args, "x"), RequiredFloat(args, "y")));
-        Command("move_part", args => MovePart(RequiredInt(args, "index"), RequiredFloat(args, "x"), RequiredFloat(args, "y")));
+        Command("add_part", args => AddPart(RequiredInt(args, "catalogIndex"), RequiredFloat(args, "x"), RequiredFloat(args, "y"),
+            OptionalInt(args, "rotation")));
+        Command("move_part", args => MovePart(RequiredInt(args, "index"), RequiredFloat(args, "x"), RequiredFloat(args, "y"),
+            OptionalInt(args, "rotation")));
         Command("remove_element", args => RemoveElement(RequiredInt(args, "index")));
         Command("get_cable_route", args => GetCableRoute(RequiredInt(args, "index")));
         Command("set_cable_route", args => SetCableRoute(RequiredInt(args, "index"),
@@ -101,7 +106,7 @@ public class SchemeCommands : AiCommandsBase
 
     /// <summary>
     /// get_scheme: the scheme currently open in the scheme editor, as it is at the moment of the call (including unsaved
-    /// changes): its details, its parts (center, value, states, potentiometers, pin connections), and its cables.
+    /// changes): its details, its parts (center, rotation when not 0, value, states, potentiometers, pin connections), and its cables.
     /// </summary>
     private object DescribeScheme() => new
     {
@@ -116,6 +121,7 @@ public class SchemeCommands : AiCommandsBase
                 entry.index,
                 name = entry.part.Name,
                 center = entry.part.GetCenter(),
+                rotation = entry.part.SchemeRotation == 0 ? (int?)null : entry.part.SchemeRotation,
                 value = entry.part.CustomTextValue,
                 stateGroups = entry.part.StateGroups.Where(group => group.States.Count > 0).Select(group => new
                 {
@@ -224,10 +230,6 @@ public class SchemeCommands : AiCommandsBase
     private async Task<object> DeleteLocalSchemeAsync(string file)
     {
         await PartsService.DeleteLocalSchemeAsync(FindLocalScheme(file).File);
-        if (editorState.SchemeEditor.Source is { IsLocal: true } source && source.File == file)
-        {
-            editorState.SchemeEditor.Source = null;
-        }
         return new { deleted = file };
     }
 
@@ -273,8 +275,8 @@ public class SchemeCommands : AiCommandsBase
     /// <exception cref="AiBridgeException">The editor is busy.</exception>
     private async Task<ConfirmationResult> ReplaceSchemeAfterConfirmationAsync(string action, Circuit circuit, GwireSchemeInfo? source)
     {
-        var result = await confirmation.ShowAsync("Unsaved changes",
-            $"The AI wants to {action}. This scheme has unsaved changes. Do you want to discard them?");
+        var result = (await confirmation.ShowAsync("Unsaved changes",
+            $"The AI wants to {action}. This scheme has unsaved changes. Do you want to discard them?")).Value;
         if (result == ConfirmationResult.YES)
         {
             EnsureNotFrozen();
@@ -309,22 +311,28 @@ public class SchemeCommands : AiCommandsBase
     }
 
     /// <summary>
-    /// add_part: places a copy of a catalog part with its center at x, y and returns its element index.
+    /// add_part: places a copy of a catalog part with its center at x, y, rotated to the angle in degrees (0 when missing), and
+    /// returns its element index.
     /// </summary>
-    private object AddPart(int catalogIndex, float x, float y)
+    private object AddPart(int catalogIndex, float x, float y, int? rotation)
     {
         var catalogPart = FindCatalogPart(catalogIndex).Part;
-        Execute(AddPartAction.CreatePart(Circuit, editorState.SchemeEditor, catalogPart, new Point(x, y)));
+        Execute(AddPartAction.CreatePart(Circuit, editorState.SchemeEditor, catalogPart, new Point(x, y), rotation ?? 0));
         return new { index = Circuit.Parts.Count - 1 };
     }
 
     /// <summary>
-    /// move_part: moves a part so its center is at x, y.
+    /// move_part: moves a part so its center is at x, y, and rotates it when an angle in degrees is given; the rotation is
+    /// its own history entry.
     /// </summary>
-    private object MovePart(int index, float x, float y)
+    private object MovePart(int index, float x, float y, int? rotation)
     {
         var part = GetCircuitPart(index);
         Execute(new MovePartAction(part, part.SchemePosition.Copy(), part.GetPositionForCenter(new Point(x, y))));
+        if (rotation is { } degrees)
+        {
+            Execute(new RotatePartAction(part, part.SchemeRotation, degrees));
+        }
         return new { };
     }
 
@@ -395,7 +403,7 @@ public class SchemeCommands : AiCommandsBase
     }
 
     /// <summary>
-    /// replace_part: replaces a scheme part with a copy of a catalog part at the same element index and center. The new
+    /// replace_part: replaces a scheme part with a copy of a catalog part at the same element index, center, and rotation. The new
     /// part keeps the scheme's value text, the values of pairs with the same type and name, the positions of
     /// potentiometers with the same name, and the active states whose group and state labels it also has. Its cables
     /// are disconnected and their ends stay where they were; returns which end was on which old pin.
@@ -406,6 +414,7 @@ public class SchemeCommands : AiCommandsBase
         var newPart = FindCatalogPart(catalogIndex).Part.Clone();
         newPart.ResetStates();
         newPart.SchemePosition = newPart.GetPositionForCenter(oldPart.GetCenter());
+        newPart.RotateTo(oldPart.SchemeRotation);
         newPart.CustomTextValue = oldPart.CustomTextValue;
         foreach (var pair in newPart.ConnectionPairs)
         {

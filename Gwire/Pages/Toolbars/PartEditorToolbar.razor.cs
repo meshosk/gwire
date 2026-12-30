@@ -31,6 +31,9 @@ public partial class PartEditorToolbar : IDisposable
     private ConfirmationService ConfirmationService { get; set; } = default!;
 
     [Inject]
+    private DialogService DialogService { get; set; } = default!;
+
+    [Inject]
     private ILogger<PartEditorToolbar> Logger { get; set; } = default!;
 
     [CascadingParameter]
@@ -51,15 +54,7 @@ public partial class PartEditorToolbar : IDisposable
 
     private IEnumerable<GwirePartInfo> AvailableParts => GwireParts.Parts;
 
-    private bool PartSearchIsShown;
-
-    private SearchOptions<GwirePartInfo> partSearchOptions = default!;
-
-    protected override void OnInitialized()
-    {
-        GwireParts.Changed += HandleRepositoryChanged;
-        partSearchOptions = GwireParts.CreatePartSearchOptions("Open part");
-    }
+    protected override void OnInitialized() => GwireParts.Changed += HandleRepositoryChanged;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -79,8 +74,8 @@ public partial class PartEditorToolbar : IDisposable
     private void HandleRepositoryChanged() => StateHasChanged();
 
     private async Task<bool> ConfirmDiscardChangesAsync() => !Context.History.HasEntries ||
-        await ConfirmationService.ShowAsync("Unsaved changes",
-            "This part has unsaved changes. Do you want to discard them and continue?") == ConfirmationResult.YES;
+        (await ConfirmationService.ShowAsync("Unsaved changes",
+            "This part has unsaved changes. Do you want to discard them and continue?")).Value == ConfirmationResult.YES;
 
     private Task AddPoint() => Context.ChangeModel(editor =>
     {
@@ -244,15 +239,14 @@ public partial class PartEditorToolbar : IDisposable
 
     private async Task LoadSelectedPart()
     {
-        if (PartSearchIsShown)
+        if (DialogService.IsOpen)
         {
             return;
         }
 
-        PartSearchIsShown = true;
-        StateHasChanged();
-        var info = await partSearchOptions.Result;
-        if (info is null || !await ConfirmDiscardChangesAsync())
+        var result = await DialogService.OpenAsync<SearchDialog<GwirePartInfo>, GwirePartInfo>(dialog =>
+            dialog.Options = GwireParts.CreatePartSearchOptions("Open part"));
+        if (result.Value is not { } info || !await ConfirmDiscardChangesAsync())
         {
             return;
         }

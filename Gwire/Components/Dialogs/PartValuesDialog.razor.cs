@@ -1,44 +1,28 @@
-using Gwire.Models;
 using Gwire.Models.Base;
-using Gwire.UndoRedo.Actions;
 
 namespace Gwire.Components.Dialogs;
 
 /// <summary>
-/// Edits the values of a scheme part's pairs (resistance, capacitance, …) on drafts; Save applies all of them as one
-/// undoable <see cref="ChangePairValuesAction"/>, Cancel changes nothing.
+/// Edits the values of pairs (resistance, capacitance, …) and returns the pairs. It changes them while typing, so it gets
+/// copies, not the pairs of a part.
 /// </summary>
 public partial class PartValuesDialog
 {
-    protected override string ModulePath => "./js/confirmation-modal.js";
+    public IReadOnlyList<ConnectionPair> Pairs { get; set; } = [];
 
-    private ConnectionPair[] drafts = [];
     private bool changed;
-
-    protected override void ResetDraft(CircuitPart? part)
-    {
-        drafts = part?.ConnectionPairs.Select(pair => pair.CopyWithSamePoints()).ToArray() ?? [];
-        changed = false;
-    }
 
     private static string GetTitle(ConnectionPair pair) =>
         string.IsNullOrWhiteSpace(pair.Name) ? pair.TypeName : $"{pair.TypeName} · {pair.Name}";
 
-    private void ChangeDraft(Action change)
+    private void ChangePair(Action change)
     {
         change();
         changed = true;
     }
 
-    protected override Task<bool> SaveDraftAsync(CircuitPart part)
-    {
-        if (changed)
-        {
-            // The dialog itself keeps the history frozen while open, so ExecuteAction would refuse.
-            var action = new ChangePairValuesAction(part, part.ConnectionPairs.Zip(drafts).ToArray());
-            action.Redo();
-            Context.History.addRedoAction(action);
-        }
-        return Task.FromResult(true);
-    }
+    /// <summary>
+    /// Returns the pairs; without a change it is a cancel, so nothing gets recorded in the history.
+    /// </summary>
+    private Task SaveAsync() => changed ? CloseAsync(Pairs) : CancelAsync();
 }

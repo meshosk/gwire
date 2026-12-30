@@ -1,16 +1,26 @@
 namespace Gwire.Components.Dialogs.SearchDialog;
 
 /// <summary>
-/// Common settings used by the dialog independently of the item type.
-/// Reuse the same options and dialog instance across openings.
+/// What <see cref="SearchDialog{T}"/> searches and how.
 /// </summary>
-public abstract class SearchOptions
+/// <param name="relevanceFunc">Relevance of an item for the searched tags and text terms; 0 hides it.</param>
+/// <param name="textFunc">Text shown for an item.</param>
+public class SearchOptions<T>(Func<T, IEnumerable<string>, IEnumerable<string>, int> relevanceFunc, Func<T, string> textFunc)
 {
     public string Title { get; init; } = "Search";
+    public IReadOnlyList<T> Items { get; init; } = [];
     public IReadOnlyList<string> AvailableTags { get; init; } = [];
 
-    public abstract IReadOnlyList<SearchItem> TextItems { get; }
+    /// <summary>
+    /// Whether an item is saved locally; otherwise it is in the online catalog. Null hides the sources in the dialog.
+    /// </summary>
+    public Func<T, bool>? IsLocalFunc { get; init; }
 
-    internal abstract void Select(SearchItem item);
-    internal abstract void Cancel();
+    /// <summary>
+    /// Asks the user and deletes a local item; returns whether it was deleted. Null hides the delete buttons.
+    /// </summary>
+    public Func<T, Task<bool>>? DeleteFunc { get; init; }
+
+    public Func<T, IEnumerable<string>, IEnumerable<string>, int> RelevanceFunc { get; } = relevanceFunc;
+    public Func<T, string> TextFunc { get; } = textFunc;
 }

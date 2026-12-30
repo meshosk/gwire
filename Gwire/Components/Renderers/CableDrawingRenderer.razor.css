@@ -1,0 +1,15 @@
+.drawn-cable {
+    fill: none;
+    stroke-linecap: round;
+    stroke-width: 4;
+}
+
+.drawn-cable-end {
+    fill: #1677d2;
+    stroke: #fff;
+    stroke-width: 3;
+}
+
+.drawn-cable-target {
+    fill: #ffc107;
+}

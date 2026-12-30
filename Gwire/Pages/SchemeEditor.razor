@@ -1,7 +1,6 @@
 ﻿@page "/scheme-editor"
 
 @using Gwire.Models
-@using Gwire.Components.Dialogs.SearchDialog
 @using Microsoft.AspNetCore.Components.Sections
 
 <PageTitle>GWire - Guitar wiring diagram editor</PageTitle>
@@ -20,7 +19,7 @@
                 <SchemeDetailsPanel />
             }
 
-            <div class="scheme-editor-canvas-container">
+            <div class="scheme-editor-canvas-container @(State.CableModeEnabled ? "cable-mode" : null)">
                 <svg class="scheme-editor-canvas"
                      role="img"
                      aria-label="Circuit scheme editor"
@@ -39,9 +38,10 @@
                                 <CircuitPartRenderer @key="part" CircuitPart="part"
                                     OnDelete="() => DeletePart(part)"
                                     OnDuplicate="() => DuplicatePart(part)"
-                                    OnEditText="value => editedTextPart = value"
-                                    OnEditValues="value => editedValuesPart = value"
-                                    OnSaveLocally="value => savedPart = value"
+                                    OnEditText="EditTextAsync"
+                                    OnEditValues="EditValuesAsync"
+                                    OnRotate="RotatePartAsync"
+                                    OnSaveLocally="SavePartLocallyAsync"
                                                      @bind-IsSelected:get="ReferenceEquals(part, State.SelectedPart)"
                                                      @bind-IsSelected:set="value => SetPartSelection(part, value)" />
                             }
@@ -67,6 +67,11 @@
                     {
                         <CableNumbersRenderer />
                     }
+                    @if (State.SelectedPart is CircuitPart selectedPart && !State.CableModeEnabled)
+                    {
+                        <PartRotationHandle @key="selectedPart" Part="selectedPart" />
+                    }
+                    <CableDrawingRenderer />
                     <SectionOutlet SectionName="svg-context-menu" />
                 </svg>
             </div>
@@ -74,20 +79,14 @@
     </div>
 
     <SvgContextMenu Target="#scheme-editor-background">
-        <SvgContextMenuItem OnClick="position => editorContext.SearchPartsAsync(position)" Disabled="@(editorContext.History.IsFrozen || GwireParts.Parts.Count == 0 || editorContext.PartSearchIsShown)">
+        <SvgContextMenuItem OnClick="position => editorContext.SearchPartsAsync(position)" Disabled="@(editorContext.History.IsFrozen || GwireParts.Parts.Count == 0)">
             Add part
         </SvgContextMenuItem>
         <SvgContextMenuItem OnClick="position => editorContext.AddCable(position)" Disabled="@editorContext.History.IsFrozen">
             Add cable
         </SvgContextMenuItem>
-        <SvgContextMenuItem OnClick="editorContext.ToggleSourceGroundPair" Disabled="@editorContext.History.IsFrozen">
+        <SvgContextMenuItem OnClick="ToggleSourceGroundPairAsync" Disabled="@editorContext.History.IsFrozen">
             @(State.ShowSourceGroundPair ? "Hide measurement pair" : "Show measurement pair")
         </SvgContextMenuItem>
     </SvgContextMenu>
-
-    <PartTextDialog @bind-Part="editedTextPart" />
-    <PartValuesDialog @bind-Part="editedValuesPart" />
-    <SavePartDialog @bind-Part="savedPart" />
-
-    <SearchDialog Options="editorContext.PartSearchOptions" @bind-Visible="editorContext.PartSearchIsShown" />
 </CascadingValue>

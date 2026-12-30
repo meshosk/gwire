@@ -52,12 +52,12 @@ public class AiBridgeService
     /// Creates the command classes and gives them the services they work on.
     /// </summary>
     public AiBridgeService(EditorStateService editorState, UndoRedoService undoRedo, GwirePartsService parts,
-        ConfirmationService confirmation, ILogger<AiBridgeService> logger)
+        ConfirmationService confirmation, DialogService dialogs, ILogger<AiBridgeService> logger)
     {
         this.logger = logger;
         commonCommands = new CommonCommands(parts);
-        partCommands = new PartCommands(editorState, parts);
-        schemeCommands = new SchemeCommands(editorState, undoRedo, parts, confirmation);
+        partCommands = new PartCommands(parts);
+        schemeCommands = new SchemeCommands(editorState, undoRedo, parts, confirmation, dialogs);
         schemeCommands.SchemeReplaced += () => CommandExecuted?.Invoke();
         // A tool name registered twice throws here.
         commands = new AiCommandsBase[] { commonCommands, partCommands, schemeCommands }

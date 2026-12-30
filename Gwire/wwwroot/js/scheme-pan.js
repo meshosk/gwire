@@ -7,10 +7,12 @@ window.gwire = window.gwire || {};
         static maxZoom = 2;
         /** Wheel zoom is reported to .NET only after the wheel has been still this long (ms). */
         static wheelReportDelay = 150;
+        /** Holding any of these keys temporarily inverts the pan mode. */
+        static panKeys = ["Space", "ShiftLeft", "ShiftRight"];
 
         zoom = 1;
         panEnabled = false;
-        spaceHeld = false;
+        panKeyHeld = false;
         pointerId = null;
         lastX = 0;
         lastY = 0;
@@ -41,7 +43,7 @@ window.gwire = window.gwire || {};
             this.toggle.addEventListener("click", this.toggleMode, options);
             window.addEventListener("keydown", this.handleKeyDown, options);
             window.addEventListener("keyup", this.handleKeyUp, options);
-            window.addEventListener("blur", this.releaseSpace, options);
+            window.addEventListener("blur", this.releasePanKey, options);
             this.svg.addEventListener("pointerdown", this.startPan, captureOptions);
             this.svg.addEventListener("pointermove", this.movePan, captureOptions);
             this.svg.addEventListener("pointerup", this.endPan, captureOptions);
@@ -67,16 +69,16 @@ window.gwire = window.gwire || {};
 
         // Arrow-function handlers retain this instance when called by DOM events.
         toggleMode = () => {
-            if (!this.spaceHeld) {
+            if (!this.panKeyHeld) {
                 this.panEnabled = !this.panEnabled;
                 this.saveViewport();
                 this.updateMode();
             }
         };
 
-        /** Space temporarily inverts the mode chosen with the toolbar button. */
+        /** A held pan key temporarily inverts the mode chosen with the toolbar button. */
         isPanMode() {
-            return this.panEnabled !== this.spaceHeld;
+            return this.panEnabled !== this.panKeyHeld;
         }
 
         updateMode() {
@@ -84,16 +86,16 @@ window.gwire = window.gwire || {};
             this.svg.classList.toggle("pan-ready", panning);
             this.svg.classList.toggle("panning", panning && this.pointerId !== null);
             this.toggle.classList.toggle("active", panning);
-            this.toggle.disabled = this.spaceHeld;
+            this.toggle.disabled = this.panKeyHeld;
             this.toggle.setAttribute("aria-pressed", String(panning));
-            this.toggle.title = panning ? "Pan mode (hold Space to edit)" : "Edit mode (hold Space to pan)";
+            this.toggle.title = panning ? "Stop panning (hold Shift or Space to edit)" : "Pan (or hold Shift or Space)";
             this.icon.classList.toggle("fa-computer-mouse", !panning);
             this.icon.classList.toggle("fa-up-down-left-right", panning);
         }
 
         handleKeyDown = (event) => {
             // Leave text input, modified shortcuts, and unrelated controls to their own handlers.
-            if (event.code !== "Space" || event.ctrlKey || event.metaKey || event.altKey ||
+            if (!SchemePan.panKeys.includes(event.code) || event.ctrlKey || event.metaKey || event.altKey ||
                 event.target.closest("input, textarea, select, [contenteditable]") ||
                 (event.target.closest("button, a") && event.target.closest("#scheme-pan-toggle") !== this.toggle &&
                  !this.svg.matches(":hover"))) {
@@ -102,19 +104,19 @@ window.gwire = window.gwire || {};
             if (this.editor.contains(document.activeElement) || this.svg.matches(":hover")) {
                 event.preventDefault();
             }
-            this.spaceHeld = true;
+            this.panKeyHeld = true;
             this.updateMode();
         };
 
         handleKeyUp = (event) => {
-            if (event.code === "Space") {
-                this.releaseSpace();
+            if (SchemePan.panKeys.includes(event.code)) {
+                this.releasePanKey();
             }
         };
 
         // Also reset on window blur, since the corresponding keyup may happen elsewhere.
-        releaseSpace = () => {
-            this.spaceHeld = false;
+        releasePanKey = () => {
+            this.panKeyHeld = false;
             this.updateMode();
         };
 
@@ -173,6 +175,14 @@ window.gwire = window.gwire || {};
             }
             this.saveViewport();
         };
+
+        /** Center of the visible part of the canvas in scheme units. */
+        getCenter() {
+            return {
+                x: this.x + this.svg.clientWidth / this.zoom / 2,
+                y: this.y + this.svg.clientHeight / this.zoom / 2
+            };
+        }
 
         clampZoom(zoom) {
             return Math.min(SchemePan.maxZoom, Math.max(SchemePan.minZoom, zoom));
@@ -260,7 +270,7 @@ window.gwire = window.gwire || {};
                 this.updateView();
                 this.saveViewport();
             }
-            // Track movement while Space switches modes to avoid a jump when panning resumes.
+            // Track movement while a pan key switches modes to avoid a jump when panning resumes.
             this.lastX = event.clientX;
             this.lastY = event.clientY;
             event.preventDefault();
@@ -302,7 +312,7 @@ window.gwire = window.gwire || {};
             if (this.pointerId !== null && this.svg.hasPointerCapture(this.pointerId)) {
                 this.svg.releasePointerCapture(this.pointerId);
             }
-            this.releaseSpace();
+            this.releasePanKey();
         }
     }
 
@@ -316,6 +326,8 @@ window.gwire = window.gwire || {};
     };
 
     window.gwire.fitSchemeContent = (editor) => editor?.gwireSchemePan?.fitContent();
+
+    window.gwire.getSchemeCenter = (editor) => editor.gwireSchemePan.getCenter();
 
     window.gwire.disableSchemePan = (editor) => {
         if (!editor) {

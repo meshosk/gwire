@@ -1,22 +1,23 @@
 @using Gwire.Models
+@inherits DialogBase<ConfirmationResult>
 
 <div @ref="modalElement" class="modal fade" tabindex="-1" aria-labelledby="confirmation-modal-title" aria-describedby="confirmation-modal-text">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title" id="confirmation-modal-title">@request?.Title</h5>
-                <button type="button" class="btn-close" aria-label="Close" @onclick="() => RespondAsync(ConfirmationResult.NO)" disabled="@responding"></button>
+                <h5 class="modal-title" id="confirmation-modal-title">@Title</h5>
+                <button type="button" class="btn-close" aria-label="Close" @onclick="CancelAsync" disabled="@responding"></button>
             </div>
-            <div class="modal-body" id="confirmation-modal-text">@request?.Text</div>
+            <div class="modal-body" id="confirmation-modal-text">@Text</div>
             <div class="modal-footer">
-                @if (request is { IsNotice: true })
+                @if (IsNotice)
                 {
-                    <button type="button" class="btn btn-primary" @onclick="() => RespondAsync(ConfirmationResult.YES)" disabled="@responding">OK</button>
+                    <button type="button" class="btn btn-primary" @onclick="() => AnswerAsync(ConfirmationResult.YES)" disabled="@responding">OK</button>
                 }
                 else
                 {
-                    <button type="button" class="btn btn-secondary" @onclick="() => RespondAsync(ConfirmationResult.NO)" disabled="@responding">No</button>
-                    <button type="button" class="btn btn-primary" @onclick="() => RespondAsync(ConfirmationResult.YES)" disabled="@responding">Yes</button>
+                    <button type="button" class="btn btn-secondary" @onclick="() => AnswerAsync(ConfirmationResult.NO)" disabled="@responding">No</button>
+                    <button type="button" class="btn btn-primary" @onclick="() => AnswerAsync(ConfirmationResult.YES)" disabled="@responding">Yes</button>
                 }
             </div>
         </div>

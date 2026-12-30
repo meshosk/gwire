@@ -69,6 +69,12 @@ public partial class CircuitPartRenderer : ComponentBase, IDisposable
     public EventCallback<CircuitPart> OnEditValues { get; set; }
 
     /// <summary>
+    /// Raised by "Rotate…"; without a handler the item is not shown.
+    /// </summary>
+    [Parameter]
+    public EventCallback<CircuitPart> OnRotate { get; set; }
+
+    /// <summary>
     /// Raised by "Save part locally…"; without a handler the item is not shown.
     /// </summary>
     [Parameter]
@@ -86,7 +92,8 @@ public partial class CircuitPartRenderer : ComponentBase, IDisposable
     /// </summary>
     protected virtual Point PartPosition => CircuitPart.SchemePosition;
 
-    private string PartTransform => FormattableString.Invariant($"translate({PartPosition.X} {PartPosition.Y})");
+    private string PartTransform => FormattableString.Invariant(
+        $"translate({PartPosition.X} {PartPosition.Y}) rotate({CircuitPart.SchemeRotation} {CircuitPart.SvgLocalPosition.X + CircuitPart.Width / 2f} {CircuitPart.SvgLocalPosition.Y + CircuitPart.Height / 2f})");
 
     /// <summary>
     /// The SVG artwork as a data URL, encoded again only when <see cref="CircuitPart.SvgMarkup"/> changes, not on every render.
@@ -179,6 +186,12 @@ public partial class CircuitPartRenderer : ComponentBase, IDisposable
     }
 
     private void HandleChanged() => StateHasChanged();
+
+    /// <summary>
+    /// Keeps a text at the local position horizontal when the part is rotated.
+    /// </summary>
+    private string GetTextTransform(Point position) =>
+        FormattableString.Invariant($"rotate({-CircuitPart.SchemeRotation} {position.X} {position.Y})");
 
     /// <summary>
     /// Switches the state group to the state as one undoable action.

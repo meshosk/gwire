@@ -79,6 +79,8 @@ need, so they are not registered.
   command fails, so the AI cannot answer the user's own dialog.
 - Scheme elements are addressed by their index in `Circuit.Parts`, because a scheme can have several
   copies of a catalog part. Pins by label, or `#index` when the label is empty or not unique.
+- `add_part` and `move_part` take an optional `rotation` (degrees, absolute); `move_part` records it as its own history entry.
+  `get_scheme` returns `rotation` only for rotated parts, and `replace_part` keeps it.
 - Catalog parts are addressed by `catalogIndex` (position in `GwirePartsService.Parts`, like the Add
   part dialog picks the object).
 - `create_part` builds a `CircuitPart` from `AiPartDefinition` (unique non-empty pin labels, a pin in at

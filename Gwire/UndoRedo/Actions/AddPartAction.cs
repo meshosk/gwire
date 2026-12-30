@@ -9,6 +9,11 @@ namespace Gwire.UndoRedo.Actions;
 /// </summary>
 public sealed class AddPartAction : IUndoableAction
 {
+    /// <summary>
+    /// Length of a new cable in scheme units.
+    /// </summary>
+    public const float NewCableLength = 200;
+
     private readonly RemovePartAction removal;
 
     /// <summary>
@@ -20,10 +25,9 @@ public sealed class AddPartAction : IUndoableAction
     }
 
     /// <summary>
-    /// Creates the action for a new horizontal cable, 200 units long. It is centered on the position; without one it goes to a
-    /// default place, lower for every next cable.
+    /// Creates the action for a new horizontal cable, <see cref="NewCableLength"/> long and centered on the position.
     /// </summary>
-    public static AddPartAction CreateCable(Circuit circuit, SchemeEditorState editor, Point? position = null)
+    public static AddPartAction CreateCable(Circuit circuit, SchemeEditorState editor, Point position)
     {
         var cableNumber = circuit.Parts.OfType<CablePart>().Count() + 1;
         var cable = new CablePart
@@ -31,37 +35,23 @@ public sealed class AddPartAction : IUndoableAction
             Name = $"Cable {cableNumber}"
         };
 
-        if (position is { } center)
-        {
-            cable.Points[0].LocalPosition = new Point(center.X - 100, center.Y);
-            cable.Points[1].LocalPosition = new Point(center.X + 100, center.Y);
-        }
-        else
-        {
-            cable.Points[0].LocalPosition = new Point(300, 300 + (cableNumber - 1) * 40);
-            cable.Points[1].LocalPosition = new Point(500, 300 + (cableNumber - 1) * 40);
-        }
+        cable.Points[0].LocalPosition = new Point(position.X - NewCableLength / 2, position.Y);
+        cable.Points[1].LocalPosition = new Point(position.X + NewCableLength / 2, position.Y);
         return new AddPartAction(circuit, editor, cable);
     }
 
     /// <summary>
     /// Creates the action for a copy of the selected part in its default states and with the next coil colors. The copy is
-    /// centered on the position; without one it goes to a default place, shifted for every next part.
+    /// centered on the position and rotated to the angle in degrees.
     /// </summary>
-    public static AddPartAction CreatePart(Circuit circuit, SchemeEditorState editor, CircuitPart selectedPart, Point? position = null)
+    public static AddPartAction CreatePart(Circuit circuit, SchemeEditorState editor, CircuitPart selectedPart, Point position,
+        int rotation = 0)
     {
         var part = selectedPart.Clone();
         part.ResetStates();
         AssignCoilColors(circuit, part);
-        if (position is { } center)
-        {
-            part.SchemePosition = part.GetPositionForCenter(center);
-        }
-        else
-        {
-            var partNumber = circuit.Parts.OfType<CircuitPart>().Count();
-            part.SchemePosition = new Point(150 + partNumber * 25, 150 + partNumber * 25);
-        }
+        part.SchemePosition = part.GetPositionForCenter(position);
+        part.RotateTo(rotation);
         return new AddPartAction(circuit, editor, part);
     }
 

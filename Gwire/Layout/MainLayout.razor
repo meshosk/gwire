@@ -1,7 +1,7 @@
 ﻿@inherits LayoutComponentBase
 @using Microsoft.AspNetCore.Components.Sections
 
-<div class="app-shell" inert="@(showRepositoryLoading ? string.Empty : null)">
+<div class="app-shell" inert="@(isLoadingRepository ? string.Empty : null)">
     <header class="app-toolbar border-bottom bg-body-tertiary px-2 py-2" aria-label="Main toolbar">
         <nav class="border-end pe-2" aria-label="Editors">
             <NavLink href="?page=scheme-editor" class="btn btn-sm btn-outline-secondary" title="Scheme editor" aria-label="Scheme editor">
@@ -19,7 +19,7 @@
     <main class="workspace">
         @if (canUseApp)
         {
-            <CascadingValue Name="ReloadRepository" Value="@EventCallback.Factory.Create(this, ReloadRepository)">
+            <CascadingValue Name="ReloadRepository" Value="@EventCallback.Factory.Create(this, LoadRepositoryAsync)">
                 @Body
             </CascadingValue>
         }
@@ -27,9 +27,5 @@
 </div>
 
 <MessageToasts />
-<ConfirmationDialog />
-
-@if (showRepositoryLoading)
-{
-    <RepositoryLoadingDialog Error="@repositoryError" LoadRequested="LoadRepositoryAsync" ContinueRequested="ContinueWithoutRepository" />
-}
+<DialogHost />
+<LoadingNotice Visible="isLoadingRepository" Title="Loading repository data…" Text="Please wait while parts, tags, and the scheme catalog are being loaded." />

@@ -45,6 +45,11 @@ public partial class ConnectionPointRenderer : IDisposable
 
     private string PointClass => $"connection-point{(Point.IsHighlighted ? " connection-highlight" : "")}{(IsSelected ? " cable-selected" : "")}";
 
+    /// <summary>
+    /// Shown as the tooltip: the label of the part point, for a cable end the label of the part point it is connected to.
+    /// </summary>
+    private string? Label => (Point.Owner is CircuitPart ? Point : Point.ConnectionPoints.FirstOrDefault(connected => connected.Owner is CircuitPart))?.Label;
+
     private ElementReference element;
 
     /// <summary>
@@ -225,25 +230,7 @@ public partial class ConnectionPointRenderer : IDisposable
     /// </summary>
     private void UpdateConnectionTarget()
     {
-        ConnectionPoint? target = null;
-        var closestDistanceSquared = 20f * 20f;
-        foreach (var part in Context.State.Circuit.Parts.OfType<CircuitPart>())
-        {
-            foreach (var candidate in part.Points)
-            {
-                var position = candidate.GetSchemePosition();
-                var deltaX = Point.LocalPosition.X - position.X;
-                var deltaY = Point.LocalPosition.Y - position.Y;
-                var distanceSquared = deltaX * deltaX + deltaY * deltaY;
-                if (distanceSquared <= closestDistanceSquared &&
-                    (target is null || distanceSquared < closestDistanceSquared || ReferenceEquals(candidate, originalConnection)))
-                {
-                    closestDistanceSquared = distanceSquared;
-                    target = candidate;
-                }
-            }
-        }
-
+        var target = Context.FindNearestPartPoint(Point.LocalPosition, originalConnection);
         if (!ReferenceEquals(connectionTarget, target))
         {
             connectionTarget?.IsHighlighted = false;

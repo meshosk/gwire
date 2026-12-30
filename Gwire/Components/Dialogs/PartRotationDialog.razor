@@ -1,0 +1,23 @@
+@inherits DialogBase<int>
+
+<div @ref="modalElement" class="modal fade" tabindex="-1" aria-labelledby="part-rotation-modal-title">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+        <form class="modal-content" @onsubmit="() => CloseAsync(Rotation)" @onsubmit:preventDefault="true">
+            <div class="modal-header">
+                <h5 class="modal-title" id="part-rotation-modal-title">Rotate</h5>
+                <button type="button" class="btn-close" aria-label="Close" @onclick="CancelAsync" disabled="@responding"></button>
+            </div>
+            <div class="modal-body">
+                <label class="form-label" for="part-rotation-value">Angle</label>
+                <div class="input-group">
+                    <input id="part-rotation-value" class="form-control" type="number" step="1" @bind="Rotation" disabled="@responding" />
+                    <span class="input-group-text">°</span>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" @onclick="CancelAsync" disabled="@responding">Cancel</button>
+                <button type="submit" class="btn btn-primary" disabled="@responding">OK</button>
+            </div>
+        </form>
+    </div>
+</div>

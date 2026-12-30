@@ -17,7 +17,7 @@ public class SchemeTools(GwireAppConnection app)
     private const string SignalNote = " The levels are illustrative (how Gwire visualizes tone), not an electrical simulation.";
 
     [McpServerTool(Name = "get_scheme", ReadOnly = true),
-     Description("Returns the scheme currently open in the app's scheme editor, as it is at the moment of the call (including unsaved changes), as a JSON object: name, description, tags, parts (index, name, center, value, state groups with the active state, potentiometer positions, pins and what is connected to them) and cables (index, name, color, number of bends, what each end is connected to). It does not read a saved file or the catalog.")]
+     Description("Returns the scheme currently open in the app's scheme editor, as it is at the moment of the call (including unsaved changes), as a JSON object: name, description, tags, parts (index, name, center, rotation in degrees when it is not 0, value, state groups with the active state, potentiometer positions, pins and what is connected to them) and cables (index, name, color, number of bends, what each end is connected to). It does not read a saved file or the catalog.")]
     public Task<string> GetScheme(CancellationToken cancellationToken) =>
         app.CallAsync("get_scheme", new { }, cancellationToken);
 
@@ -78,16 +78,18 @@ public class SchemeTools(GwireAppConnection app)
         [Description(CommonTools.CatalogIndex)] int catalogIndex,
         [Description("X of the part center.")] float x,
         [Description("Y of the part center.")] float y,
-        CancellationToken cancellationToken) =>
-        app.CallAsync("add_part", new { catalogIndex, x, y }, cancellationToken);
+        [Description("Clockwise rotation around the center in whole degrees. Default 0.")] int? rotation = null,
+        CancellationToken cancellationToken = default) =>
+        app.CallAsync("add_part", new { catalogIndex, x, y, rotation }, cancellationToken);
 
-    [McpServerTool(Name = "move_part"), Description("Moves a part so its center is at x, y. Connected cable ends follow.")]
+    [McpServerTool(Name = "move_part"), Description("Moves a part so its center is at x, y, and optionally rotates it around the center. Connected cable ends follow.")]
     public Task<string> MovePart(
         [Description(ElementIndex)] int index,
         [Description("X of the part center.")] float x,
         [Description("Y of the part center.")] float y,
-        CancellationToken cancellationToken) =>
-        app.CallAsync("move_part", new { index, x, y }, cancellationToken);
+        [Description("The new clockwise rotation in whole degrees (absolute, not added to the current one). Omit to keep it.")] int? rotation = null,
+        CancellationToken cancellationToken = default) =>
+        app.CallAsync("move_part", new { index, x, y, rotation }, cancellationToken);
 
     [McpServerTool(Name = "remove_element"),
      Description("Removes a part or a cable from the scheme currently open in the scheme editor; cables attached to a removed part stay with loose ends.")]
@@ -119,7 +121,7 @@ public class SchemeTools(GwireAppConnection app)
         app.CallAsync("connect", new { fromIndex, fromPin, toIndex, toPin, color }, cancellationToken);
 
     [McpServerTool(Name = "replace_part"),
-     Description("Replaces a part of the scheme with a copy of a catalog part (for example its current version) at the same element index and center, as one undo step. The new part keeps the scheme's value text, the values of elements with the same type and name, the positions of potentiometers with the same name, and the active states whose group and state labels it also has. All cables of the old part are disconnected and their ends stay where they were. Returns disconnected (which old pin each cable end, as cable index and end start or end, or another part's pin was on), oldStates, keptStates, and the new part's pins. Then reconnect each cable end with attach_cable.")]
+     Description("Replaces a part of the scheme with a copy of a catalog part (for example its current version) at the same element index, center, and rotation, as one undo step. The new part keeps the scheme's value text, the values of elements with the same type and name, the positions of potentiometers with the same name, and the active states whose group and state labels it also has. All cables of the old part are disconnected and their ends stay where they were. Returns disconnected (which old pin each cable end, as cable index and end start or end, or another part's pin was on), oldStates, keptStates, and the new part's pins. Then reconnect each cable end with attach_cable.")]
     public Task<string> ReplacePart(
         [Description(ElementIndex)] int index,
         [Description(CommonTools.CatalogIndex)] int catalogIndex,

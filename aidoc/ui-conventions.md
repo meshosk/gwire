@@ -38,13 +38,23 @@ are in [AGENTS.md](../AGENTS.md) and win where they overlap. Related:
 
 ## Dialogs, messages, and search
 
+- Dialog: `var result = await DialogService.OpenAsync<PartRotationDialog, int>(dialog => dialog.Rotation = …)`,
+  then check `result.WasCanceled` (Cancel, Esc, a click next to it, leaving the page; `Value` is then the default of its type).
+  A dialog implements `IDialog<TResult>` by inheriting `DialogBase<TResult>`, gets its input in plain properties (not
+  `[Parameter]`) that the lambda sets before it is shown, and calls `CloseAsync(value)` or `CancelAsync()`. It only
+  returns values: changing the model, saving, and freezing the history belong to the code that waits for the result.
+- Waiting for something: `<LoadingNotice Visible="…" Title="…" Text="…" />`. It has no buttons and returns nothing, so it is not a dialog.
+- A button that opens a dialog directly checks `DialogService.IsOpen`, so a double click does not open it twice. Properties of a
+  dialog need a default, because it renders once before the lambda sets them.
 - Toast: `MessageService.Show(title, text, MessageType.…)`.
-- Confirm: `await ConfirmationService.ShowAsync(title, text) == ConfirmationResult.YES`.
+- Confirm: `(await ConfirmationService.ShowAsync(title, text)).Value == ConfirmationResult.YES`; a cancel has the value `NO`.
 - Notice with only OK: `await ConfirmationService.ShowNoticeAsync(title, text)`.
-- Pick from a list: `SearchOptions<T>(relevance, text)` created once in `OnInitialized` and reused (the dialog
-  does not keep the last search, every opening starts empty); parts and schemes: `GwireParts.CreatePartSearchOptions(title)` /
-  `CreateSchemeSearchOptions()`,
-  `<SearchDialog Options="…" @bind-Visible="…" />`, then `await options.Result` (null on cancel).
+- Pick from a list: `DialogService.OpenAsync<SearchDialog<GwirePartInfo>, GwirePartInfo>(dialog => dialog.Options = …)`; every
+  opening starts empty. Options for parts and schemes: `GwireParts.CreatePartSearchOptions(title)` / `CreateSchemeSearchOptions()`,
+  for other lists `new SearchOptions<T>(relevance, text)`. `IsLocalFunc` adds the All / Online / Local switch and the source
+  badges, `DeleteFunc` a trash button for local items; the dialog only calls it and refreshes the list.
+- A dialog can open over another one (a confirmation over the search); `confirmation-modal.js` moves the focus to the upper one
+  and darkens the lower one.
 - SVG context menu: `<SvgContextMenu Target="#selector">` with `SvgContextMenuItem` and
   `SvgContextSubmenu`, rendered through the `svg-context-menu` section in the canvas.
 - Tags: `<TagPicker @bind-TargetCollection="…" AllTagsCollection="GwireParts.Tags" />`. It reports
