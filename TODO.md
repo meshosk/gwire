@@ -5,3 +5,4 @@
 3. Make 3D view
 4. Add settings to load custom repo
 5. Add possibility do add breaks in text
+6. Change parts and UI ai-sloppy graphic to human-made
