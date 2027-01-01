@@ -68,7 +68,7 @@
         {
             var textPosition = ValuePositionOf(null);
             <svg:text x="@textPosition.X" y="@textPosition.Y" text-anchor="middle" dominant-baseline="central" class="part-value value-label"
-                      @onpointerdown="eventArgs => StartValueDrag(null, eventArgs)" @onpointerdown:stopPropagation="true">@Context.Model.EditedPart.CustomTextValue</svg:text>
+                      @onpointerdown="eventArgs => StartValueDrag(null, eventArgs)" @onpointerdown:stopPropagation="true"><TextLines Text="@Context.Model.EditedPart.CustomTextValue" Position="textPosition" /></svg:text>
         }
 
         @foreach (var pair in Context.Model.EditedPart.ConnectionPairs.Where(pair => pair.ShowValue))

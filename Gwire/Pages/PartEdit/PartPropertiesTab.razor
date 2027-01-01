@@ -19,8 +19,8 @@
 {
     <div class="mb-3">
         <label class="form-label" for="part-value">Example value</label>
-        <input id="part-value" class="form-control" @bind:get="Part.CustomTextValue"
-               @bind:set="value => Context.ChangeModel(editor => editor.EditedPart.CustomTextValue = value ?? string.Empty)" />
+        <textarea id="part-value" class="form-control" rows="2" @bind:get="Part.CustomTextValue"
+                  @bind:set="value => Context.ChangeModel(editor => editor.EditedPart.CustomTextValue = value ?? string.Empty)"></textarea>
     </div>
 }
 <div class="row g-2 mb-3">

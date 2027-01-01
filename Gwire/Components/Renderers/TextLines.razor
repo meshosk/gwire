@@ -1,0 +1,6 @@
+@using Gwire.Extensions
+
+@foreach (var (index, line) in Lines.WithIndex())
+{
+    <tspan x="@Position.X" y="@(Position.Y + (index - (Lines.Length - 1) / 2f) * LineHeight)">@line</tspan>
+}

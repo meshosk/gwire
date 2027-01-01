@@ -9,7 +9,7 @@ class PartTextModal extends ConfirmationModal {
     }
 
     selectInput = () => {
-        const input = this.element.querySelector("input");
+        const input = this.element.querySelector("input, textarea");
         input.focus({ preventScroll: true });
         input.select();
     };

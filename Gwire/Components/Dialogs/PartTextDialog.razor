@@ -9,7 +9,19 @@
             </div>
             <div class="modal-body">
                 <label class="form-label" for="part-text-value">Text</label>
-                <input id="part-text-value" class="form-control" @bind="Text" @bind:event="oninput" disabled="@responding" />
+                @if (multiline)
+                {
+                    <textarea id="part-text-value" class="form-control" rows="3" @bind="Text" @bind:event="oninput" disabled="@responding"></textarea>
+                }
+                else
+                {
+                    <input id="part-text-value" class="form-control" @bind="Text" @bind:event="oninput" disabled="@responding" />
+                }
+                <div class="form-check mt-2">
+                    <input id="part-text-multiline" class="form-check-input" type="checkbox"
+                           @bind:get="multiline" @bind:set="SetMultiline" disabled="@responding" />
+                    <label class="form-check-label" for="part-text-multiline">Multiline</label>
+                </div>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" @onclick="CancelAsync" disabled="@responding">Cancel</button>
