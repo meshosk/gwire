@@ -8,51 +8,51 @@ namespace Gwire.Services.AiBridge.Models;
 /// so the MCP tool schema and the app read the same shape; it uses only System types.
 /// <c>PartCommands</c> maps it to a <c>CircuitPart</c>.
 /// </summary>
-[Description("A Gwire part (guitar wiring component). Coordinates are in part units with the origin in the top-left corner. Pins are referenced by their labels, which must be unique and not empty.")]
+[Description("A guitar wiring component. Coordinates start in the top-left corner of the part. Pins are referenced by their unique, non-empty labels.")]
 public class AiPartDefinition
 {
-    [Description("Part name, for example \"Mini toggle DPDT on-on\" or \"Strat single coil\".")]
+    [Description("Part name, for example \"Mini toggle DPDT on-on\".")]
     public string Name { get; set; } = string.Empty;
 
-    [Description("Description of the part: what it is, its type and values.")]
+    [Description("What the part is, its type and values.")]
     public string Description { get; set; } = string.Empty;
 
-    [Description("Tags of the part. Only tags returned by list_tags are allowed.")]
+    [Description("Part tags, only from list_tags.")]
     public List<string> Tags { get; set; } = [];
 
-    [Description("Width of the part area. Default 500.")]
+    [Description("Width of the part, default 500.")]
     public int Width { get; set; } = 500;
 
-    [Description("Height of the part area. Default 500.")]
+    [Description("Height of the part, default 500.")]
     public int Height { get; set; } = 500;
 
-    [Description("Connection points (lugs, terminals, wires) of the part.")]
+    [Description("Connection points of the part: lugs, terminals, wires.")]
     public List<AiPinDefinition> Pins { get; set; } = [];
 
-    [Description("Electrical elements between pins: coils, resistors, capacitors, outputs, and potentiometers. A pin can belong to at most one element.")]
+    [Description("Electrical elements between pins. A pin can belong to only one.")]
     public List<AiElementDefinition> Elements { get; set; } = [];
 
-    [Description("Independently switchable groups of states, for example the positions of a switch or of each pole of a push-pull pot. Leave empty for parts without switching.")]
+    [Description("Independently switched groups of states, for example the positions of a switch or a push-pull pot. Empty without switching.")]
     public List<AiStateGroupDefinition> StateGroups { get; set; } = [];
 
-    [Description("Optional artwork: a complete <svg> element with a viewBox, drawn over the part area. Prefer svgFile of create_part for an existing file. When generating, keep it compact (paths, few attributes, rounded numbers), mark every pin with a circle id=\"pin-<label>\" (opacity 0) at its solder point, and use the viewBox size as width and height so pin positions match.")]
+    [Description("Artwork: a complete <svg> with a viewBox. For an existing file use svgFile. Keep it compact, mark every pin with a circle id=\"pin-<label>\" (opacity 0) at its solder point, and use the viewBox size as width and height.")]
     public string? SvgMarkup { get; set; }
 
-    [Description("X offset of the artwork inside the part area.")]
+    [Description("X offset of the artwork.")]
     public float SvgX { get; set; }
 
-    [Description("Y offset of the artwork inside the part area.")]
+    [Description("Y offset of the artwork.")]
     public float SvgY { get; set; }
 
-    [Description("Rotation of the artwork in degrees.")]
+    [Description("Artwork rotation in degrees.")]
     public int SvgRotation { get; set; }
 
-    [Description("Optional value text shown on the part in the scheme, for example \"500k\" or \"22nF\".")]
+    [Description("Value text shown on the part, for example \"500k\".")]
     public string? CustomTextValue { get; set; }
 
-    [Description("X of the center of the value text. Default 120.")]
+    [Description("X of the value text center, default 120.")]
     public float ValueX { get; set; } = 120;
 
-    [Description("Y of the center of the value text. Default 80.")]
+    [Description("Y of the value text center, default 80.")]
     public float ValueY { get; set; } = 80;
 }

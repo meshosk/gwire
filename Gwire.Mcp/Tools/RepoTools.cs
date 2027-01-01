@@ -36,7 +36,7 @@ public partial class RepoTools(GwireAppConnection app, IConfiguration configurat
     };
 
     [McpServerTool(Name = "repo_save_part"),
-     Description("Saves a catalog part (loaded in the app) as a file in the parts directory of the repo (the local clone of the parts repository), named like build_indexes.py names the files (lowercase, spaces and commas become dashes). Returns the file path. An existing file is replaced only with overwrite.")]
+     Description("Saves a catalog part to the repo's parts directory; the file name is lowercase with dashes for spaces and commas. Returns the path.")]
     public async Task<string> SavePartToCatalog(
         [Description(CommonTools.CatalogIndex)] int catalogIndex,
         [Description("Replace the file when it already exists.")] bool overwrite,
@@ -44,17 +44,17 @@ public partial class RepoTools(GwireAppConnection app, IConfiguration configurat
         await SaveAsync(await app.CallAsync("export_part", new { catalogIndex }, cancellationToken), "parts", "part", overwrite, cancellationToken);
 
     [McpServerTool(Name = "repo_save_scheme"),
-     Description("Saves the scheme open in the scheme editor as a file in the schemes directory of the repo (the local clone of the parts repository), named like build_indexes.py names the files (lowercase, spaces and commas become dashes). Returns the file path. An existing file is replaced only with overwrite.")]
+     Description("Saves the open scheme to the repo's schemes directory; the file name is lowercase with dashes for spaces and commas. Returns the path.")]
     public async Task<string> SaveSchemeToCatalog(
         [Description("Replace the file when it already exists.")] bool overwrite,
         CancellationToken cancellationToken) =>
         await SaveAsync(await app.CallAsync("export_scheme", new { }, cancellationToken), "schemes", "scheme", overwrite, cancellationToken);
 
     [McpServerTool(Name = "repo_list_files", ReadOnly = true),
-     Description("Lists files of the repo (the local clone of the parts repository), only these kinds: parts (parts/*.part.json, for repo_load_part), schemes (schemes/*.scheme.json, for repo_load_scheme), and svgs (*.svg under source/ and its subdirectories, as paths relative to source/, usable as svgFile; named by category directory and description, for example svg/capacitors/brown-disc-capacitor.svg). Returns an object with one list per kind.")]
+     Description("Lists files of the repo (the local clone of the parts repository): parts (*.part.json), schemes (*.scheme.json), and svgs (relative to source/, usable as svgFile).")]
     public Dictionary<string, string[]> ListCatalogFiles(
-        [Description("Only this kind: parts, schemes, or svgs. Empty lists all three.")] string? kind,
-        [Description("Optional text the path must contain (lowercase comparison).")] string? filter)
+        [Description("Kind of files: parts, schemes, or svgs. Empty lists all.")] string? kind,
+        [Description("Text the path must contain, any case.")] string? filter)
     {
         var kinds = new Dictionary<string, Func<string[]>>
         {
@@ -72,29 +72,29 @@ public partial class RepoTools(GwireAppConnection app, IConfiguration configurat
     }
 
     [McpServerTool(Name = "repo_load_part"),
-     Description("Loads a part file from the parts directory of the repo (the local clone of the parts repository) into the catalog (the parts loaded in the app), like importing its JSON in the part editor and saving it locally; a local part with the same name is replaced only with overwrite. Returns the catalogIndex. Use it only for local changes not yet in the catalog; search_parts already covers the catalog.")]
+     Description("Loads a part file of the repo into the app and saves it locally. Only for changes not yet in the catalog; otherwise use search_parts. Returns the catalogIndex.")]
     public async Task<string> LoadPartFromCatalog(
-        [Description("File name in the parts directory, as repo_list_files returns it.")] string file,
-        [Description("Replace a local part with the same name.")] bool overwrite,
+        [Description("File from repo_list_files.")] string file,
+        [Description("Replace a local part with this name.")] bool overwrite,
         CancellationToken cancellationToken) =>
         await app.CallAsync("import_part", new { content = await ReadAsync("parts", file, cancellationToken), overwrite }, cancellationToken);
 
     [McpServerTool(Name = "repo_load_scheme", Destructive = true),
-     Description("Opens a scheme file from the schemes directory of the repo (the local clone of the parts repository) in the scheme editor, like importing its JSON. If the open scheme has unsaved changes, the app shows a confirmation and the scheme is replaced only after it is answered; see answer_confirmation. Use it for local changes not yet in the catalog.")]
+     Description("Opens a scheme file of the repo in the scheme editor, for changes not yet in the catalog. With unsaved changes the app asks first; reply with answer_confirmation.")]
     public async Task<string> LoadSchemeFromCatalog(
-        [Description("File name in the schemes directory, as repo_list_files returns it.")] string file,
+        [Description("File from repo_list_files.")] string file,
         CancellationToken cancellationToken) =>
         await app.CallAsync("import_scheme", new { content = await ReadAsync("schemes", file, cancellationToken) }, cancellationToken);
 
     [McpServerTool(Name = "repo_find_tags", ReadOnly = true),
-     Description("Returns the tags in tags.json of the repo (the local clone of the parts repository) that contain the text, or all tags without text; the search and the tags are lowercase. These are the repo tags; parts and schemes in the app accept only the catalog tags from list_tags, which include repo changes only after the repo is pushed and the app reloads the catalog.")]
+     Description("Returns the repo tags that contain the text. The app accepts only the tags of list_tags, which get repo changes after a push and a catalog reload.")]
     public async Task<string[]> FindInTags(
-        [Description("The text to find in the tags. Empty returns all tags.")] string? text,
+        [Description("Text to find in the tags. Empty returns all.")] string? text,
         CancellationToken cancellationToken) =>
         [.. (await ReadTagsAsync(cancellationToken)).Where(tag => tag.Contains((text ?? string.Empty).ToLowerInvariant(), StringComparison.Ordinal))];
 
     [McpServerTool(Name = "repo_add_tags"),
-     Description("Adds tags (lowercase) to tags.json of the repo (the local clone of the parts repository); existing tags are skipped. Returns the added tags. These are the repo tags; parts and schemes in the app accept only the catalog tags from list_tags, which include repo changes only after the repo is pushed and the app reloads the catalog.")]
+     Description("Adds tags to the repo, lowercase; existing ones are skipped. The app accepts them only after a push and a catalog reload. Returns the added tags.")]
     public async Task<string[]> AddCatalogTags(
         [Description("The tags to add.")] string[] tags,
         CancellationToken cancellationToken)
@@ -110,7 +110,7 @@ public partial class RepoTools(GwireAppConnection app, IConfiguration configurat
     }
 
     [McpServerTool(Name = "repo_remove_tags", Destructive = true),
-     Description("Removes tags from tags.json of the repo (the local clone of the parts repository). Fails, listing the files, when a part or scheme in the repo still uses one of them. Returns the removed tags.")]
+     Description("Removes tags from the repo. Fails with the list of files that still use them. Returns the removed tags.")]
     public async Task<string[]> RemoveCatalogTags(
         [Description("The tags to remove.")] string[] tags,
         CancellationToken cancellationToken)
@@ -144,10 +144,10 @@ public partial class RepoTools(GwireAppConnection app, IConfiguration configurat
     }
 
     [McpServerTool(Name = "repo_rename_tag", Destructive = true),
-     Description("Renames a tag (the new name lowercase) in tags.json and in every part, scheme, and schemes-index.json of the repo (the local clone of the parts repository); when the new tag exists already, the two merge. Returns the changed files.")]
+     Description("Renames a tag in the repo (lowercase), also in its parts, schemes, and schemes index; merges with an existing tag. Returns the changed files.")]
     public async Task<string[]> RenameCatalogTag(
         [Description("The current tag.")] string from,
-        [Description("The new tag.")] string to,
+        [Description("The new name of the tag.")] string to,
         CancellationToken cancellationToken)
     {
         to = to.Trim().ToLowerInvariant();
@@ -186,7 +186,7 @@ public partial class RepoTools(GwireAppConnection app, IConfiguration configurat
     }
 
     [McpServerTool(Name = "repo_rebuild_indexes", Destructive = true),
-     Description("Runs docker-manager/build_indexes.py of the repo (the local clone of the parts repository) once in Docker: renames the part and scheme files to lowercase (spaces and commas become dashes) and rewrites parts-index.json and schemes-index.json. Returns the script's output. Needs Docker.")]
+     Description("Rebuilds the parts and schemes indexes of the repo and renames their files to lowercase with dashes for spaces and commas. Needs Docker. Returns the output.")]
     public async Task<string> RebuildCatalogIndexes(CancellationToken cancellationToken)
     {
         var repo = FindRepo(configuration)!;

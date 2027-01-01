@@ -12,17 +12,17 @@ namespace Gwire.Mcp.Tools;
 [McpServerToolType]
 public class CommonTools(GwireAppConnection app)
 {
-    public const string CatalogIndex = "Index of the part in the catalog (the parts loaded in the app), as search_parts or create_part returns it.";
+    public const string CatalogIndex = "Index of a catalog part, from search_parts or create_part.";
 
-    [McpServerTool(Name = "list_tags", ReadOnly = true), Description("Lists the catalog tags (loaded in the app), the only tags parts and schemes may use. Tags changed in the repo (repo_add_tags, ...) appear here only after the repo is pushed and the app reloads the catalog.")]
+    [McpServerTool(Name = "list_tags", ReadOnly = true), Description("Lists the catalog tags, the only ones parts and schemes may use. Repo tag changes appear only after a push and a catalog reload.")]
     public Task<string> ListTags(CancellationToken cancellationToken) =>
         app.CallAsync("list_tags", new { }, cancellationToken);
 
     [McpServerTool(Name = "move_file_to"),
-     Description("Moves a .json file, for example an export, to another path; a different file name renames it. Relative paths are resolved against the server directory. Returns the new path.")]
+     Description("Moves or renames a .json file, for example an export. Relative paths start at the server directory. Returns the new path.")]
     public string MoveFileTo(
-        [Description("Path of the .json file to move.")] string source,
-        [Description("New path of the file, including the file name ending with .json.")] string destination)
+        [Description("Current path of the .json file.")] string source,
+        [Description("New path, including the file name ending with .json.")] string destination)
     {
         var sourcePath = Path.GetFullPath(source, AppContext.BaseDirectory);
         var destinationPath = Path.GetFullPath(destination, AppContext.BaseDirectory);

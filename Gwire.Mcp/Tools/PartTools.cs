@@ -13,27 +13,27 @@ namespace Gwire.Mcp.Tools;
 [McpServerToolType]
 public class PartTools(GwireAppConnection app, IConfiguration configuration)
 {
-    private const string SvgFile = "Path of an .svg file: absolute, or relative to <repo>/source (as repo_list_files returns svgs; needs the repo, the local clone of the parts repository).";
+    private const string SvgFile = "Path of an .svg file, absolute or as repo_list_files returns it (needs the repo).";
 
     [McpServerTool(Name = "search_parts", ReadOnly = true),
-     Description("Searches the catalog: the parts loaded in the app (from the parts repository on GitHub, plus parts saved locally in the app, which have fromRepository false). Returns catalogIndex, name, description, tags, and pins of each match.")]
+     Description("Searches the catalog: the parts loaded in the app from GitHub and the locally saved ones (fromRepository false). Returns catalogIndex, name, description, tags, and pins of each match.")]
     public Task<string> SearchParts(
-        [Description("Words that must all appear in the name or description. Empty lists all parts.")] string? text,
+        [Description("Words that must all be in the name or description. Empty lists all.")] string? text,
         [Description("Tags the part must all have.")] string[]? tags,
         CancellationToken cancellationToken) =>
         app.CallAsync("search_parts", new { text, tags }, cancellationToken);
 
     [McpServerTool(Name = "get_part", ReadOnly = true),
-     Description("Returns the full definition of a catalog part: pins, elements (coils, resistors, capacitors, outputs, potentiometers), and state groups with the pins each state connects.")]
+     Description("Returns the full definition of a catalog part: pins, elements (coils, resistors, ...), and state groups with the pins each state connects.")]
     public Task<string> GetPart([Description(CommonTools.CatalogIndex)] int catalogIndex, CancellationToken cancellationToken) =>
         app.CallAsync("get_part", new { catalogIndex }, cancellationToken);
 
     [McpServerTool(Name = "create_part"),
-     Description("Creates a new part from a definition and saves it locally in the app, so add_part can use it at once and it stays after a reload. Use it when a needed part does not exist. A local part with the same name is replaced only with overwrite. Returns the new catalogIndex, and a warning when the app runs in a browser, which can delete the data.")]
+     Description("Creates a part and saves it locally in the app, so add_part can use it at once. Use it when the catalog has no such part. Returns its catalogIndex, and a warning when the browser may delete the data.")]
     public async Task<string> CreatePart(
         AiPartDefinition definition,
-        [Description(SvgFile + " Used as svgMarkup, which must then be empty.")] string? svgFile,
-        [Description("Replace another local part with the same name.")] bool overwrite,
+        [Description(SvgFile + " Instead of svgMarkup.")] string? svgFile,
+        [Description("Replace another local part with this name.")] bool overwrite,
         CancellationToken cancellationToken)
     {
         if (svgFile is not null)
@@ -48,12 +48,12 @@ public class PartTools(GwireAppConnection app, IConfiguration configuration)
     }
 
     [McpServerTool(Name = "update_part"),
-     Description("Saves a part built from the definition locally in place of a catalog part, like editing it in the part editor and saving locally. A local part is replaced; a repository part stays in the catalog and the result is a new local part. With a new name the part under the old name stays, and another local part with that name is replaced only with overwrite. With an unchanged name, repo_save_part with overwrite then updates its repo file. Without svgMarkup or svgFile the part keeps its artwork with its position and rotation (svgX, svgY, svgRotation are then ignored). Give the whole definition: pins, elements, and states that are left out are removed. Returns the catalogIndex.")]
+     Description("Replaces a catalog part with the definition, saved locally; a repository part stays and the result is a new local part. Give the whole definition, anything left out is removed. Only the artwork stays when svgMarkup and svgFile are omitted; svgX, svgY, and svgRotation are then ignored. A new name keeps the old part too. With the same name, repo_save_part with overwrite then updates the repo file. Returns the catalogIndex.")]
     public async Task<string> UpdatePart(
         [Description(CommonTools.CatalogIndex)] int catalogIndex,
         AiPartDefinition definition,
-        [Description(SvgFile + " Used as svgMarkup, which must then be empty.")] string? svgFile,
-        [Description("Replace another local part with the same name.")] bool overwrite,
+        [Description(SvgFile + " Instead of svgMarkup.")] string? svgFile,
+        [Description("Replace another local part with this name.")] bool overwrite,
         CancellationToken cancellationToken)
     {
         if (svgFile is not null)
@@ -68,12 +68,12 @@ public class PartTools(GwireAppConnection app, IConfiguration configuration)
     }
 
     [McpServerTool(Name = "set_part_svg"),
-     Description("Replaces only the artwork (SVG) of a catalog part, like changing it in the part editor and saving locally; pins, elements, and states stay. A repository part stays in the catalog and the result is a new local part. Returns the catalogIndex. Give either svgMarkup or svgFile.")]
+     Description("Replaces only the artwork of a catalog part, saved locally; a repository part stays and the result is a new local part. Give svgMarkup or svgFile. Returns the catalogIndex.")]
     public async Task<string> SetPartSvg(
         [Description(CommonTools.CatalogIndex)] int catalogIndex,
-        [Description("A complete <svg> element with a viewBox.")] string? svgMarkup,
+        [Description("The artwork: a complete <svg> with a viewBox.")] string? svgMarkup,
         [Description(SvgFile)] string? svgFile,
-        [Description("Replace another local part with the same name.")] bool overwrite,
+        [Description("Replace another local part with this name.")] bool overwrite,
         CancellationToken cancellationToken)
     {
         if ((svgMarkup is null) == (svgFile is null))
@@ -85,12 +85,12 @@ public class PartTools(GwireAppConnection app, IConfiguration configuration)
     }
 
     [McpServerTool(Name = "delete_local_part", Destructive = true),
-     Description("Deletes a part saved locally in the app (fromRepository false in search_parts); cannot be undone. Schemes that use the part keep their copy. If the user made the part or you are not sure, ask the user first. Other catalogIndex values shift.")]
+     Description("Deletes a locally saved part (fromRepository false) for good; schemes keep their copies. Ask the user first, unless you are sure you made it. Other catalogIndex values shift.")]
     public Task<string> DeleteLocalPart([Description(CommonTools.CatalogIndex)] int catalogIndex, CancellationToken cancellationToken) =>
         app.CallAsync("delete_local_part", new { catalogIndex }, cancellationToken);
 
     [McpServerTool(Name = "get_svg_info", ReadOnly = true),
-     Description("Reads an .svg file without returning its content: viewBox, title, and pins (label, x, y) from its pin marks: a circle, ellipse, or rect with id \"pin-<label>\", or a group with that id containing one such shape; positions include all transforms, and hidden marks count. Set the part's width and height to the viewBox size so pin positions can be used as they are. Without marks it returns a message and candidate points (small circles and rects), which are only guesses. warnings list broken marks.")]
+     Description("Returns the viewBox, title, and pins (label, x, y) of an .svg file. Pins are circles, ellipses, or rects with id \"pin-<label>\", or groups with that id around one; transforms are included and hidden marks count. Use the viewBox size as the part's width and height, so the positions fit. Without marks returns candidates (small circles and rects), which are only guesses. warnings list broken marks.")]
     public async Task<object> GetSvgInfo([Description(SvgFile)] string svgFile, CancellationToken cancellationToken)
     {
         var svgMarkup = await ReadSvgAsync(svgFile, cancellationToken);
@@ -105,7 +105,7 @@ public class PartTools(GwireAppConnection app, IConfiguration configuration)
     }
 
     [McpServerTool(Name = "export_part"),
-     Description("Saves a catalog part as Gwire part JSON (the *.part.json file format) in the export_part directory next to the server and returns the file path. Use move_file_to to move or rename it. To save into the repo, use repo_save_part instead (available only when a repo is set).")]
+     Description("Saves a catalog part as a .part.json file in export_part next to the server and returns the path. To save into the repo use repo_save_part, available when a repo is set.")]
     public async Task<string> ExportPart([Description(CommonTools.CatalogIndex)] int catalogIndex, CancellationToken cancellationToken) =>
         await CommonTools.SaveExportAsync(await app.CallAsync("export_part", new { catalogIndex }, cancellationToken), "part", cancellationToken);
 
