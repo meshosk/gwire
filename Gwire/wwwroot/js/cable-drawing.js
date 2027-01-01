@@ -1,10 +1,15 @@
 window.gwire = window.gwire || {};
 
 (() => {
-    /** Passes the pointer and keys of cable mode to .NET, which draws the cable. Pan mode has priority. */
+    /**
+     * Passes the pointer and keys of cable mode to .NET, which draws the cable. Pan mode has priority.
+     * Outside cable mode passes only the pointer over a cable, for the preview of a bend point.
+     */
     class CableDrawing {
         /** Pointer that drags a bend point; .NET starts the drag on pointerdown. */
         dragPointerId = null;
+        /** Whether the pointer is over a cable outside cable mode. */
+        hovering = false;
 
         constructor(editor, receiver) {
             this.editor = editor;
@@ -57,8 +62,20 @@ window.gwire = window.gwire || {};
         // A started drag goes on even if a pan key is pressed meanwhile.
         handlePointerMove = (event) => {
             if (event.pointerId === this.dragPointerId || (this.handles(event) && event.isPrimary)) {
+                this.hovering = false;
                 this.send("MovePointer", event);
+                return;
             }
+
+            const pan = this.editor.gwireSchemePan;
+            const hovering = Boolean(pan && !this.svg.closest(".cable-mode") && !pan.isPanMode() && event.buttons === 0 &&
+                event.pointerType !== "touch" && event.target.closest(".cable-line"));
+            if (hovering) {
+                this.send("HoverCable", event);
+            } else if (this.hovering) {
+                this.receiver.invokeMethod("CancelDrawing");
+            }
+            this.hovering = hovering;
         };
 
         handlePointerUp = (event) => {
@@ -93,7 +110,8 @@ window.gwire = window.gwire || {};
 
         // A lifted finger also leaves the canvas, but the next tap finishes the cable.
         handlePointerLeave = (event) => {
-            if (event.pointerType !== "touch" && this.svg.closest(".cable-mode")) {
+            if (event.pointerType !== "touch" && (this.svg.closest(".cable-mode") || this.hovering)) {
+                this.hovering = false;
                 this.receiver.invokeMethod("CancelDrawing");
             }
         };

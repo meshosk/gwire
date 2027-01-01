@@ -8,6 +8,14 @@
         }
     </g>
 }
+@if (bendPreview is { } preview)
+{
+    <CableBendPreview Position="preview.Position" Color="@preview.Cable.Color" />
+}
+@if (draggedCable is not null && !ReferenceEquals(draggedCable, Context.State.SelectedPart))
+{
+    <CableBendPreview Position="draggedCable.BendPoints[draggedBendIndex].Position" Color="@draggedCable.Color" />
+}
 @if (target?.GetSchemePosition() is { } position)
 {
     <circle cx="@position.X" cy="@position.Y" r="10" class="drawn-cable-end drawn-cable-target" pointer-events="none" />

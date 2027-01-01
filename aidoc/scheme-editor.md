@@ -96,10 +96,14 @@ click starts a cable, the second one finishes it; each end connects to the neare
 (`CascadingSchemeEditorContext.FindNearestPartPoint`, 20 units, also used when dragging a cable end) or stays free.
 
 - Pressing on a cable while no cable is being drawn adds a bend point there and drags it until the release, as one
-  `ChangeCableRouteAction`; on an existing bend point it drags that one. The cable is selected, so the bend point is visible
-  even after a click without a drag. A part point within 20 units has priority: the press starts a cable there. The cable is hit
-  within 6 screen pixels at any zoom. The toolbar toggle or the B key (`SchemeEditorState.RoundedBendsEnabled`) sets whether
-  new bend points are sharp or rounded, also those added from the cable's context menu. Esc or a right click during the drag restores the cable.
+  `ChangeCableRouteAction`; on an existing bend point it drags that one. The release selects the cable, so the bend point is
+  visible even after a click without a drag; selecting it on the press would re-render the page and delay the drag, so until then
+  `CableDrawingRenderer` draws the dragged bend point. A part point within 20 units has priority: the press starts a cable there. The cable is hit
+  within 9 screen pixels at any zoom. The toolbar toggle or the B key (`SchemeEditorState.RoundedBendsEnabled`) sets whether
+  new bend points are sharp or rounded, also those added from the cable's context menu. While the pointer is over a cable, a circle
+  in the cable color shows where pressing would add a bend point; the preview and the press use the same `FindBend`.
+  Outside cable mode the circle shows where "Add bend point" in the cable's context menu would add it (`HoverCable`),
+  and it stays there while that menu is open (`PositionContent` of `SvgContextMenu`). Both draw it with `CableBendPreview`. Esc or a right click during the drag restores the cable.
 - `cable-drawing.js` takes the pointer before the renderers, so parts, cables, and cable ends cannot be dragged in this mode, only bend points.
   It ignores the pointer in pan mode, which has priority, and inside `foreignObject` (menus, signal popups).
 - The unfinished cable is `CascadingSchemeEditorContext.DrawnCable`, not a part of the circuit. The history is frozen while it

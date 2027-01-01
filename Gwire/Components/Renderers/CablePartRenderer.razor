@@ -22,15 +22,23 @@
 </g>
 
 <SvgContextMenu Target="@("#" + elementReferenceId)">
-    <label class="dropdown-item d-flex align-items-center justify-content-between gap-2">
-        Color
-        <input type="color" class="form-control form-control-color" aria-label="Cable color"
-               @bind:get="CablePart.Color" @bind:set="ChangeColor" disabled="@Context.History.IsFrozen" />
-    </label>
-    <SvgContextMenuItem OnClick="AddBendPoint" CanExecute="CanAddBendPoint">
-        Add bend point
-    </SvgContextMenuItem>
-    <SvgContextMenuItem OnClick="() => OnDelete.InvokeAsync()" Disabled="@Context.History.IsFrozen">
-        Delete
-    </SvgContextMenuItem>
+    <PositionContent Context="position">
+        @if (!Context.History.IsFrozen && CablePart.FindBendPointInsertion(position) is { } bend)
+        {
+            <CableBendPreview Position="bend.Position" Color="@CablePart.Color" />
+        }
+    </PositionContent>
+    <ChildContent>
+        <label class="dropdown-item d-flex align-items-center justify-content-between gap-2">
+            Color
+            <input type="color" class="form-control form-control-color" aria-label="Cable color"
+                   @bind:get="CablePart.Color" @bind:set="ChangeColor" disabled="@Context.History.IsFrozen" />
+        </label>
+        <SvgContextMenuItem OnClick="AddBendPoint" CanExecute="CanAddBendPoint">
+            Add bend point
+        </SvgContextMenuItem>
+        <SvgContextMenuItem OnClick="() => OnDelete.InvokeAsync()" Disabled="@Context.History.IsFrozen">
+            Delete
+        </SvgContextMenuItem>
+    </ChildContent>
 </SvgContextMenu>

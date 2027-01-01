@@ -11,7 +11,9 @@ namespace Gwire.Components.Renderers;
 /// Cable mode: the first click starts a cable, the second one finishes it and adds it to the scheme as one undoable action.
 /// Each end connects to the nearest part point, or stays free when none is close. Draws the unfinished cable and highlights
 /// the point the next click connects to. Pressing on a cable, away from part points and while no cable is being drawn, adds
-/// a bend point there, or takes the one already there, and drags it until the release, as one undoable action.
+/// a bend point there, or takes the one already there, and drags it until the release, as one undoable action. A circle in
+/// the cable color shows where the press would add a bend point; outside cable mode, where the context menu of the cable
+/// would add it.
 /// The pointer and the keys come from <c>cable-drawing.js</c>.
 /// </summary>
 public partial class CableDrawingRenderer : IAsyncDisposable
@@ -37,6 +39,11 @@ public partial class CableDrawingRenderer : IAsyncDisposable
     private ConnectionPoint? startTarget;
 
     /// <summary>
+    /// The cable under the pointer and the position on it where a bend point would be added; null when it would not.
+    /// </summary>
+    private (CablePart Cable, Point Position)? bendPreview;
+
+    /// <summary>
     /// The cable whose bend point is being dragged, or null.
     /// </summary>
     private CablePart? draggedCable;
@@ -59,10 +66,12 @@ public partial class CableDrawingRenderer : IAsyncDisposable
     private IJSObjectReference? subscription;
 
     /// <summary>
-    /// Cancels the unfinished cable or drag when cable mode is turned off.
+    /// Cancels the unfinished cable or drag when cable mode is turned off. Hides the bend point preview until the pointer
+    /// moves, because the scheme may have changed under it.
     /// </summary>
     protected override void OnParametersSet()
     {
+        bendPreview = null;
         if (!Context.State.CableModeEnabled)
         {
             CancelDrawing();
@@ -80,7 +89,8 @@ public partial class CableDrawingRenderer : IAsyncDisposable
 
     /// <summary>
     /// Highlights the part point nearest to the pointer and moves the loose end of the drawn cable to it, or to the pointer.
-    /// While a bend point is dragged, only moves the bend point.
+    /// Without either, shows where a bend point would be added on the cable under the pointer. While a bend point is
+    /// dragged, only moves the bend point.
     /// </summary>
     [JSInvokable]
     public void MovePointer(float x, float y)
@@ -90,6 +100,7 @@ public partial class CableDrawingRenderer : IAsyncDisposable
             draggedCable.BendPoints[draggedBendIndex] = new CableBendPoint(dragStartBend.X + (x - dragStartPointer.X),
                 dragStartBend.Y + (y - dragStartPointer.Y), dragStartBend.IsRounded);
             draggedCable.NotifyChanged();
+            StateHasChanged();
             return;
         }
 
@@ -100,16 +111,37 @@ public partial class CableDrawingRenderer : IAsyncDisposable
         }
 
         var previousTarget = target;
+        var hadBendPreview = bendPreview is not null;
         var position = new Point(x, y);
         target = Context.FindNearestPartPoint(position);
         if (cable is not null)
         {
             cable.Points[1].LocalPosition = target?.GetSchemePosition() ?? position;
         }
-        if (cable is not null || !ReferenceEquals(previousTarget, target))
+        bendPreview = cable is null && target is null && FindBend(position) is (var bendCable, _, { } newPosition)
+            ? (bendCable, newPosition)
+            : null;
+        if (cable is not null || hadBendPreview || bendPreview is not null || !ReferenceEquals(previousTarget, target))
         {
             StateHasChanged();
         }
+    }
+
+    /// <summary>
+    /// Outside cable mode, shows where "Add bend point" in the context menu of the cable under the pointer would add it.
+    /// </summary>
+    [JSInvokable]
+    public void HoverCable(float x, float y)
+    {
+        var position = new Point(x, y);
+        // The context menu belongs to the top cable whose line, 4 wide, is under the pointer. The selected one is drawn last.
+        var cable = Context.History.IsFrozen
+            ? null
+            : Context.State.Circuit.Parts.OfType<CablePart>()
+                .OrderBy(candidate => ReferenceEquals(candidate, Context.State.SelectedPart))
+                .LastOrDefault(candidate => candidate.GetDistance(position) <= 2f);
+        bendPreview = cable?.FindBendPointInsertion(position) is { } bend ? (cable, bend.Position) : null;
+        StateHasChanged();
     }
 
     /// <summary>
@@ -143,7 +175,8 @@ public partial class CableDrawingRenderer : IAsyncDisposable
     }
 
     /// <summary>
-    /// Finishes the drag of a bend point and records it, including an added bend point, as one undoable action.
+    /// Finishes the drag of a bend point and records it, including an added bend point, as one undoable action. Selects the
+    /// cable, so its bend points are visible.
     /// </summary>
     [JSInvokable]
     public void EndBendDrag(float x, float y)
@@ -158,7 +191,14 @@ public partial class CableDrawingRenderer : IAsyncDisposable
         var action = new ChangeCableRouteAction(cable, dragStartBends, cable.BendPoints);
         if (action.HasChanges)
         {
+            // Recording the action re-renders the page, also with the new selection.
+            Context.State.SelectedPart = cable;
             Context.History.addRedoAction(action);
+        }
+        else if (!ReferenceEquals(Context.State.SelectedPart, cable))
+        {
+            // Completes synchronously: it only re-renders the page.
+            _ = Context.ChangeState(state => state.SelectedPart = cable);
         }
         Context.History.Unfreeze();
     }
@@ -172,6 +212,7 @@ public partial class CableDrawingRenderer : IAsyncDisposable
     {
         target = null;
         startTarget = null;
+        bendPreview = null;
         var wasDrawing = Context.DrawnCable is not null || draggedCable is not null;
         if (wasDrawing)
         {
@@ -202,14 +243,14 @@ public partial class CableDrawingRenderer : IAsyncDisposable
     public Task ToggleRoundedBends() => Context.ToggleRoundedBends();
 
     /// <summary>
-    /// Starts dragging the bend point at the position. When the position is on a cable without a bend point there, adds one.
-    /// The cable is selected, so its bend points are visible.
+    /// Finds the cable at the position and its bend point there. Without one, <c>NewPosition</c> is where to add it on the
+    /// cable and <c>Index</c> is the index to insert it at.
     /// </summary>
-    /// <returns>False when there is no cable at the position.</returns>
-    private bool StartBendDrag(Point position)
+    /// <returns>Null when there is no cable at the position or a bend point cannot be added there.</returns>
+    private (CablePart Cable, int Index, Point? NewPosition)? FindBend(Point position)
     {
-        // 6 screen pixels at any zoom; a bend point is at least as easy to hit as its handle.
-        var tolerance = 6f / Context.State.Zoom;
+        // 9 screen pixels at any zoom; a bend point is at least as easy to hit as its handle.
+        var tolerance = 9f / Context.State.Zoom;
         var bendRadius = MathF.Max(7f, tolerance);
 
         // The handle of a rounded bend point lies off the line, so the visible handles of the selected cable go first.
@@ -224,34 +265,47 @@ public partial class CableDrawingRenderer : IAsyncDisposable
                 .MinBy(candidate => candidate.GetDistance(position));
             if (cable is null || cable.GetDistance(position) > tolerance)
             {
-                return false;
+                return null;
             }
             bendIndex = cable.FindBendPoint(position, bendRadius);
         }
 
-        var bends = cable!.BendPoints.ToArray();
-        if (bendIndex is null)
+        if (bendIndex is { } existingIndex)
         {
-            if (cable.FindBendPointInsertion(position, tolerance) is not { } bend)
-            {
-                return false;
-            }
-            bendIndex = bend.Index;
-            cable.BendPoints.Insert(bend.Index, new CableBendPoint(bend.Position.X, bend.Position.Y, Context.State.RoundedBendsEnabled));
+            return (cable!, existingIndex, null);
+        }
+        return cable!.FindBendPointInsertion(position, tolerance) is { } bend
+            ? (cable, bend.Index, bend.Position)
+            : null;
+    }
+
+    /// <summary>
+    /// Starts dragging the bend point at the position. When the position is on a cable without a bend point there, adds one.
+    /// The cable is selected only at the end of the drag, because that re-renders the page and would delay its start.
+    /// </summary>
+    /// <returns>False when <see cref="FindBend"/> finds nothing at the position.</returns>
+    private bool StartBendDrag(Point position)
+    {
+        if (FindBend(position) is not var (cable, index, newPosition))
+        {
+            return false;
         }
 
+        var bends = cable.BendPoints.ToArray();
+        if (newPosition is { } added)
+        {
+            cable.BendPoints.Insert(index, new CableBendPoint(added.X, added.Y, Context.State.RoundedBendsEnabled));
+        }
+
+        bendPreview = null;
         draggedCable = cable;
-        draggedBendIndex = bendIndex.Value;
+        draggedBendIndex = index;
         dragStartPointer = position;
         dragStartBend = cable.BendPoints[draggedBendIndex];
         dragStartBends = bends;
         Context.History.Freeze();
-        if (!ReferenceEquals(Context.State.SelectedPart, cable))
-        {
-            // Completes synchronously: it only re-renders the page.
-            _ = Context.ChangeState(state => state.SelectedPart = cable);
-        }
         cable.NotifyChanged();
+        StateHasChanged();
         return true;
     }
 

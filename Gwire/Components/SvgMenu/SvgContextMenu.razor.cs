@@ -16,6 +16,12 @@ public partial class SvgContextMenu : IAsyncDisposable
     public RenderFragment ChildContent { get; set; } = default!;
 
     /// <summary>
+    /// SVG drawn under the open menu, for the position in the coordinates of <see cref="Target"/> where the menu was opened.
+    /// </summary>
+    [Parameter]
+    public RenderFragment<Point>? PositionContent { get; set; }
+
+    /// <summary>
     /// CSS selector of the SVG element whose right-click opens this menu.
     /// Render the menu outside pointer capture groups so its items remain clickable.
     /// </summary>
