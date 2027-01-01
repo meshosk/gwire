@@ -15,6 +15,7 @@ WebAssembly, scoped means one instance for the whole app session):
 | `HttpClient` | Base address = app base URL. Used by the catalog service, and by `MainLayout` for the release notes. |
 | `LocalLibraryService` | Stores parts and schemes saved locally, what was opened last, and the app version whose release notes were seen in IndexedDB; asks the confirmations before saving. See [parts-catalog.md](parts-catalog.md#saved-locally). |
 | `GwirePartsService` | Downloads and holds catalog parts, tags, and scheme list, together with the parts and schemes the user saved locally. See [parts-catalog.md](parts-catalog.md). |
+| `RepositoryUpdateWatcher` | Checks every 60 minutes whether the repository has newer data; started in `Program.cs`. See [parts-catalog.md](parts-catalog.md#loading). |
 | `MessageService` | Raises toast messages (`Show(title, text, MessageType)`), displayed by `MessageToasts`. |
 | `DialogService` | `await OpenAsync<TDialog, TResult>(dialog => …)` opens a dialog and returns `DialogResult<TResult>`; rendered by `DialogHost`. See [ui-conventions.md](ui-conventions.md#dialogs-messages-and-search). |
 | `ConfirmationService` | `await ShowAsync(title, text)` returns `DialogResult<ConfirmationResult>`, `ShowNoticeAsync` has only an OK button; opens `ConfirmationDialog` through `DialogService`. One confirmation at a time (semaphore). |

@@ -1,1 +1,8 @@
-<span class="ms-auto small text-body-secondary" title="GWire version">v@(Version)</span>
+<span class="ms-auto small text-body-secondary text-end">
+    GWire v@(Version)
+    <br />@RepositoryInfo
+    @if (GwireParts.IsRepositoryUpdateAvailable)
+    {
+        <span class="ms-1">[do update repo]</span>
+    }
+</span>

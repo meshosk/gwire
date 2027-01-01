@@ -49,6 +49,16 @@ public sealed partial class GwirePartsService(HttpClient httpClient, LocalLibrar
     /// </summary>
     public LocalLibraryService LocalLibrary => localLibrary;
 
+    /// <summary>
+    /// When the indexes of the loaded repository data were rebuilt; null when it is not loaded or does not contain the time.
+    /// </summary>
+    public DateTimeOffset? RepositoryUpdated { get; private set; }
+
+    /// <summary>
+    /// Whether the repository has newer data than the loaded one. Set by <see cref="CheckRepositoryUpdateAsync"/>.
+    /// </summary>
+    public bool IsRepositoryUpdateAvailable { get; private set; }
+
     public event Action? Changed;
 
     /// <summary>
@@ -359,7 +369,19 @@ public sealed partial class GwirePartsService(HttpClient httpClient, LocalLibrar
         Schemes.Clear();
         Schemes.AddRange(schemes.Where(s => s is not null));
         Schemes.AddRange(localSchemes);
+        RepositoryUpdated = index.Updated;
+        IsRepositoryUpdateAvailable = false;
         loaded.TrySetResult();
+        Changed?.Invoke();
+    }
+
+    /// <summary>
+    /// Downloads only the repository index and sets <see cref="IsRepositoryUpdateAvailable"/>.
+    /// </summary>
+    public async Task CheckRepositoryUpdateAsync()
+    {
+        var index = await GetRepositoryJsonAsync<GwireRepoIndex>(IndexUrl);
+        IsRepositoryUpdateAvailable = index?.Updated > (RepositoryUpdated ?? DateTimeOffset.MinValue);
         Changed?.Invoke();
     }
 

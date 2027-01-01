@@ -28,6 +28,10 @@ Code: `Gwire/Services/RepoService/` (`GwirePartsService`, `GwireRepoIndex`,
    at the end; pages subscribe to refresh.
 4. The "Reload repository data" toolbar button calls the cascading `ReloadRepository`
    callback, which loads it again the same way.
+5. `index.json` contains `updated`, the time when the catalog manager rebuilt the indexes (`RepositoryUpdated`). Every
+   60 minutes after the first load `RepositoryUpdateWatcher`, started in `Program.cs`, calls `CheckRepositoryUpdateAsync`,
+   which downloads only `index.json`; when its time is newer, `IsRepositoryUpdateAvailable` is set. `AppVersion` in the toolbars shows the date, the number of repository parts and
+   schemes (without the local ones), and then a notice.
 
 `LoadSchemeAsync(info)` downloads one scheme file as a stream, or reads a local one from IndexedDB; the scheme editor imports it
 through the normal JSON import path.

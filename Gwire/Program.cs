@@ -11,6 +11,7 @@ builder.RootComponents.Add<HeadOutlet>("head::after");
 builder.Services.AddScoped(sp => new HttpClient { BaseAddress = new Uri(builder.HostEnvironment.BaseAddress) });
 builder.Services.AddScoped<LocalLibraryService>();
 builder.Services.AddScoped<GwirePartsService>();
+builder.Services.AddScoped<RepositoryUpdateWatcher>();
 builder.Services.AddScoped<MessageService>();
 builder.Services.AddScoped<DialogService>();
 builder.Services.AddScoped<ConfirmationService>();
@@ -20,4 +21,5 @@ builder.Services.AddScoped<SchemePdfExporter>();
 builder.Services.AddScoped<AiBridgeService>();
 
 var host = builder.Build();
-await host.RunAsync();
+var updateWatcher = host.Services.GetRequiredService<RepositoryUpdateWatcher>();
+await Task.WhenAll(host.RunAsync(), updateWatcher.RunAsync());

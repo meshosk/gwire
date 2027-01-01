@@ -19,4 +19,9 @@ public sealed class GwireRepoIndex
     public string SchemesDirectory { get; set; } = string.Empty;
 
     public string SchemesIndex { get; set; } = string.Empty;
+
+    /// <summary>
+    /// When the indexes of the repository were rebuilt last; null when the file does not contain it.
+    /// </summary>
+    public DateTimeOffset? Updated { get; set; }
 }
